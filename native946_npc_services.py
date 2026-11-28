@@ -101,18 +101,9 @@ class NpcServices:
         return npc
 
     def menu(self,npc):
-        from native946_wilderness import ARENA_PRACTICE_NPC
-
-        if (npc['scene_id'], npc['npc_id']) == ARENA_PRACTICE_NPC:
-            return self._menu(npc['npc_id'], '该NPC为伤害测试',
-                              [('测试伤害', dict(kind='arena_practice', op='start')),
-                               ('离开', dict(kind='arena_practice', op='leave'))])
-        if (npc['scene_id'], npc['npc_id']) == DOUBLE_TIME_NPC:
-            from native946_double_time import MENU
-
-            nid = npc['npc_id']
-            return self._menu(nid, '#R双倍时间#n可以使你在练功区和许多任务中获得双倍人物和守护经验。',
-                              [(label, dict(kind='double_time', op=op)) for label, op in MENU], speaker=nid)
+        from native946_npc_teleport import menu as teleport_menu
+        teleport=teleport_menu(self.g,npc)
+        if teleport is not None:return teleport
         from native946_song_fireworks import CLAIM_NPC
         if (npc['scene_id'],npc['npc_id']) == CLAIM_NPC:
             return self._menu(npc['npc_id'],'本机可免费领取一枚烟花·流星落雨，每个账号限领一次，当天有效。',
@@ -160,6 +151,9 @@ class NpcServices:
             return npc_menu(self.g,npc)
         from native946_role_society import role_actor,npc_menu
         if role_actor(npc):return npc_menu(self.g,npc)
+        from native946_field_trials import menu as field_trial_menu
+        trials=field_trial_menu(self.g,npc)
+        if trials is not None:return trials
         from native946_npc_quests import Quests
         quests=Quests(self.g).menu(npc)
         if quests is not None:return quests
@@ -241,6 +235,13 @@ class NpcServices:
         return self.g.menu(text,[label for label,value in choices],nid,speaker=speaker)
 
     def execute(self,nid,action):
+        if action['kind']=='field_trial':
+            from native946_field_trials import execute as field_trial_execute, is_mob
+            # 百年后的来客的任务怪是动态刷出来的，不在 world 数据里，
+            # 走通用 NPC 校验会报「请走近城镇 NPC」，这里只校验玩家已走到怪身边。
+            if not is_mob(nid):
+                self.validate(nid)
+            return field_trial_execute(self.g,nid,action)
         if action['kind'] == 'arena_practice':
             from native946_npc_quests import enter_quest_battle
             from native946_wilderness import ARENA_PRACTICE_NPC, ArenaPracticeBattle
@@ -312,6 +313,9 @@ class NpcServices:
         if action['kind']=='npc_quest':
             from native946_npc_quests import Quests
             return Quests(self.g).execute(nid,action)
+        if action['kind']=='npc_teleport':
+            from native946_npc_teleport import execute as teleport_execute
+            return teleport_execute(self.g,nid,action)
         kind=action['kind']
         if kind=='guardian_ornaments':
             from native946_guardian_ornaments import npc as ornament_npc

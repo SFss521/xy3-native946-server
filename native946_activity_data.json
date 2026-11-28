@@ -504,7 +504,7 @@
     {
       "weekday": 10,
       "prior": 0,
-      "tips": "#n请到莲花洞(79，56)找#c(4544)#R#u精细鬼#n#n领取莲花洞任务。#n（这是单人升级和修炼守护法宝的重要途径之一。）#n",
+      "tips": "#n请到莲花洞(79，56)找#c(4544)#R#u精细鬼#n#n领取莲花洞任务。#n（这是单人升级和修炼守护法宝的重要途径之一。）#n#n（本机已接通：上交10个三界令，八环差事，交谈到战斗逐环推进。）#n",
       "task_type": 1,
       "auto_path_aim": "",
       "suggestion": "★★★★★",
@@ -544,13 +544,9 @@
           "tips": "莲花洞任务"
         }
       ],
-      "implementation": "missing_server_flow",
-      "reference_kind": null,
-      "missing": [
-        "活动领取与阶段脚本",
-        "活动实例及战斗配置",
-        "原版奖励与日次结算"
-      ]
+      "implementation": "npc_quest:lotus",
+      "reference_kind": "lotus",
+      "missing": []
     },
     {
       "weekday": 10,

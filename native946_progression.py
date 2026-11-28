@@ -59,6 +59,10 @@ from native946_newbie_rewards import ITEMS as NEWBIE_AWARD_ITEMS
 DATA['items'].update(NEWBIE_AWARD_ITEMS)
 _growth_equipment = json.loads(Path(__file__).with_name('native946_growth_battle_data.json').read_text('utf8'))
 DATA['items'].update(_growth_equipment['first_charge']['equipment'])
+
+# 【三界令道具门槛】驱邪水(6901)/五行剑(6902)：长安驱邪、破除邪阵开战前必须持有
+from native946_sanjie_items import ITEMS as SANJIE_QUEST_ITEMS
+DATA['items'].update(SANJIE_QUEST_ITEMS)
 QUEST_ID = 910001
 QUEST_NAME = '初试身手'
 # Base recovery values from the 946 item descriptions.
@@ -208,7 +212,14 @@ class Progression:
             if ready:ready='result' in {r[1] for r in db.execute('PRAGMA table_info(native_craft_orders)')}
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN "
                                      "('native_npc_quests','native_school_supply_tasks','native_school_quest_details',"
-                                     "'native_school_patrol_progress','native_school_milestones')").fetchone()[0]==5
+                                     "'native_school_patrol_progress','native_school_milestones',"
+                                     "'native_sanjie_branch_progress')").fetchone()[0]==6
+            # 【2026-11-28 三界令七档】老库的档位表还带 CHECK(branch BETWEEN 0 AND 3)，
+            # 只校验表存在会让老角色永远不跑迁移，接第 5~7 档时直接写库失败。
+            # 这里连约束一起校验，旧约束视为"未就绪"，强制重跑 schema() 完成迁移。
+            if ready:
+                row=db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='native_sanjie_branch_progress'").fetchone()
+                ready=bool(row) and 'BETWEEN 0 AND 6' in (row[0] or '')
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_task_preferences'").fetchone())
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_campaign_runs','native_campaign_review_claims','native_campaign_biopic_unlocks')").fetchone()[0]==3
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_chain_runs'").fetchone())
@@ -393,7 +404,17 @@ class Progression:
         q=db.execute('SELECT * FROM local_quests WHERE character_id=? AND quest_id=?',(self.cid,QUEST_ID)).fetchone()
         row['quest']=dict(q) if q else {'quest_id':QUEST_ID,'state':'available','kills':0}
         from native946_npc_quests import active_records, day_key
-        row['npc_quests']=active_records(db,self.cid)
+        quests=active_records(db,self.cid)
+        if any(q['kind']=='sanjie' for q in quests):
+            day=day_key()
+            for quest in quests:
+                if quest['kind']!='sanjie':continue
+                progress=db.execute('SELECT accepted,completed FROM native_sanjie_branch_progress '
+                                    'WHERE character_id=? AND branch=? AND day=?',
+                                    (self.cid,quest['branch'],day)).fetchone()
+                quest['branch_accepted']=progress[0] if progress else 0
+                quest['branch_completed']=progress[1] if progress else 0
+        row['npc_quests']=quests
         school_progress=db.execute("SELECT completed FROM native_npc_activity_progress "
                                    "WHERE character_id=? AND kind='school' AND day=?",
                                    (self.cid,day_key())).fetchone()

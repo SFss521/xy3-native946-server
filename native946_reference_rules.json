@@ -15369,11 +15369,607 @@
         2001,
         4102
       ],
-      "level": 0,
+      "level": 40,
       "ascension": 0,
-      "limit": 10,
+      "limit": 130,
       "team": true,
       "pet_factor": 1,
+      "tiers": [
+        {
+          "task_set": 115,
+          "branch": "御前比武",
+          "level": 40,
+          "level_range": [
+            40,
+            49
+          ],
+          "limit": 20,
+          "task_open": "御前比武（适合等级：40-49）",
+          "task_end": "请往下一关进行切磋，我甘拜下风！！",
+          "task_end_final": "尔等很厉害，我等佩服！！！",
+          "rings": 5,
+          "token_points": 4,
+          "drops": [
+            "牛皮板带",
+            "虎皮束腰",
+            "双龙束腰",
+            "青铜护镜",
+            "禁卫军护镜",
+            "天佑之铠"
+          ],
+          "targets": [
+            {
+              "scene_id": 2003,
+              "npc_id": 4103,
+              "name": "猛虎张涛",
+              "shape": 2082,
+              "label": "西路军五虎",
+              "note": "大唐三路精英第一轮，物理为主；常规控制+集火"
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4108,
+              "name": "武大智",
+              "shape": 2582,
+              "label": "东路军三杰",
+              "note": "第二轮精英；常规控制+集火"
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4111,
+              "name": "南宫不忧",
+              "shape": 2078,
+              "label": "大内双龙",
+              "note": "大内侍卫，物法兼备；先控后排"
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 2150,
+              "name": "李天佑",
+              "shape": 2078,
+              "label": "李天佑",
+              "note": "单挑性质，带天佑之铠掉落；集火首领"
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 2156,
+              "name": "尉迟敬德",
+              "shape": 2077,
+              "label": "尉迟敬德",
+              "note": "终场BOSS（比武主持）；压血量收尾"
+            }
+          ],
+          "opponents": [
+            {
+              "scene_id": 2003,
+              "npc_id": 4103
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4108
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4111
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 2150
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 2156
+            }
+          ]
+        },
+        {
+          "task_set": 116,
+          "branch": "捉拿刺客",
+          "level": 50,
+          "level_range": [
+            50,
+            59
+          ],
+          "limit": 20,
+          "task_open": "捉拿刺客（适合等级：50-59）",
+          "task_end": "还有余党未擒，快追！",
+          "task_end_final": "刺客尽擒，宫城可安！！！",
+          "rings": 5,
+          "token_points": 4,
+          "drops": [
+            "青玉镯赝品",
+            "青玉镯",
+            "琥珀青玉镯",
+            "银光镯赝品",
+            "银光镯",
+            "辟邪银光镯"
+          ],
+          "targets": [
+            {
+              "scene_id": 2003,
+              "npc_id": 4113,
+              "name": "秦武",
+              "shape": 2582,
+              "label": "四大侍卫",
+              "note": "宫内侍卫；集火"
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4117,
+              "name": "曹错",
+              "shape": 2078,
+              "label": "侍卫长曹错",
+              "note": "侍卫首领；优先点杀"
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4118,
+              "name": "曾无名",
+              "shape": 2424,
+              "label": "刺客曾无名",
+              "note": "建成余党刺客；会分身，注意偷袭"
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4119,
+              "name": "钱无惧",
+              "shape": 2083,
+              "label": "刺客钱无惧",
+              "note": "刺客；控住再打"
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4120,
+              "name": "贺无心",
+              "shape": 2006,
+              "label": "刺客贺无心",
+              "note": "终场刺客首领；收尾集火"
+            }
+          ],
+          "opponents": [
+            {
+              "scene_id": 2003,
+              "npc_id": 4113
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4117
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4118
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4119
+            },
+            {
+              "scene_id": 2003,
+              "npc_id": 4120
+            }
+          ]
+        },
+        {
+          "task_set": 117,
+          "branch": "长安驱邪",
+          "level": 60,
+          "level_range": [
+            60,
+            69
+          ],
+          "limit": 20,
+          "task_open": "长安驱邪（适合等级：60-69）",
+          "task_end": "邪气未散，速往下处！",
+          "task_end_final": "长安城内邪祟尽除，百姓称快！！！",
+          "rings": 4,
+          "token_points": 5,
+          "drops": [
+            "珠翠项链",
+            "琥珀项链",
+            "五彩琥珀链",
+            "精铁护镜",
+            "百夫镜",
+            "战魂镜",
+            "军旅带",
+            "将勇护腰",
+            "战魂腰带"
+          ],
+          "targets": [
+            {
+              "scene_id": 2001,
+              "npc_id": 4121,
+              "name": "李二",
+              "shape": 2378,
+              "label": "李二",
+              "note": "带3小鬼，小鬼用仙法、不抗混；仙法优先扫小鬼"
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4122,
+              "name": "王麻子",
+              "shape": 2378,
+              "label": "王麻子",
+              "note": "BOSS与小怪都用仙法、不抗混；混住后仙法群秒"
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4123,
+              "name": "何老实",
+              "shape": 2082,
+              "label": "何老实",
+              "note": "第二回合召唤9个小怪，属性同前几场；先压BOSS，防止持续召唤"
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4124,
+              "name": "赵铁汉",
+              "shape": 2082,
+              "label": "赵铁汉",
+              "note": "+9小怪，小怪用仙法、黑风突刺、加血，不抗混；优先清会加血的"
+            }
+          ],
+          "opponents": [
+            {
+              "scene_id": 2001,
+              "npc_id": 4121
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4122
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4123
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4124
+            }
+          ]
+        },
+        {
+          "task_set": 118,
+          "branch": "扬威西域",
+          "level": 70,
+          "level_range": [
+            70,
+            79
+          ],
+          "limit": 20,
+          "task_open": "扬威西域（适合等级：70-79）",
+          "task_end": "还有强敌，莫要松劲！",
+          "task_end_final": "西域扬威，大唐声名远播！！！",
+          "rings": 5,
+          "token_points": 5,
+          "drops": [
+            "血珀镯",
+            "斗弯镯",
+            "斗弯血珀镯",
+            "软玉镯",
+            "化外镯",
+            "化外软玉镯",
+            "炼血石",
+            "异域石",
+            "异域炼血石"
+          ],
+          "targets": [
+            {
+              "scene_id": 2006,
+              "npc_id": 4133,
+              "name": "屠吐克",
+              "shape": 2092,
+              "label": "第一刀客屠吐克",
+              "note": "突厥刀客；集火"
+            },
+            {
+              "scene_id": 2006,
+              "npc_id": 4134,
+              "name": "骨铎禄",
+              "shape": 2005,
+              "label": "第一射手骨铎路",
+              "note": "射手，会短时间无敌；无敌回合先清小怪"
+            },
+            {
+              "scene_id": 2006,
+              "npc_id": 4135,
+              "name": "阿提娜",
+              "shape": 2006,
+              "label": "第一刺客阿提娜",
+              "note": "刺客，会分身再分身；先杀本体，分身逐个清"
+            },
+            {
+              "scene_id": 2006,
+              "npc_id": 4136,
+              "name": "额里哈",
+              "shape": 2010,
+              "label": "第一勇士额哈里",
+              "note": "突厥勇士；集火"
+            },
+            {
+              "scene_id": 2006,
+              "npc_id": 4137,
+              "name": "花查花差",
+              "shape": 2027,
+              "label": "突厥万夫长花查花差",
+              "note": "终场首领；收尾"
+            }
+          ],
+          "opponents": [
+            {
+              "scene_id": 2006,
+              "npc_id": 4133
+            },
+            {
+              "scene_id": 2006,
+              "npc_id": 4134
+            },
+            {
+              "scene_id": 2006,
+              "npc_id": 4135
+            },
+            {
+              "scene_id": 2006,
+              "npc_id": 4136
+            },
+            {
+              "scene_id": 2006,
+              "npc_id": 4137
+            }
+          ]
+        },
+        {
+          "task_set": 119,
+          "branch": "收服叛军",
+          "level": 80,
+          "level_range": [
+            80,
+            89
+          ],
+          "limit": 20,
+          "task_open": "收服叛军（适合等级：80-89）",
+          "task_end": "继续追击，剩下的叛徒！！",
+          "task_end_final": "击杀完全部叛徒。回去复命！！！",
+          "rings": 4,
+          "token_points": 6,
+          "drops": [
+            "将军之带",
+            "督军之带",
+            "龙骧之带",
+            "武卫之镜",
+            "奋威之镜",
+            "虎翼之镜"
+          ],
+          "targets": [
+            {
+              "scene_id": 2027,
+              "npc_id": 4146,
+              "name": "邹韦",
+              "shape": 2582,
+              "label": "邹韦",
+              "note": "叛军官佐；集火"
+            },
+            {
+              "scene_id": 2027,
+              "npc_id": 4150,
+              "name": "涂泗",
+              "shape": 2078,
+              "label": "涂泗",
+              "note": "叛军军官；集火"
+            },
+            {
+              "scene_id": 2027,
+              "npc_id": 4155,
+              "name": "文启",
+              "shape": 2078,
+              "label": "文启",
+              "note": "叛军军粮官，掉将军/督军/龙骧之带；优先点杀"
+            },
+            {
+              "scene_id": 2027,
+              "npc_id": 4159,
+              "name": "郭兆",
+              "shape": 2078,
+              "label": "郭兆",
+              "note": "终场叛军，掉武卫/奋威/虎翼之镜；收尾"
+            }
+          ],
+          "opponents": [
+            {
+              "scene_id": 2027,
+              "npc_id": 4146
+            },
+            {
+              "scene_id": 2027,
+              "npc_id": 4150
+            },
+            {
+              "scene_id": 2027,
+              "npc_id": 4155
+            },
+            {
+              "scene_id": 2027,
+              "npc_id": 4159
+            }
+          ]
+        },
+        {
+          "task_set": 120,
+          "branch": "武林盟主",
+          "level": 90,
+          "level_range": [
+            90,
+            99
+          ],
+          "limit": 20,
+          "task_open": "武林盟主（适合等级：90-99）",
+          "task_end": "佩服佩服，请往下一关挑战！",
+          "task_end_final": "武林盟主之位，非你莫属！",
+          "rings": 5,
+          "token_points": 6,
+          "drops": [
+            "冰晶镯",
+            "冰晶灵镯",
+            "玉玑冰晶镯",
+            "松明护符",
+            "仙风护符",
+            "仙风松明符",
+            "罡风护腕",
+            "罗汉镯",
+            "灭风罗汉镯"
+          ],
+          "targets": [
+            {
+              "scene_id": 2001,
+              "npc_id": 4125,
+              "name": "周威",
+              "shape": 2508,
+              "label": "河朔第一剑客周威",
+              "note": "擂台剑客；集火"
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4126,
+              "name": "李方",
+              "shape": 2472,
+              "label": "妙手",
+              "note": "轻功、暗器型；控住"
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4127,
+              "name": "松明道人",
+              "shape": 2438,
+              "label": "松明道人",
+              "note": "道人法攻；优先控"
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4128,
+              "name": "慕容红莲",
+              "shape": 2509,
+              "label": "绝情仙子",
+              "note": "法系仙子；集火"
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4129,
+              "name": "李无锋",
+              "shape": 2309,
+              "label": "四绝阵",
+              "note": "李无锋、陈昂、公孙治、不空和尚四人结阵，物法僧兼备；按阵型逐个破，先控辅助"
+            }
+          ],
+          "opponents": [
+            {
+              "scene_id": 2001,
+              "npc_id": 4125
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4126
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4127
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4128
+            },
+            {
+              "scene_id": 2001,
+              "npc_id": 4129
+            }
+          ]
+        },
+        {
+          "task_set": 121,
+          "branch": "破除邪阵",
+          "level": 100,
+          "level_range": [
+            100,
+            null
+          ],
+          "limit": 20,
+          "task_open": "破除邪阵（适合等级：100级以上）",
+          "task_end": "阵眼未破，继续前行！",
+          "task_end_final": "五行邪阵尽破，天下太平！！！",
+          "rings": 5,
+          "token_points": 7,
+          "drops": [
+            "五彩镯",
+            "五行镯",
+            "奇门五行镯",
+            "避水镯",
+            "御水镯",
+            "流光御水镯"
+          ],
+          "targets": [
+            {
+              "scene_id": 2256,
+              "npc_id": 6025,
+              "name": "洞渊蛟",
+              "shape": 2030,
+              "label": "枯木阵护阵使者·洞渊蛟",
+              "note": "五行木阵；破阵集火"
+            },
+            {
+              "scene_id": 2256,
+              "npc_id": 6026,
+              "name": "龟丞相",
+              "shape": 2061,
+              "label": "息土阵护阵使者·龟丞相",
+              "note": "土阵，高血高防；磨血破阵"
+            },
+            {
+              "scene_id": 2256,
+              "npc_id": 6022,
+              "name": "玄武",
+              "shape": 2053,
+              "label": "弱水阵护阵使者·玄武",
+              "note": "水阵；集火"
+            },
+            {
+              "scene_id": 2256,
+              "npc_id": 6023,
+              "name": "赤风妖",
+              "shape": 2036,
+              "label": "业火阵护阵使者·赤风妖",
+              "note": "火阵，法攻高；注意回血"
+            },
+            {
+              "scene_id": 2256,
+              "npc_id": 6024,
+              "name": "恶人虎",
+              "shape": 2037,
+              "label": "次金阵护阵使者·恶人虎",
+              "note": "金阵终场；收尾破阵"
+            }
+          ],
+          "opponents": [
+            {
+              "scene_id": 2256,
+              "npc_id": 6025
+            },
+            {
+              "scene_id": 2256,
+              "npc_id": 6026
+            },
+            {
+              "scene_id": 2256,
+              "npc_id": 6022
+            },
+            {
+              "scene_id": 2256,
+              "npc_id": 6023
+            },
+            {
+              "scene_id": 2256,
+              "npc_id": 6024
+            }
+          ]
+        }
+      ],
       "pools": [
         [
           2001,
@@ -15396,37 +15992,249 @@
       "targets": [
         {
           "scene_id": 2003,
-          "npc_id": 2150,
-          "x": 2824,
-          "y": 2224,
-          "shape": 2078,
-          "name": "李天佑",
+          "npc_id": 2156,
+          "x": 3468,
+          "y": 1492,
+          "shape": 2077,
+          "name": "尉迟敬德",
           "branch": "御前比武",
           "denominator": 40,
-          "points": 9
+          "points": 4
+        },
+        {
+          "scene_id": 2003,
+          "npc_id": 4120,
+          "x": 3129,
+          "y": 415,
+          "shape": 2006,
+          "name": "贺无心",
+          "branch": "捉拿刺客",
+          "denominator": 36,
+          "points": 4
+        },
+        {
+          "scene_id": 2001,
+          "npc_id": 4124,
+          "x": 1417,
+          "y": 6504,
+          "shape": 2082,
+          "name": "赵铁汉",
+          "branch": "长安驱邪",
+          "denominator": 32,
+          "points": 5
         },
         {
           "scene_id": 2006,
-          "npc_id": 4136,
-          "x": 348,
-          "y": 1567,
-          "shape": 2010,
-          "name": "额里哈",
+          "npc_id": 4137,
+          "x": 209,
+          "y": 1519,
+          "shape": 2027,
+          "name": "花查花差",
           "branch": "扬威西域",
-          "denominator": 35,
-          "points": 21
+          "denominator": 30,
+          "points": 5
         },
         {
           "scene_id": 2027,
-          "npc_id": 4155,
-          "x": 8175,
-          "y": 2729,
+          "npc_id": 4159,
+          "x": 8445,
+          "y": 3029,
           "shape": 2078,
-          "name": "文启",
+          "name": "郭兆",
           "branch": "收服叛军",
-          "denominator": 30,
-          "points": 33
+          "denominator": 28,
+          "points": 6
+        },
+        {
+          "scene_id": 2001,
+          "npc_id": 4129,
+          "x": 10341,
+          "y": 5347,
+          "shape": 2309,
+          "name": "李无锋",
+          "branch": "武林盟主",
+          "denominator": 26,
+          "points": 6
+        },
+        {
+          "scene_id": 2256,
+          "npc_id": 6024,
+          "x": 1929,
+          "y": 1283,
+          "shape": 2037,
+          "name": "恶人虎",
+          "branch": "破除邪阵",
+          "denominator": 24,
+          "points": 7
         }
+      ],
+      "note": "七档按等级自动匹配（流程表：40御前比武 / 50捉拿刺客 / 60长安驱邪 / 70扬威西域 / 80收服叛军 / 90武林盟主 / 100破除邪阵）。一轮为一环，一环内按流程表的场次顺序逐个清掉目标，全清才结算本轮三界令（4/4/5/5/6/6/7 枚）。",
+      "team_min": 1,
+      "daily_token_cap": false
+    },
+    "lotus": {
+      "name": "莲花洞差事",
+      "giver": [
+        2221,
+        4544
+      ],
+      "level": 100,
+      "ascension": 0,
+      "min_grade": 2100,
+      "limit": 30,
+      "team": false,
+      "pet_factor": 1,
+      "rings": 8,
+      "cost_sanjie": 10,
+      "ring_targets": [
+        {
+          "scene_id": 2220,
+          "npc_id": 4551,
+          "mode": "talk",
+          "name": "巡山妖"
+        },
+        {
+          "scene_id": 2221,
+          "npc_id": 4561,
+          "mode": "talk",
+          "name": "金角大王"
+        },
+        {
+          "scene_id": 2221,
+          "npc_id": 4561,
+          "mode": "talk",
+          "name": "金角大王"
+        },
+        {
+          "scene_id": 2222,
+          "npc_id": 4581,
+          "mode": "talk",
+          "name": "女狐小玉"
+        },
+        {
+          "scene_id": 2220,
+          "npc_id": 4559,
+          "mode": "fight",
+          "name": "巴山虎"
+        },
+        {
+          "scene_id": 2220,
+          "npc_id": 4552,
+          "mode": "fight",
+          "name": "亡魂",
+          "shape": 3235
+        },
+        {
+          "scene_id": 2220,
+          "npc_id": 4576,
+          "mode": "fight",
+          "name": "狐阿七分身"
+        },
+        {
+          "scene_id": 2221,
+          "npc_id": 4564,
+          "mode": "fight",
+          "name": "元神",
+          "shape": 3220
+        }
+      ],
+      "task_texts": [
+        "莲花洞的小妖托你给#Y平顶山#W的{目标}带句话，说它在洞里一切安好。",
+        "巡山妖想请你去问问{目标}，最近山里可有什么动静。",
+        "前往#Y兜率宫#W，把小妖们的思念带给{目标}。",
+        "听说#Y压龙洞#W里藏着大王的宝贝，先去问问{目标}。",
+        "#Y压龙洞#W的{目标}霸占了宝库，前去将其击败。",
+        "有{目标}从莲花洞逃了出去，赶快前去追回。",
+        "狐阿七大王在#Y平顶山#W化出四个{目标}，只有一个是真身，找出真身问个究竟。",
+        "{目标}逃出了莲花洞，前去将其收服。"
+      ],
+      "task_ends": [
+        "知道了知道了，替我谢谢它。",
+        "山里不太平，你去#Y兜率宫#W找金角大王说说吧。",
+        "难为这帮小的还惦记着我，你这一趟辛苦了。",
+        "宝库被巴山虎霸占了，你去把它赶走吧。",
+        "巴山虎落荒而逃，宝库保住了。",
+        "亡魂已被收回洞中。",
+        "被你识破了，本王认输便是。",
+        "元神已被收服。"
+      ],
+      "task_open": "我要接莲花洞差事（上交10个三界令）",
+      "task_end": "大王的差事办得不错，这些赏你。",
+      "targets": [
+        {
+          "scene_id": 2220,
+          "npc_id": 4551,
+          "x": 1712,
+          "y": 1036,
+          "shape": 4353,
+          "name": "巡山妖",
+          "denominator": 45,
+          "points": 12
+        }
+      ],
+      "pools": [
+        [
+          2001,
+          2002,
+          2017,
+          2003,
+          2004,
+          2005,
+          2006,
+          2007,
+          2008,
+          2009,
+          2010,
+          2011,
+          2012,
+          2013,
+          2014
+        ]
+      ]
+    },
+    "lotus_help": {
+      "name": "寻求帮助",
+      "level": 100,
+      "ascension": 0,
+      "min_grade": 2100,
+      "limit": 0,
+      "team": false,
+      "pet_factor": 1,
+      "rings": 1,
+      "cost_gold": 5000,
+      "task_open": "花5000两请太上老君帮忙",
+      "task_text": "大王的宝贝出了岔子，花5000两打点一番，去#Y兜率宫#W请{目标}帮忙。可以与老君斗智，也可以斗勇。",
+      "task_end": "罢了罢了，老君就帮你这一回。",
+      "targets": [
+        {
+          "scene_id": 2018,
+          "npc_id": 3093,
+          "x": 2105,
+          "y": 436,
+          "shape": 2069,
+          "name": "太上老君",
+          "denominator": 30,
+          "points": 0
+        }
+      ],
+      "pools": [
+        [
+          2001,
+          2002,
+          2017,
+          2003,
+          2004,
+          2005,
+          2006,
+          2007,
+          2008,
+          2009,
+          2010,
+          2011,
+          2012,
+          2013,
+          2014
+        ]
       ]
     }
   },
