@@ -509,6 +509,11 @@ class Runtime:
         before=f.get('invisible',False);f['role_invisibility_sources']={};f.pop('role_formation_invisible_until',None);f['invisible']=False
         if before:self.out.append(nums(2138,f['id'],45))
     def proc(self,a,skill,mult=1):return bool(level(a,skill) and self.rng.randrange(1000)<min(900,level(a,skill)*RULE['talent_proc_per_grade']*mult))
+    def spell_double_hits(self,a,limit=10):
+        """仙法连击：按面板「仙法连击率」判定，命中后追加「仙法连击次数」段（有上限保护）。"""
+        count=int(value(a,'SpellDoubleCount') or 0);rate=int(value(a,'SpellDoubleRate') or 0)
+        if count<=0 or rate<=0 or self.rng.randrange(1000)>=min(1000,rate):return 0
+        return max(0,min(count,limit))
     def child_level(self,a,skill):
         b=a.get('role_child') or {};return int(b.get('skills',{}).get(str(skill),0))
     def child_proc(self,a,*skills):
@@ -1227,7 +1232,9 @@ class Runtime:
         if family=='wind' and self.proc(a,7025):repeats+=1
         if family=='wind' and level(a,7222):repeats=min(3,repeats+1)
         if family=='poison' and self.proc(a,7133):repeats+=1
-        if family in ELEMENTS and value(a,'RoleSpellExtraHit'):repeats+=1
+        if family in ELEMENTS:
+            if value(a,'RoleSpellExtraHit'):repeats+=1
+            repeats+=self.spell_double_hits(a)
         if sid==36:repeats=3
         if sid in (1702,1704):repeats=2
         if sid in (1706,1708):repeats=(2 if sid==1708 else 1)+sticks
@@ -1692,6 +1699,10 @@ def play_round(runtime,orders,db,*,battle=None):
         if any(order.get('kind')=='defend' for order in submitted):
             runtime.defending.add(fid)
     runtime.begin_round()
+    # 【三界令·李天佑】玩家与宠物指令已提交、本回合任何动作结算之前就召唤：
+    # 先出召唤动画，随后人物/召唤兽的法术再依次释放（真服顺序）。
+    round_start_hook=getattr(battle,'on_round_start',None) if battle else None
+    if round_start_hook:round_start_hook(runtime)
     roster=sorted(list(runtime.fighters.values()),key=lambda f:(-f['initiative'],f['id']))
     local=runtime.owner_packets
     for actor in roster:

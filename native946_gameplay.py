@@ -399,9 +399,10 @@ class NativeGameplay(BattleActions):
         from native946_afei_expansion import AfeiWorld
         from native946_constellations import Constellations
         from native946_timed_npcs import scene_packets as timed_npc_packets
+        from native946_field_trials import FieldTrials
         return (*packets,*Quests(self).scene_packets(force),*Fishing(self).scene_packets(force),
                 *StarChallenge(self).scene_packets(force),*AfeiWorld(self).scene_packets(force),
-                *Constellations(self).scene_packets(force),*timed_npc_packets(self,force))
+                *Constellations(self).scene_packets(force),*timed_npc_packets(self,force),*FieldTrials(self).scene_packets(force))
 
     def scene_objects(self):
         from native946_world import world
@@ -450,7 +451,15 @@ class NativeGameplay(BattleActions):
         self.last_event={'action':'scene_changed','from_scene':old,'to_scene':target,'position':[x,y],'route_id':route['id']}
         return (packet(1183,['string'],['dlg_npc_chat']),*self.travel_scene_packets(reposition=reposition))
 
-    def world_npc_look(self,nid,*,include_mount_guide=True,include_school_visit=True):
+    def world_npc_look(self,nid,*,include_mount_guide=True,include_school_visit=True,include_story=True):
+        # 百年后的来客 / 神器试炼：发布使与任务点 NPC 的对话优先于
+        # 副本入口、活动追加项等通用逻辑，保证窗口行数与原版截图一致。
+        from native946_world import world as _world
+        _npc=_world().npc(self.character['map_id'],nid)
+        if _npc is not None:
+            from native946_field_trials import menu as field_trial_menu
+            trial_reply=field_trial_menu(self,_npc)
+            if trial_reply is not None:return trial_reply
         from native946_timed_npcs import ENTRANCE_IDS, look as look_timed_npc
         if nid in ENTRANCE_IDS:return look_timed_npc(self,nid)
         from native946_world import world
@@ -481,12 +490,25 @@ class NativeGameplay(BattleActions):
         if npc is None:return None
         if max(abs(npc['x']//20-c['x']),abs(npc['y']//20-c['y']))>12:
             return self.menu('请走近一些再交谈。',npc_id=nid)
+        from native946_tasks import TaskJournal
+
+        def with_story(reply):
+            # 百年后的来客 / 神器试炼的真服对话是逐行复刻的定长菜单，
+            # 不能再追加活动面板与任务日志选项，否则行数与截图不一致。
+            if getattr(self, '_field_trial_plain', False):
+                self._field_trial_plain = False
+                return reply
+            from native946_activities import Activities
+            reply=Activities(self).attach_menu(npc,reply)
+            return TaskJournal(self).attach_menu(npc,reply) if include_story else reply
+
         from native946_local_guides import mount_option
         key = c['map_id'], nid
         local_mount = mount_option(self, key) if include_mount_guide else None
         from native946_tasks import FIVE_AGGREGATES_NPC
 
         def with_npc_options(reply):
+            reply = with_story(reply)
             reply=dungeon.attach_entry(nid,reply)
             if key == FIVE_AGGREGATES_NPC:
                 reply = self.append_npc_menu_option(nid, reply, '查看化境·五蕴领取条件',
@@ -718,6 +740,18 @@ class NativeGameplay(BattleActions):
             return path
 
     def tick(self, now=None):
+        reply = self._tick_native(now)
+        try:
+            from native946_gm_bridge import poll as gm_poll
+            updates = gm_poll(self, now)
+        except Exception:
+            updates = ()
+        if not updates:
+            return reply
+        base = reply if isinstance(reply, tuple) else (reply,) if reply else ()
+        return (*base, *updates)
+
+    def _tick_native(self, now=None):
         if not hasattr(self,'party_service'):
             from native946_party import service
             service(self.characters.database).attach(self)
@@ -789,12 +823,13 @@ class NativeGameplay(BattleActions):
             from native946_afei_expansion import AfeiWorld, ghost_tick
             from native946_constellations import Constellations
             from native946_timed_npcs import scene_packets as timed_npc_packets
+            from native946_field_trials import FieldTrials
             from native946_mall_mounts import expire_dye
             from native946_mount_spaces import check_guild_access
 
             changes = []
             ticks = (lambda: timed_npc_packets(self), lambda: inventory_tick(self), StarChallenge(self).tick, AfeiWorld(self).tick,
-                     Constellations(self).tick, lambda: ghost_tick(self), lambda: expire_dye(self),
+                     Constellations(self).tick, FieldTrials(self).tick, lambda: ghost_tick(self), lambda: expire_dye(self),
                      lambda: check_guild_access(self))
             for tick in ticks:
                 try:
@@ -1030,8 +1065,6 @@ class NativeGameplay(BattleActions):
         writes={273,275,5418,5419,739,740,741,3420,3421,748,749,750,752,753,755,767,764,775,796,798,799,803,795,805,807,802,882,883,884,1033,1483,1484,1492,1493,1980,
                 842,843,844,1350,1703,1716,1764,1765,2487,1643,1644,1645,1032,2176,2177,2178,2181,2182,2183,2184,2185,3819}
         writes.update(QUICK_MEDICINE_REQUESTS)
-        from native946_guardian_chamber import WINDOW_BUY
-        writes.add(WINDOW_BUY)
         writes.add(SEND_FIREWORK)
         from native946_achievements import WRITES as ACHIEVEMENT_WRITES
         writes.update(ACHIEVEMENT_WRITES)
@@ -1407,9 +1440,6 @@ class NativeGameplay(BattleActions):
                     self.summons.neidan_packet(sid),*self.summons.info_packets(sid)))
             self.summons.get(sid)
             raise ValueError('该内丹操作暂不可用，本次未消耗资源。')
-        from native946_guardian_chamber import GuardianChamber, WINDOW_REQUESTS
-        if mid in WINDOW_REQUESTS:
-            return GuardianChamber(self).native_request(mid,reader)
         if mid == 1485:
             from native946_school import School
             stunt=reader.integer();reader.finish()
@@ -1598,6 +1628,11 @@ class NativeGameplay(BattleActions):
                 if feature_item and (feature_item['type'] in MEDICINES or feature_item['type'] == RESTORE):
                     if target not in (0, self.character['id']):raise ValueError('请由人物使用催长丹。')
                     return use_medicine(self, item)
+                # 【三界令道具门槛】驱邪水/五行剑是开战用的任务道具：
+                # 右键只给用法提示，真正的「使用」是在任务目标对话里点第一行。
+                from native946_sanjie_items import ITEMS as SANJIE_QUEST_ITEM_DEFS, usage_hint as sanjie_usage_hint
+                if feature_item and str(feature_item['type']) in SANJIE_QUEST_ITEM_DEFS:
+                    raise ValueError(sanjie_usage_hint(feature_item['type']))
                 from native946_anniversary_cards import CARD_ITEMS as ANNIVERSARY_CARD_ITEMS, reject_card_use
                 if feature_item and feature_item['type'] in ANNIVERSARY_CARD_ITEMS:
                     reject_card_use(feature_snapshot['level'])
@@ -1788,6 +1823,8 @@ class NativeGameplay(BattleActions):
             if is_star(npc):return StarChallenge(self).look(npc)
             from native946_afei_expansion import AfeiWorld, is_encounter_npc
             if is_encounter_npc(npc):return AfeiWorld(self).look(npc)
+            from native946_field_trials import is_mob, mob_look
+            if is_mob(npc):return mob_look(self,npc)
             self.npc_service_session=None
             if npc!=TRAINER_ID:return self.world_npc_look(npc)
             if not getattr(self, 'practice_trainer', False) or self.npc_position is None:return None
