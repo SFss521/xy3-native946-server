@@ -605,6 +605,11 @@ class NativeGameplay(BattleActions):
         if task is not None:return task
         from native946_field_trials import is_relic_npc, relic_look
         if is_relic_npc(nid):return relic_look(self,nid)
+        # 百年后的来客的动态任务 NPC（圣血/鲁国公主）不在世界目录里。
+        from native946_field_trials import is_visitor_dynamic_npc, menu as visitor_menu
+        if is_visitor_dynamic_npc(nid):
+            result = visitor_menu(self, dict(scene_id=c['map_id'], npc_id=nid, x=0, y=0))
+            if result is not None:return result
         npc = catalog.npc(c['map_id'], nid)
         if npc is None:return None
         if max(abs(npc['x']//20-c['x']),abs(npc['y']//20-c['y']))>12:

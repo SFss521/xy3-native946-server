@@ -20,7 +20,13 @@ DEFAULTS = dict(runs={}, visitor_rewards=0, relic_rewards=0, relic_stars=0,
 
 VISITOR_GIVER = (2001, 7510)      # 长安·苍穹月
 RELIC_GIVER = (2001, 6859)        # 长安·罗炎
-VISITOR_TARGET = (2431, 7511)     # 骊山·苍穹月
+# 真服（视频 BV1St4y1j74V 逐帧 + 实机截图）：接取后直接传送潼关，
+# 任务追踪写「向潼关（278，66）的流浪汉谈一谈」，目标 NPC 是流浪汉 7522。
+VISITOR_TARGET = (2433, 7522)     # 潼关·流浪汉
+# 任务地图里的「化身·苍穹月」负责把玩家送回长安。世界表只给 2431 的 7511
+# 配了回程传送线，2432/2433 的 7517/7518 没有任何路线，点它会落到通用的
+# 「当前没有可用的传送目的地」。三个化身统一在这里补一条回长安菜单。
+VISITOR_AVATARS = {(2431, 7511), (2432, 7517), (2433, 7518)}
 # 真服试炼守卫是接取后刷出的动态 NPC；独立编号段避开静态 6809 与巡守怪。
 RELIC_NPC_BASE = 8_770_000
 RELIC_NPC_STRIDE = 10
@@ -28,8 +34,8 @@ RELIC_TARGET = (2384, RELIC_NPC_BASE)
 
 VISITOR = dict(
     key='visitor', name='百年后的来客', giver=VISITOR_GIVER,
-    scene=2431, arrival=(110, 140), target=VISITOR_TARGET,
-    target_cell=(111, 127), target_name='苍穹月', scene_name='骊山',
+    scene=2433, arrival=(278, 66), target=VISITOR_TARGET,
+    target_cell=(278, 66), target_name='流浪汉', scene_name='潼关',
 )
 RELIC = dict(
     key='relic', name='神器试炼', giver=RELIC_GIVER,
@@ -38,26 +44,126 @@ RELIC = dict(
 )
 TRIALS = {VISITOR['key']: VISITOR, RELIC['key']: RELIC}
 
-# 百年后的来客：真服是连续三段（骊山 → 骊山古道 → 百年前的长安城），
-# 每段与本图苍穹月对话后开打，打完自动送进下一段。
+# 百年后的来客：按 2026-12-03 两轮实机截图/坐标逐关还原的潼关长链。
+# 难度在长安苍穹月领取时选定，进副本后不再选。每个任务点先出统一任务对话框：
+# 「任务:[百年后的来客（难度）] / <我找你有其他事> / 离开」，点第一项才触发。
+# 对话型直接给奖并推进；战斗型按截图固定阵容全员上场，不再按难度删减怪数。
+# 静态 NPC 直接取 2433 世界表编号与 shape；老太监/宫女/流氓头子/遗落的战士是任务动态 NPC。
+VISITOR_NPC_BASE = 8_780_000
+VISITOR_NPC_STRIDE = 10
 VISITOR_STAGES = [
-    dict(scene=2431, npc=7511, arrival=(110, 140), cell=(111, 127), scene_name='骊山',
-         brief='百年前的大唐，便是从这里开始崩坏的。少侠既来了，就先接下这一阵。',
-         enemies=[('突厥刀将', 3128), ('突厥弩将', 3128), ('士兵', 2082), ('天兵', 2067)]),
-    dict(scene=2432, npc=7517, arrival=(110, 111), cell=(121, 96), scene_name='五原',
-         brief='追兵已追到古道。再挡他们一次，后面的路才走得下去！',
-         enemies=[('天兵', 2067), ('天将', 2068), ('士兵', 2082), ('突厥刀将', 3128)]),
-    dict(scene=2433, npc=7518, arrival=(270, 90), cell=(285, 77), scene_name='潼关',
-         brief='前面便是百年前的长安城。最后一战，随我来！',
-         enemies=[('天将', 2068), ('御鬼圣君', 2122), ('天兵', 2067), ('突厥弩将', 3128)]),
+    dict(kind='dialog', name='百年后的来客', npc_name='流浪汉', scene=2433, npc=7522,
+         arrival=(278, 66), cell=(278, 66), scene_name='潼关',
+         brief='唉，官军打过来，土匪抢过去，城里早就没剩几户人家了。'
+               '#r听说山道上还有饿慌了的野兽，昨天又吓走了李家的小……'
+               '#r你要有真本事，去问问山上寺里的小和尚吧，问下山化缘，知道得比我多。',
+         trace='向#R潼关（278，66）#n的#R流浪汉#n打听一下这里的情况。',
+         reward={6110: 2}),
+    dict(kind='dialog', name='百年后的来客', npc_name='小和尚', scene=2433, npc=7519,
+         arrival=(239, 52), cell=(239, 52), scene_name='潼关',
+         brief='施主是来帮忙的？阿弥陀佛！#r前几日有一头疯癫的凶兽守在山道上，'
+               '师兄们都不敢下山化缘了。#r它就在不远处，还望施主替我们除了这个祸害。',
+         trace='向#R潼关（239，52）#n的#R小和尚#n问明山道上的事。',
+         reward={6111: 2}),
+    dict(kind='battle', name='百年后的来客', npc_name='壮汉', scene=2433, npc=7521,
+         arrival=(249, 61), cell=(249, 61), scene_name='潼关',
+         brief='我本是本分庄户，家被抢了，心里憋着一口气！#r你若有本事，'
+               '便与我手下这些弟兄们较量一番。',
+         trace='到#R潼关（249，61）#n说服#R壮汉#n，击退他手下的流氓。',
+         # 真服截图：前三后五共 8 人，1 号位「游手好闲·壮汉」(2010)，
+         # 其余为高丽侍卫造型(2083)的「跟班喽啰」。
+         formation='前三后五',
+         enemies=[('壮汉', 2010), ('跟班喽啰', 2083), ('跟班喽啰', 2083),
+                  ('跟班喽啰', 2083), ('跟班喽啰', 2083), ('跟班喽啰', 2083),
+                  ('跟班喽啰', 2083), ('跟班喽啰', 2083)]),
+    dict(kind='dialog', name='百年后的来客', npc_name='老和尚', scene=2433, npc=7520,
+         arrival=(255, 43), cell=(255, 43), scene_name='潼关',
+         brief='阿弥陀佛。少侠惩恶而不赶尽杀绝，难得。#r城东有个壮汉，'
+               '本是庄户人，家也被抢了以后就整日拿拳头出气。'
+               '#r他本性不坏，只是心里憋着一口气，你去劝劝他吧。',
+         trace='向#R潼关（255，43）#n的#R老和尚#n谈一谈。',
+         reward={6112: 2}),
+    dict(kind='battle', name='百年后的来客', npc_name='老太监', scene=2433,
+         npc=VISITOR_NPC_BASE, shape=2082,
+         arrival=(274, 49), cell=(274, 49), scene_name='潼关',
+         brief='你是什么人？宫中之事岂容你过问！#r左右，与我拿下！',
+         trace='到#R潼关（274，49）#n与#R老太监#n一战。',
+         enemies=[('老太监', 2090), ('朝廷枪兵', 2082), ('精锐枪兵', 2037),
+                  ('提刀护卫', 4338), ('朝廷枪兵', 2082), ('精锐枪兵', 2037),
+                  ('提刀护卫', 4338), ('朝廷枪兵', 2082)]),
+    dict(kind='dialog', name='百年后的来客', npc_name='宫女', scene=2433,
+         npc=VISITOR_NPC_BASE + VISITOR_NPC_STRIDE, shape=2540,
+         arrival=(315, 70), cell=(315, 70), scene_name='潼关',
+         brief='多谢少侠替我们解围。#r宫里的事，终究是瞒不住了……',
+         trace='向#R潼关（315，70）#n的#R宫女#n问明宫里的事。',
+         reward={6035: 1}),
+    dict(kind='battle', name='百年后的来客', npc_name='流氓头子', scene=2433,
+         npc=VISITOR_NPC_BASE + 2 * VISITOR_NPC_STRIDE, shape=2365,
+         arrival=(302, 78), cell=(302, 78), scene_name='潼关',
+         brief='哪来的兔崽子妨碍找小姐！坏俺雅兴！#r弟兄们，上！',
+         trace='到#R潼关（302，78）#n击败#R流氓头子#n。',
+         # 真服截图：1 号位「浪子」奎木狼(4799)，4 个赤琉金(4011)浪子侍卫、
+         # 3 个青冥妖(4008)浪子侍卫，共 8 人，天机阵站位。
+         formation='天机阵',
+         enemies=[('浪子', 4799), ('浪子侍卫', 4011), ('浪子侍卫', 4011),
+                  ('浪子侍卫', 4011), ('浪子侍卫', 4011), ('浪子侍卫', 4008),
+                  ('浪子侍卫', 4008), ('浪子侍卫', 4008)]),
+    dict(kind='dialog', name='百年后的来客', npc_name='村民', scene=2433, npc=7534,
+         arrival=(339, 42), cell=(339, 42), scene_name='潼关',
+         brief='流氓刚走，村里就遭了殃。#r少侠若肯再帮一把，去把村长找来吧。',
+         trace='寻找#R潼关（339，42）#n的#R村民#n。',
+         reward={6110: 3}),
+    dict(kind='battle', name='百年后的来客', npc_name='村长', scene=2433, npc=7535,
+         arrival=(346, 46), cell=(346, 46), scene_name='潼关',
+         brief='山道上的凶兽又下来了！#r少侠，先替村里除了这一祸。',
+         trace='到#R潼关（346，46）#n找#R村长#n，击退山道凶兽。',
+         # 真服截图：1 号位是「饥肠辘辘的凶兽」，其余 4 白虎 + 4 财狼。
+         enemies=[('饥肠辘辘的凶兽', 2036), ('财狼', 4340), ('白虎', 2090),
+                  ('财狼', 4340), ('白虎', 2090), ('财狼', 4340),
+                  ('白虎', 2090), ('财狼', 4340), ('白虎', 2090)]),
+    dict(kind='dialog', name='百年后的来客', npc_name='小孩', scene=2433, npc=7536,
+         arrival=(408, 73), cell=(408, 73), scene_name='潼关',
+         brief='不知从哪跑出来的小孩：我娘还在山那边……#r你见到她了吗？',
+         trace='寻找#R潼关（408，73）#n的#R小孩#n。',
+         reward={6111: 3}),
+    dict(kind='dialog', name='百年后的来客', npc_name='李白', scene=2433, npc=7523,
+         arrival=(354, 88), cell=(354, 88), scene_name='潼关',
+         brief='诗仙李白：乱世见真情，少侠此举，值得一首诗。',
+         trace='寻找#R潼关（354，88）#n的#R李白#n。',
+         reward={6128: 2}),
+    dict(kind='battle', name='百年后的来客', npc_name='孩子母亲', scene=2433, npc=7530,
+         arrival=(337, 123), cell=(337, 123), scene_name='潼关',
+         brief='孩子母亲：官兵就在后面！#r少侠，求你护我母子一命！',
+         trace='到#R潼关（337，123）#n找#R孩子母亲#n，击退官兵。',
+         # 真服截图：1 号位是禁卫军造型(2078)的「愤怒的将军」，其余不变。
+         enemies=[('愤怒的将军', 2078), ('精锐枪兵', 2078), ('大唐枪兵', 2082),
+                  ('可恶的军官', 2301), ('精锐枪兵', 2078), ('精锐枪兵', 2078),
+                  ('大唐枪兵', 2082), ('精锐枪兵', 2078), ('大唐枪兵', 2082),
+                  ('精锐枪兵', 2078)]),
+    dict(kind='dialog', name='百年后的来客', npc_name='唐玄宗', scene=2433, npc=7524,
+         arrival=(391, 143), cell=(391, 143), scene_name='潼关',
+         brief='唐明皇：百年之后仍有人记得百姓疾苦，朕心甚慰。',
+         trace='寻找#R潼关（391，143）#n的#R唐玄宗#n。',
+         reward={6035: 2}),
+    dict(kind='battle', name='百年后的来客', npc_name='遗落的战士', scene=2433,
+         npc=VISITOR_NPC_BASE + 3 * VISITOR_NPC_STRIDE, shape=2096,
+         arrival=(301, 83), cell=(301, 83), scene_name='潼关',
+         brief='遗落的战士：还有余孽未清！#r少侠，随我最后一战！',
+         trace='到#R潼关（301，83）#n与#R遗落的战士#n并肩作战。',
+         # 真服截图：1 号位是妖魔化身，其余不变，开阳阵站位。
+         formation='开阳阵',
+         enemies=[('妖魔化身', 2096), ('落草跟班', 2082), ('落草跟班', 2082),
+                  ('落草心腹', 2301), ('落草的军官', 2078), ('落草心腹', 2301),
+                  ('落草跟班', 2082), ('落草心腹', 2301), ('落草跟班', 2082),
+                  ('落草跟班', 2082)]),
 ]
 VISITOR_TARGETS = {(stage['scene'], stage['npc']): index
                    for index, stage in enumerate(VISITOR_STAGES)}
+# 兼容旧名：代码里其它处以 VISITOR_STAGES 首段指代本玩法目标
+VISITOR_STAGE = VISITOR_STAGES[0]
 
-# 【刷怪】真服副本里不是点一下苍穹月就开打：场上会先刷出一批巡守妖兵，
-# 走到怪身边点它才进入战斗，清完这一段的妖兵才轮得到与本图苍穹月交手。
-# 怪物位置由「角色 + 段数」确定性生成，不写进存档；存档只记已清掉的怪
-# （run['dead']），因此刷新场景包不会触发写事务，重登也不会让打过的怪复活。
+# 【刷怪（历史兼容）】早期版本按三段副本刷巡守妖兵，视频 0.5 倍速核对后
+# 真服并无此环节，_mobs 现恒返回空；下面的刷怪/追踪函数仅用于兼容旧存档。
 FIELD_MOB_BASE = 8_750_000
 FIELD_MOB_STRIDE = 100
 VISITOR_MOBS = 5
@@ -69,6 +175,16 @@ MOB_COUNT = {'简单': 2, '普通': 3, '困难': 3, '挑战': 4}   # 单场小�
 DIFFICULTY_POWER = {'简单': 1.0, '普通': 1.2, '困难': 1.35, '挑战': 1.7}
 DIFFICULTY_LEVEL = {'简单': 0, '普通': 6, '困难': 10, '挑战': 16}
 DIFFICULTY_COUNT = {'简单': 3, '普通': 4, '困难': 4, '挑战': 5}
+# 百年后的来客真服难度口径（2026-12-03 实机说明）：
+# 属性困难=简单2倍/抗性中等，挑战=简单4倍/抗性很高；奖励困难=简单1.5倍、挑战=普通3倍。
+VISITOR_STAT_MULTIPLIER = {'简单': 1.0, '普通': 1.2, '困难': 2.0, '挑战': 4.0}
+VISITOR_REWARD_MULTIPLIER = {'简单': 1.0, '普通': 1.0, '困难': 1.5, '挑战': 3.0}
+VISITOR_RESIST_LEVEL = {'简单': 0, '普通': 0, '困难': 1, '挑战': 2}
+# 出手法术池：简单=三阶30%；困难前3位=全系五阶45%；挑战前3位=高伤特技+人法控制。
+VISITOR_TIER3_SPELLS = ('仙法3', '火法3', '震慑3')
+VISITOR_TIER5_SPELLS = ('仙法5', '火法5', '水系仙法', '震慑5', '混法5')
+VISITOR_BOSS_SKILLS = ('混世魔王斩', '黑风突刺', '水火无情')
+VISITOR_CONTROL_SPELLS = ('混法5', '睡法', '震慑5')
 RELIC_STAGE_COUNT = 10
 # 昵称后的★数量就是难度标记：简单1★、普通2★、困难3★（挑战也按3★显示）。
 RELIC_STARS = {'简单': 1, '普通': 2, '困难': 3, '挑战': 3}
@@ -110,11 +226,11 @@ RARE_ITEM = 6035
 VISITOR_LABELS = ['尽管交给我吧', '不知做些什么', '我想过去看一看',
                   '我想查询队员获得的高额奖励次数', '狮山美景（挂机）',
                   '兑换限定守护猫妖', '我还没准备好，稍后再来']
-# 真服难度窗：简单 / 困难 / 挑战
+# 真服难度窗（视频逐字）：简单 / 困难 / 挑战，仅三行无括注。
 VISITOR_DIFFICULTIES = [
     ('简单', '简单'),
-    ('困难（达到封圣120级可挑战）', '困难'),
-    ('挑战（达到封圣185级可挑战）', '挑战'),
+    ('困难', '困难'),
+    ('挑战', '挑战'),
 ]
 # 真服罗炎对话正文（截图逐字）
 RELIC_TEXT = ('传闻云鹏王的法宝阴阳瓶被孙悟空用救命毫毛钻破，狮驼岭上常见许多吸收了阴阳之气的神石，'
@@ -246,18 +362,60 @@ def stage_of_relic_npc(nid):
     return (int(nid) - RELIC_NPC_BASE) // RELIC_NPC_STRIDE + 1
 
 
+def is_visitor_dynamic_npc(nid):
+    """圣血/鲁国公主等任务动态 NPC 的动态编号段。"""
+    return (isinstance(nid, int) and VISITOR_NPC_BASE <= nid <
+            VISITOR_NPC_BASE + len(VISITOR_STAGES) * VISITOR_NPC_STRIDE)
+
+
+def _visitor_spawn(game):
+    """当前百年后的来客阶段若为动态 NPC，返回可注入场景的 NPC 描述。"""
+    run = _visitor_run(game)
+    if not run:
+        return None
+    index = int(run.get('stage', 0))
+    if index >= len(VISITOR_STAGES):
+        return None
+    data = VISITOR_STAGES[index]
+    if data['scene'] != game.character['map_id'] or not is_visitor_dynamic_npc(data['npc']):
+        return None
+    return dict(id=data['npc'], name=data.get('npc_name', data['name']), title=VISITOR['name'],
+                type=data.get('shape', 2122 if data['kind'] == 'battle' else 2328),
+                x=data['cell'][0], y=data['cell'][1])
+
+
 def _relic_run(game):
     return (_progress(game).get('runs') or {}).get('relic')
 
 
 RELIC_TASK_BASE = 970000  # 任务日志条目：970001~970010 对应十场试炼
+VISITOR_TASK_ID = 970100  # 百年后的来客任务追踪条目
 
 
 def append_task_records(progression, snapshot, trace, listing):
-    """把进行中的神器试炼写进任务日志的「已接任务」列表。"""
+    """把进行中的百年后的来客/神器试炼写进任务日志的「已接任务」列表。"""
     with progression.transaction(write=False) as db:
         value = state(db, progression.cid, SYSTEM, DEFAULTS)
-    run = (value.get('runs') or {}).get('relic') or {}
+    runs = value.get('runs') or {}
+    # 百年后的来客：真服追踪写「向潼关（278，66）的流浪汉谈一谈」，
+    # 让玩家能点「查看详细位置」定位 NPC，避免接取后追踪面板一片空白。
+    visitor = runs.get('visitor') or {}
+    if visitor and int(visitor.get('stage', 0)) < len(VISITOR_STAGES):
+        index = int(visitor.get('stage', 0))
+        data = VISITOR_STAGES[index]
+        cell = data['cell']
+        # 真服任务追踪逐字（四阶段各自的目标文案），玩家可点「查看详细位置」。
+        text = data.get('trace') or ('向#R' + data['scene_name'] + '（' + str(cell[0])
+                                     + '，' + str(cell[1]) + '）#n行动。')
+        description = ('队伍至少#G3#n人；每日#G' + str(VISITOR_DAILY_HIGH)
+                       + '#n次高额奖励。难度越高奖励越丰厚。')
+        trace.append(dict(id=VISITOR_TASK_ID,
+                          title=VISITOR['name'] + '·' + data.get('npc_name', data['name']),
+                          txt=text, scene=data['scene'], x=cell[0], y=cell[1], tracetime=0))
+        listing['其他'][VISITOR_TASK_ID] = dict(
+            n=VISITOR['name'], t=text, d=description, tr=1,
+            scene_id=data['scene'], x=cell[0], y=cell[1], npc_id=data['npc'], auto_path=0)
+    run = runs.get('relic') or {}
     if not run or run.get('completed'):
         return
     stage = max(1, min(int(run.get('stage', 1)), RELIC_STAGE_COUNT))
@@ -327,7 +485,9 @@ def _visitor_run(game):
 
 
 def _mobs(game):
-    """返回 (段号, 本场景里还没被打掉的妖兵)。不在本段场景时返回空列表。"""
+    """真服视频里潼关流浪汉一战没有场上巡守妖兵，直接对话选难度开打。
+    保留本函数供旧存档兼容，但不再刷怪。"""
+    return 0, []
     if game.character['map_id'] not in {scene for scene,_ in VISITOR_TARGETS}:
         return 0,[]
     run = _visitor_run(game) or {}
@@ -356,6 +516,9 @@ class FieldTrials:
         relic = _relic_spawn(game)
         if relic is not None:
             rows = [*rows, dict(relic, shape=relic['type'])]
+        visitor_npc = _visitor_spawn(game)
+        if visitor_npc is not None:
+            rows = [*rows, dict(visitor_npc, shape=visitor_npc['type'])]
         current = {mob['id'] for mob in rows}
         replies = [numbers(1604, nid) for nid in sorted(previous - current)]
         for mob in rows:
@@ -494,10 +657,7 @@ def _require_run(games,trial,run,*,mob=None):
         member=_progress(g)['runs'].get(trial['key'],{})
         if not run.get('id') or member.get('id')!=run['id'] or member['stage']!=run['stage']:
             raise ValueError('队员任务不同步，请回发布使处重新领取。')
-        if trial is VISITOR:
-            dead=member.get('dead',[])
-            if (mob is None and len(dead)<VISITOR_MOBS) or (mob is not None and mob['id'] in dead):
-                raise ValueError('队员的巡守妖兵进度不同步。')
+        # 真服潼关一战没有场上巡守妖兵，不再校验刷怪进度。
 
 def _save_run(game, trial, difficulty):
     games=_games(game,trial,difficulty)
@@ -534,11 +694,18 @@ def _stage_transfer(game, stage, request):
                              ('field_trial', request))
 
 
+def _back_transfer(game):
+    """任务副本回长安：化身苍穹月旁落点（真服 573,67）。"""
+    from native946_map import load_map
+    x, y = load_map(2001).nearest_walkable(573, 67)
+    return game.change_scene(dict(id=-2001, to=2001, arrival=(x, y)), ('field_trial', 'back'))
+
+
 def menu(game, npc):
     """命中两个发布使或副本内任务点 NPC 时返回真服对话，否则 None 交给原逻辑。"""
     key = (npc['scene_id'], npc['npc_id'])
     nid = npc['npc_id']
-    if key not in (VISITOR_GIVER, RELIC_GIVER, *VISITOR_TARGETS):
+    if key not in (VISITOR_GIVER, RELIC_GIVER, *VISITOR_TARGETS, *VISITOR_AVATARS):
         return None
     if key == VISITOR_GIVER:
         actions = [dict(kind='field_trial', op='visitor_accept'),
@@ -557,43 +724,59 @@ def menu(game, npc):
                    dict(kind='field_trial', op='relic_help')]
         game.dialog_actions = actions
         return game.menu(RELIC_TEXT, RELIC_LABELS, nid)
+    if key in VISITOR_AVATARS:
+        run = _visitor_run(game) or {}
+        stage = int(run.get('stage', 0))
+        # 真服：十四段走完后点化身苍穹月先弹任务对话框，点任务项领超高奖；
+        # 再点一次才弹「返回长安」窗口。
+        if stage == len(VISITOR_STAGES):
+            run = _visitor_run(game) or {}
+            return _visitor_task_dialog(
+                game, nid, run.get('difficulty') or '简单',
+                dict(kind='field_trial', op='visitor_claim'))
+        if stage > len(VISITOR_STAGES):
+            return _menu(game, nid, '百年因果已了结，你可以返回长安。',
+                         [('返回长安', dict(kind='field_trial', op='back')),
+                          ('离开', dict(kind='field_trial', op='close'))])
+        return _menu(game, nid, '此地凶险，若想放弃本次因果，我可以送你回长安。',
+                     [('返回长安', dict(kind='field_trial', op='back')),
+                      ('离开', dict(kind='field_trial', op='close'))])
     if key in VISITOR_TARGETS:
         return _target_menu(game, key, nid)
     return None
+
+
+def _visitor_task_dialog(game, nid, difficulty, action):
+    """真服任务对话框：第一项就是「任务:[百年后的来客（难度）]」。"""
+    return _menu(game, nid, '', [
+        ('任务:[百年后的来客（%s）]' % difficulty, action),
+        ('<我找你有其他事>', dict(kind='field_trial', op='visitor_idle')),
+        ('离开', dict(kind='field_trial', op='close')),
+    ])
 
 
 def _target_menu(game, key, nid):
     close = ('离开', dict(kind='field_trial', op='close'))
     back = ('返回长安', dict(kind='field_trial', op='back'))
     runs = _progress(game).get('runs') or {}
+    run = runs.get('visitor')
+    difficulty = (run or {}).get('difficulty') or '简单'
     if key in VISITOR_TARGETS:
-        index = VISITOR_TARGETS[key]
-        run = runs.get('visitor')
         if not run:
             return _menu(game, nid, '你还没有接下百年后的来客。请先回长安找苍穹月。',
                          [close, back])
+        index = VISITOR_TARGETS[key]
         stage = int(run.get('stage', 0))
-        if stage >= len(VISITOR_STAGES):
-            return _menu(game, nid, '这一趟百年因果已经了结。可以回长安复命，或再走一遍。',
-                         [back, ('再走一趟', dict(kind='field_trial', op='restart',
-                                                  difficulty=run.get('difficulty') or '简单'))])
-        if stage > index:
-            return _menu(game, nid, '这一段的差事已经了结了，去下一处找苍穹月吧。',
-                         [back, close])
-        if stage < index:
-            return _menu(game, nid, '还没轮到这里。先去' + VISITOR_STAGES[stage]['scene_name']
-                         + '找苍穹月。', [back, close])
         data = VISITOR_STAGES[index]
-        dead = {int(n) for n in (run.get('dead') or [])}
-        left = max(0, VISITOR_MOBS - len(dead))
-        if left:
-            text = ('（' + run['difficulty'] + '难度）' + data['brief']
-                    + '#r此地尚有#G' + str(left) + '#n名妖兵未清，先清掉他们再来。')
-            return _menu(game, nid, text,
-                         [('查看妖兵方位', dict(kind='field_trial', op='mob_trace')), back])
-        text = '（' + run['difficulty'] + '难度）' + data['brief']
-        return _menu(game, nid, text,
-                     [('迎战', dict(kind='field_trial', op='fight')), back])
+        # 只有当前阶段的 NPC 才可交互，避免提前点后面的阶段。
+        if stage != index:
+            if stage < index:
+                return _menu(game, nid, '此段因果尚未轮到，请先了结眼前这一步。', [back])
+            return _menu(game, nid, '这一步已经办妥，继续下一段吧。', [back])
+        op = 'visitor_dialog' if data['kind'] == 'dialog' else 'visitor_fight'
+        return _visitor_task_dialog(
+            game, nid, difficulty,
+            dict(kind='field_trial', op=op, stage=index))
 
 
 def _difficulty_menu(game, trial, nid):
@@ -611,10 +794,9 @@ def execute(game, nid, action):
         return game.close_npc_dialogue()
     if game.battle:raise ValueError('请先结束当前战斗。')
     if op == 'back':
-        # 骊山没有地面传送门，任务点对话里保留一条回长安的退路，避免被困。
-        from native946_map import load_map
-        x, y = load_map(2001).nearest_walkable(573, 67)
-        return game.change_scene(dict(id=-2001, to=2001, arrival=(x, y)), ('field_trial', 'back'))
+        # 任务副本没有稳定地面传送门（尤其潼关的化身没有传送线），
+        # 在任务点对话里保留一条回长安的退路，避免被困。
+        return _back_transfer(game)
     if op == 'mob_fight':
         return _start_mob_fight(game, nid)
     if op == 'mob_trace':
@@ -628,8 +810,12 @@ def execute(game, nid, action):
         game.dialog_actions = []
         return (packet(1183, ['string'], ['dlg_npc_chat']),
                 npc_auto_trace(c['map_id'], mob['x'], mob['y'], mob['id'], mob['name']))
-    if op in ('visitor_accept', 'relic_accept'):
-        if trial is None: raise ValueError('请与活动发布使对话。')
+    if op == 'visitor_accept':
+        if trial is not VISITOR: raise ValueError('请与活动发布使对话。')
+        # 真服：难度在长安苍穹月领取时选定，进副本后不再选。
+        return _difficulty_menu(game, trial, nid)
+    if op == 'relic_accept':
+        if trial is not RELIC: raise ValueError('请与活动发布使对话。')
         return _difficulty_menu(game, trial, nid)
     if op == 'pick':
         target = TRIALS.get(action.get('trial') or '')
@@ -738,10 +924,154 @@ def execute(game, nid, action):
                                        ('离开', dict(kind='field_trial', op='close'))])
     if op == 'fight':
         return _start_fight(game, nid)
+    if op == 'visitor_fight':
+        # 真服：难度在长安领取时已定，这里直接用 run 里存的难度迎战。
+        if (game.character['map_id'], nid) not in VISITOR_TARGETS:
+            raise ValueError('请与当前阶段的对话 NPC 交谈。')
+        return _start_fight(game, nid)
+    if op == 'visitor_dialog':
+        # 真服对话型阶段：点完对话直接发物品+经验，不进战斗，推进到下一段。
+        return _visitor_dialog_reward(game, nid, int(action.get('stage', 0)))
+    if op == 'visitor_claim':
+        # 化身苍穹月的任务项：领取最后一份超高奖励。
+        return _visitor_final_claim(game, nid)
     raise ValueError('这个选项暂时不可用。')
 
 
-def _start_fight(game, nid):
+def _visitor_final_claim(game, nid):
+    """全段完成后点化身苍穹月任务项：领取超高奖励，再点才回长安。"""
+    # 1034 对话查询跑在只读事务里，写库要放到提交后的延迟构建阶段。
+    return game.defer_packets(lambda: _visitor_final_claim_settle(game, nid))
+
+
+def _visitor_final_claim_settle(game, nid):
+    """实际发奖与提示：在事务提交后由延迟包构建调用。"""
+    from native946_temp_inventory import award
+    from native946_progression import DATA as PROGRESSION_DATA
+
+    run = _visitor_run(game) or {}
+    stage = int(run.get('stage', 0))
+    if stage != len(VISITOR_STAGES):
+        raise ValueError('请先完成潼关的全部任务。')
+    if not _team_counts_ready(game):
+        raise ValueError('队伍至少需要3人。')
+    games = _games(game, VISITOR, run.get('difficulty') or '简单')
+    power = VISITOR_REWARD_MULTIPLIER.get(run.get('difficulty') or '简单', 1.0)
+    goods = {6113: 5, 6128: 5, 6035: 1}
+    with game.progression.transaction() as db:
+        for member in games:
+            cid = member.progression.cid
+            value = _fresh(state(db, cid, SYSTEM, DEFAULTS))
+            member_run = value['runs'].get('visitor') or {}
+            if not member_run.get('id') or member_run.get('id') != run.get('id'):
+                raise ValueError('队员任务不同步，请回发布使处重新领取。')
+            level = member.progression.snapshot()['level']
+            exp = int(level * level * 8 * power)
+            gold = int(level * 10 * power)
+            amounts = {kind: max(1, int(amount * power))
+                       for kind, amount in goods.items()}
+            award(db, member.progression,
+                  'visitor-final:%s:%s' % (run.get('id'), cid), amounts)
+            member.characters.settle_battle(member.character['owner'], cid,
+                                            'visitor-final:%s:%s' % (run.get('id'), cid), True,
+                                            experience=exp, gold=gold, advance_quest=False)
+            member.auto_level()
+            member_run['stage'] = stage + 1
+            member_run['dead'] = []
+            value['runs']['visitor'] = member_run
+            value['visitor_rewards'] = int(value.get('visitor_rewards', 0)) + 1
+            save(db, cid, SYSTEM, value)
+        game.progression._cached_snapshot = None
+    text = ('百年因果已了结！获得' + '、'.join(
+        PROGRESSION_DATA['items'].get(str(kind), {}).get('name', str(kind))
+        + ' ×#G' + str(amount) + '#n' for kind, amount in amounts.items())
+        + '，#G' + str(exp) + '#n经验、#G' + str(gold) + '#n两现金。'
+        + '#r再点一次苍穹月即可返回长安。')
+    packets = [screen_notice(text), *game.progression.task_packets()]
+    return (*game.progression.item_packets(), *packets)
+
+
+def _visitor_dialog_reward(game, nid, index):
+    """对话型阶段结算：给物品+经验，推进 stage，并按阶段传送/提示。"""
+    from native946_temp_inventory import award
+    from native946_progression import DATA as PROGRESSION_DATA
+
+    key = (game.character['map_id'], nid)
+    if key not in VISITOR_TARGETS or VISITOR_TARGETS[key] != index or index >= len(VISITOR_STAGES):
+        raise ValueError('请与当前阶段的任务 NPC 对话。')
+    data = VISITOR_STAGES[index]
+    if data['kind'] != 'dialog':
+        raise ValueError('这一步需要战斗解决。')
+    run = _visitor_run(game) or {}
+    if int(run.get('stage', 0)) != index:
+        raise ValueError('队员任务不同步，请回发布使处重新领取。')
+    if not _team_counts_ready(game):
+        raise ValueError('队伍至少需要3人。')
+
+    games = _games(game, VISITOR, run.get('difficulty') or '简单')
+    high = False
+    with game.progression.transaction() as db:
+        for member in games:
+            cid = member.progression.cid
+            value = _fresh(state(db, cid, SYSTEM, DEFAULTS))
+            member_run = value['runs'].get('visitor') or {}
+            if not member_run.get('id') or member_run.get('id') != run.get('id'):
+                raise ValueError('队员任务不同步，请回发布使处重新领取。')
+            left = int(value.get('visitor_high', 0) or 0)
+            if left > 0:
+                value['visitor_high'] = left - 1
+                high = True
+            level = member.progression.snapshot()['level']
+            power = VISITOR_REWARD_MULTIPLIER.get(run.get('difficulty') or '简单', 1.0)
+            exp = int(level * level * 3 * power) * (2 if high else 1)
+            gold = int(level * 3 * power)
+            # 物品按次数决定数量：高额翻倍，普通减半但至少 1 个。
+            amounts = {kind: max(1, amount * (2 if high else 1))
+                       for kind, amount in (data.get('reward') or {}).items()}
+            rng = Random('%s:%s:%s' % (run.get('id'), cid, index))
+            loot = award(db, member.progression,
+                         'visitor-dialog:%s:%s:%s' % (run.get('id'), cid, index), amounts)
+            member.characters.settle_battle(member.character['owner'], cid,
+                                            'visitor-dialog:%s:%s' % (run.get('id'), cid), True,
+                                            experience=exp, gold=gold, advance_quest=False)
+            member.auto_level()
+            member_run['stage'] = index + 1
+            member_run['dead'] = []
+            value['runs']['visitor'] = member_run
+            if index + 1 >= len(VISITOR_STAGES):
+                value['visitor_rewards'] = int(value.get('visitor_rewards', 0)) + 1
+            save(db, cid, SYSTEM, value)
+        game.progression._cached_snapshot = None
+    # 阶段推进后立刻重发当前动态 NPC（老太监/宫女/流氓头子），不让玩家等 tick。
+    for member in games:
+        member._field_mob_visible = set()
+    goods = '、'.join(
+        PROGRESSION_DATA['items'].get(str(kind), {}).get('name', str(kind))
+        + ' ×#G' + str(amount) + '#n' for kind, amount in amounts.items())
+    text = ('你完成了「#G' + data['name'] + '#n」，获得' + goods
+            + '，#G' + str(exp) + '#n经验、#G' + str(gold) + '#n两现金。')
+    if not high:
+        text += '#r今日高额奖励次数已用完，本次为普通奖励。'
+    packets = [_dialog(game, nid, data['brief']), screen_notice(text)]
+    packets.extend(game.progression.task_packets())
+    next_stage = index + 1
+    if next_stage < len(VISITOR_STAGES):
+        nxt = VISITOR_STAGES[next_stage]
+        if nxt['scene'] != game.character['map_id']:
+            packets.extend(_stage_transfer(game, nxt, nxt['scene']))
+        packets.append(_dialog(game, nxt['npc'], '接下来：' + nxt['trace']))
+    else:
+        packets.append(_dialog(game, 7518,
+                               '百年因果已了结，去问潼关的化身苍穹月吧。'))
+    return game.defer_packets(lambda: (*game.progression.item_packets(), *packets))
+
+
+def _team_counts_ready(game):
+    """对话型阶段同样要求至少3人组队、满足难度门槛（沿用 _games 校验）。"""
+    return bool(_games(game, VISITOR, '简单'))
+
+
+def _start_fight(game, nid, difficulty=None):
     key = (game.character['map_id'], nid)
     runs = _progress(game).get('runs') or {}
     if key in VISITOR_TARGETS:
@@ -749,9 +1079,16 @@ def _start_fight(game, nid):
         run = runs.get('visitor')
         if not run:
             raise ValueError('请先回长安找苍穹月接取百年后的来客。')
-        if int(run.get('stage', 0)) != index:
-            raise ValueError('这一段已经打过了，请去找下一处的苍穹月。')
-        trial, stage, difficulty = VISITOR, index, run.get('difficulty') or '简单'
+        stage = int(run.get('stage', 0))
+        if stage != index or index >= len(VISITOR_STAGES):
+            raise ValueError('请与当前阶段的任务 NPC 交谈。')
+        if VISITOR_STAGES[index]['kind'] != 'battle':
+            raise ValueError('这一步无需战斗，直接对话即可。')
+        # 难度在长安领取时已定，这里用 run 里存的难度（进副本后不再选）。
+        difficulty = run.get('difficulty') or '简单'
+        if difficulty not in {mode for _, mode in VISITOR_DIFFICULTIES}:
+            raise ValueError('无法选择该难度。')
+        trial = VISITOR
     else:
         raise ValueError('这里没有可以迎战的目标。')
     from native946_npc_quests import enter_quest_battle
@@ -809,11 +1146,12 @@ def _start_mob_fight(game, nid):
 
 def battle_reward(trial, difficulty, level, *, high, rng):
     """单场活动战斗的结算值：经验/现金/守护经验/道具，高额次数翻倍经验。"""
-    power = DIFFICULTY_POWER.get(difficulty, 1.0)
+    power = (VISITOR_REWARD_MULTIPLIER if trial is VISITOR else DIFFICULTY_POWER).get(
+        difficulty, 1.0)
     experience = int(level * level * 3 * power)
     if high:
         experience *= 2
-    gold = int(level * (3 + 2 * power))
+    gold = int(level * 3 * power) if trial is VISITOR else int(level * (3 + 2 * power))
     drops = {}
     chance = {'简单': 50, '普通': 70, '困难': 85, '挑战': 100}.get(difficulty, 60)
     if rng.randint(1, 100) <= chance:
@@ -854,6 +1192,19 @@ def reward_text(value):
     return '#r'.join(lines)
 
 
+def visitor_random_lineup():
+    """百年后的来客：敌方随机套用角色阵法表里的一个阵法（排除 0「无阵」）。
+
+    返回 (阵法编号, 阵法等级)。同一场战斗所有敌人共享该阵法，属性加成与克制
+    在 native946_lineups.configure 里按 slot 生效；站位布局另由 enemy_layout
+    固定，因此随机阵法不会挪动 1 号位的主怪。
+    """
+    from native946_role_systems import DATA
+    rng = Random()
+    ids = [int(key) for key in DATA['new_lineup']['LineupConfig'] if int(key) > 0]
+    return rng.choice(ids), rng.randint(1, 10)
+
+
 class FieldTrialBattle(WildBattle):
     """百年后的来客 / 神器试炼 的活动战斗：固定阵容，胜利后在同一事务内写进度。"""
 
@@ -866,43 +1217,65 @@ class FieldTrialBattle(WildBattle):
         self.stage = max(0, min(int(stage or 0), limit))
         level = max(1, max(g.progression.snapshot()['level'] for g in games))
         power = DIFFICULTY_POWER[self.difficulty]
-        enemy_level = max(10, level + DIFFICULTY_LEVEL.get(self.difficulty, 0))
+        # 百年后的来客属性倍率按真服：困难2倍/抗性中等，挑战4倍/抗性很高。
+        stat_power = (VISITOR_STAT_MULTIPLIER if trial is VISITOR else DIFFICULTY_POWER)[
+            self.difficulty]
+        resist = VISITOR_RESIST_LEVEL.get(self.difficulty, 0) if trial is VISITOR else 0
+        # 真服难度只改怪物属性倍率，不改等级；否则困难/挑战会额外抬等级打破 2/4 倍口径。
+        level_offset = 0 if trial is VISITOR else DIFFICULTY_LEVEL.get(self.difficulty, 0)
+        enemy_level = max(10, level + level_offset)
         if trial is RELIC:
             pool = RELIC_STAGES[self.stage]['enemies']
         else:
             pool = VISITOR_STAGES[self.stage]['enemies']
-        if mob:
-            count = MOB_COUNT.get(self.difficulty, 3)
-        elif trial is RELIC:
-            count = len(pool)          # 每场阵容照截图，怪物数不随难度增删
-        else:
-            count = DIFFICULTY_COUNT.get(self.difficulty, 3)
+        # 真服阵容按截图固定，全部单位上场，不随难度删减。
+        count = len(pool)
         # 场景里的巡逻妖兵比本图的头目弱一档，清怪不该比决战还难。
         scale = 0.75 if mob else 1.0
         stars = '★' * RELIC_STARS.get(self.difficulty, 1)
         templates = []
         for index in range(count):
             name, shape = pool[index]
-            # 难度越高血/攻/防越高；防按等级与难度一起放大。
-            hp = int((60 + enemy_level * 30) * power * scale)
+            hp = int((60 + enemy_level * 30) * stat_power * scale)
             if trial is RELIC and not mob and self.stage == 0 and index < len(NAME_COLOR_CALIBRATION):
                 color = NAME_COLOR_CALIBRATION[index]
             else:
                 color = ENEMY_NAME_COLOR
+            initiative = int((1 + enemy_level * 2) * stat_power)
+            if trial is VISITOR and not mob and self.difficulty == '挑战' and index < 3:
+                initiative = 1000  # 真服：挑战档 1/2/3 号位怪物敏 1000。
             templates.append(dict(
                 type=shape, name=name + (stars if trial is RELIC and not mob else ''),
                 guardian_type=0, name_color=color,
                 combat_stats=dict(hpmax=hp, mpmax=120 + enemy_level * 2,
-                                  attack=int((2 + enemy_level * 2) * power * scale),
-                                  initiative=int((1 + enemy_level * 2) * power),
-                                  defense=max(0, int(enemy_level * power // 6)))))
+                                  attack=int((2 + enemy_level * 2) * stat_power * scale),
+                                  initiative=initiative,
+                                  defense=max(0, int(enemy_level * stat_power // 6
+                                                     * (1 + resist * 0.5))),
+                                  resist=resist, enemy_index=index)))
         label = mob['name'] if mob else (RELIC_STAGES[self.stage]['name']
                                          if trial is RELIC else '')
         zone = dict(scene_name=trial['name'] + ('·' + label if label else ''),
                     levels=[enemy_level, enemy_level],
                     enemies=templates, fixed_roster=True,
                     entry_notice=trial['name'] + '（' + self.difficulty + '）战斗开始。')
+        if trial is VISITOR:
+            # 真服：百年后的来客怪物随机携带角色阵法表里的阵法，属性/克制真实生效。
+            # lineup 交给 lineups.configure 套属性；enemy_layout 固定 0，客户端
+            # 入场布局不随阵法变化，主怪按 enemies 顺序恒定站在 1 号位。
+            zone['lineup'], zone['lineup_level'] = visitor_random_lineup()
+            zone['enemy_layout'] = 0
+            if not mob:
+                formation = VISITOR_STAGES[self.stage].get('formation')
+                if formation:
+                    zone['formation_name'] = formation
         super().__init__(leader, games, zone)
+        if trial is VISITOR and not mob and self.difficulty == '挑战' and zone.get('lineup'):
+            # 真服挑战档 1 号位敏 1000 是硬规则，阵法的速度加成不能覆盖它。
+            first = next((f for f in self.state['fighters'].values()
+                          if f.get('kind') == 'enemy' and f.get('slot') == 1), None)
+            if first:
+                first['initiative'] = 1000
 
     def display_name(self, fighter):
         """战斗单位昵称原样发送；颜色只能走 c_init_fighter 的 color 字段。"""
@@ -921,9 +1294,64 @@ class FieldTrialBattle(WildBattle):
             except (TypeError, ValueError):rebirth = 0
         return HERO_NAME_COLORS[min(max(rebirth, 0), len(HERO_NAME_COLORS) - 1)]
 
+    def _visitor_enemy_action(self, runtime, actor, targets):
+        """百年后的来客怪物出手：按难度档与站位选择法术/特技/普攻。"""
+        from native946_npc_quests import SANJIE_SPELL_SKILLS
+        # 水火无情是守护特技名，本地战斗技能表未收；用水系仙法 ID 近似高伤法术。
+        SANJIE_SPELL_SKILLS.setdefault('水火无情', 55)
+        target = targets[runtime.rng.randrange(len(targets))]
+        stats = actor.get('stats') or {}
+        index = int(stats.get('enemy_index', 0) or 0)
+
+        def cast(spell):
+            sid = SANJIE_SPELL_SKILLS.get(spell)
+            if not sid:
+                return False
+            before = len(runtime.out)
+            runtime.cast(actor, sid, target['id'])
+            return len(runtime.out) > before
+
+        def pick(pool):
+            return pool[runtime.rng.randrange(len(pool))]
+
+        if self.difficulty == '简单':
+            # 简单档只会普通三阶法术，30% 法术 / 70% 普攻。
+            if runtime.rng.randrange(100) < 30:
+                return cast(pick(VISITOR_TIER3_SPELLS))
+        elif self.difficulty == '困难':
+            if index < 3:
+                # 1/2/3 号位全系五阶法术 45%，其余 55% 普攻。
+                if runtime.rng.randrange(100) < 45:
+                    return cast(pick(VISITOR_TIER5_SPELLS))
+            elif runtime.rng.randrange(100) < 30:
+                # 其他单位仍按三阶 30% / 普攻 70%。
+                return cast(pick(VISITOR_TIER3_SPELLS))
+        elif self.difficulty == '挑战':
+            if index < 3:
+                # 权重 特技55 / 混乱45 / 昏睡35 / 震慑25 / 普攻20（总 180）。
+                roll = runtime.rng.randrange(180)
+                if roll < 55:
+                    return cast(pick(VISITOR_BOSS_SKILLS))
+                if roll < 100:
+                    return cast('混法5')
+                if roll < 135:
+                    return cast('睡法')
+                if roll < 160:
+                    return cast('震慑5')
+            elif runtime.rng.randrange(100) < 40:
+                # 其他小怪全系五阶法术 40% / 普攻 60%。
+                return cast(pick(VISITOR_TIER5_SPELLS))
+        before = len(runtime.out)
+        runtime.attack(actor, target)
+        return len(runtime.out) > before
+
     def enemy_action(self, runtime, actor, targets):
-        """神器试炼怪物出手：45% 随机全系法术/特技，其余物理（其中 35% 特技）。"""
-        if self.trial is not RELIC or not targets or actor['hp'] <= 0 or actor.get('removed'):
+        """活动怪物出手：百年后的来客按难度档，神器试炼按 45% 随机法术。"""
+        if not targets or actor['hp'] <= 0 or actor.get('removed'):
+            return False
+        if self.trial is VISITOR:
+            return self._visitor_enemy_action(runtime, actor, targets)
+        if self.trial is not RELIC:
             return False
         target = targets[runtime.rng.randrange(len(targets))]
         roll = runtime.rng.randrange(100)
@@ -997,6 +1425,7 @@ class FieldTrialBattle(WildBattle):
                 elif self.trial['key'] == 'visitor':
                     run['stage'] = int(run.get('stage', 0)) + 1
                     run['dead'] = []
+                    g._field_mob_visible = set()  # 立即刷新下一阶段动态 NPC
                     if run['stage'] >= len(VISITOR_STAGES):
                         value['visitor_rewards'] = int(value.get('visitor_rewards', 0)) + 1
                 else:
@@ -1057,12 +1486,13 @@ class FieldTrialBattle(WildBattle):
             stage = int(run.get('stage', 0))
             if stage < len(VISITOR_STAGES):
                 data = VISITOR_STAGES[stage]
-                packets.extend(_stage_transfer(g, data, data['scene']))
-                packets.append(_dialog(g, data['npc'], data['brief']))
+                if data['scene'] != g.character['map_id']:
+                    packets.extend(_stage_transfer(g, data, data['scene']))
+                packets.append(_dialog(g, data['npc'], '接下来：' + data['trace']))
                 return tuple(packets)
-            last = VISITOR_STAGES[-1]
-            packets.append(_dialog(g, last['npc'],
-                                   '受你相助，百年前的这场大难算是化解了。回长安复命吧。'))
+            packets.append(_dialog(g, 7518,
+                                   '受你相助，百年前的这场大难算是化解了。'
+                                   '去问潼关的化身苍穹月吧。'))
             return tuple(packets)
         stage = self.stage + 1 if self.replay else max(
             1, min(int(((_progress(g).get('runs') or {}).get('relic') or {}).get('stage', 1)),
