@@ -40,7 +40,7 @@ def bag_item(db,cid,types):
         LEFT JOIN cosmetic_expiry e ON e.item_id=i.id
         LEFT JOIN native_object_locks l ON l.kind='item' AND l.object_id=i.id
         WHERE i.character_id=? AND i.page IN ({page_params}) AND i.type IN ({type_params})
-          AND (coalesce(e.expires,0)=0 OR e.expires>?) AND l.object_id IS NULL
+          AND (coalesce(e.expires,0)<=0 OR e.expires>?) AND l.object_id IS NULL
         ORDER BY (coalesce(e.expires,0)=0),e.expires,i.id LIMIT 1''',
         (cid,*bag_pages,*types,int(time()))).fetchone()
 

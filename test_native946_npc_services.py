@@ -301,7 +301,8 @@ class NpcServiceTests(unittest.TestCase):
         self.assertEqual(SCHEMAS['seller_item'],[['price','number'],['type','number']])
         offers=[(r.integer(),r.integer()) for _ in range(r.take(1)[0])]
         self.assertEqual(offers[:6],[(1,4000),(1,4001),(4,4002),(4,4003),(8,4004),(8,4005)])
-        self.assertEqual(len(offers),20)
+        self.assertEqual(len(offers),25)
+        self.assertEqual(offers[-5:],[(500,kind) for kind in range(6421,6426)])
         r.finish()
         self.send(1716,1271,4000,3);s=self.game.progression.snapshot()
         self.assertEqual(s['gold'],97);self.assertEqual(sum(i['amount'] for i in s['items'] if i['type']==4000),8)
@@ -420,7 +421,7 @@ class NpcServiceTests(unittest.TestCase):
         self.assertEqual(mid(self.send(806,held['id'],0)),98)
         r=MessageReader(self.open(2047,1279,2)[-1][3:])
         self.assertEqual(r.take(1)[0],1)
-        self.assertEqual([r.integer() for _ in range(4)],[held['id'],4000,2,14])
+        self.assertEqual([r.integer() for _ in range(4)],[held['id'],4000,14,2])
         self.assertEqual(r.string(),b'{}');r.finish()
         self.assertEqual(mid(self.send(806,held['id'],0)),791)
         self.send(844,held['id'],1)
@@ -474,7 +475,10 @@ class NpcServiceTests(unittest.TestCase):
     def test_native_warehouse_open_record_and_permission_flags(self):
         self.approach(2001,3439)
         dialogue=self.send(1034,3439)
-        self.assertEqual(menu(dialogue),([('暂时不用的东西，可以存放在这里。',0)],['打开仓库'],3439,1))
+        self.assertEqual(menu(dialogue), (
+            [('暂时不用的东西，可以存放在这里。#r本服药品和材料取回记录保留七天，最多四十八笔。', 0)],
+            ['打开仓库', '守护仓库', '取回误丢的本服药品和材料'], 3439, 1,
+        ))
         replies=self.open(2001,3439,1);p=next(p for p in replies if mid(p)==839)
         r=MessageReader(p[3:]);self.assertEqual([r.integer() for _ in range(3)],[3439,150,1])
         self.assertEqual(r.take(1),b'\0');self.assertEqual(r.string(),b'{}')

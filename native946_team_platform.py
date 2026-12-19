@@ -8,7 +8,7 @@ from native946_progression import lua_data
 from native946_role_systems import grade, save, state
 from native946_storage import StorageBusy, transaction
 
-REQUESTS = frozenset((4422,))
+REQUESTS = frozenset((*range(3221,3228),3229,4422,4423))
 # Client configs.wdf/07a8590a, TaskTypeConfig and DungeonTaskConfig.
 TASKS = {
     1: ('官职任务', 100), 2: ('捉鬼任务', 80), 3: ('鬼王任务', 90),
@@ -84,6 +84,10 @@ class Platform:
         cid = game.character['id']
         team = self.service.team(cid)
         is_leader = team is not None and team['leader_id'] == cid
+        if op == 4:
+            from native946_team_history import panel
+            with transaction(self.service.database,write=False) as db:
+                return (panel(db,cid),)
         if op in (1, 2, 3, 5, 10, 11, 12, 13, 14, 15, 21):
             with transaction(self.service.database, write=op in (14, 15, 21)) as db:
                 settings = self.preferences(db, cid)
@@ -147,6 +151,9 @@ class Platform:
         cid = game.character['id']
         if game.battle:
             raise ValueError('请先结束战斗再开始匹配。')
+        from native946_legacy_team_platform import registered
+        if registered(self.service,cid):
+            raise ValueError('请先结束旧版组队平台的登记。')
         if team:
             self.service.stable(team)
             if len(team['members']) >= 5 or not self.ready(team):

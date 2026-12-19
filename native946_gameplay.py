@@ -11,8 +11,30 @@ from copy import deepcopy
 from sqlite3 import IntegrityError
 
 from native946_codec import experience_notice_lines, packet, screen_notice, text_notice
+from native946_codec import SCHEMAS as _live_schemas
+if 'fashion_dye_info' not in _live_schemas:
+    import json
+    from pathlib import Path
+    _live_schemas.update(json.loads(Path(__file__).with_name('native946_schema.json').read_text('utf8')))
 from native946_map import load_map
 from native946_storage import StorageBusy, transaction as storage_transaction
+
+for _league_module in ('native946_guild_war_league','native946_guild_war_panels'):
+    if _league_module in sys.modules:
+        reload(sys.modules[_league_module])
+
+for _daily_module in ('native946_daily_contracts','native946_trade_run','native946_escort_daily',
+                      'native946_xiliang_bounty','native946_palace_errand'):
+    if _daily_module in sys.modules:
+        reload(sys.modules[_daily_module])
+
+_login_rewards = sys.modules.get('native946_daily_login_rewards')
+if _login_rewards is not None and not hasattr(_login_rewards,'NEWS_REQUESTS'):
+    reload(_login_rewards)
+
+for _feature in ('native946_guardian_furnace','native946_trial_gift','native946_battle_pass','native946_fashion_colors','native946_house_treasures','native946_house_furniture','native946_home_furnace','native946_zodiac_idioms','native946_friend_recommendation','native946_wedding_parade','native946_wedding_banquet','native946_afei_society','native946_wedding','native946_multi_guardian','native946_battle_plans','native946_tianpeng_roll','native946_race_fabao_battle','native946_fight_summary','native946_war_view','native946_canjun','native946_canjun_skills','native946_canjun_roster','native946_canjun_tower','native946_guardian_storage','native946_mount_synergy','native946_guild_war_teams','native946_guild_war_duels','native946_guild_war','native946_chat_links','native946_rank_profiles','native946_artifact_combat','native946_artifact_workbench','native946_artifact_training','native946_artifact_plans','native946_guild_exchange','native946_guild_warehouse','native946_house_notes','native946_garden','native946_community','native946_dating','native946_old_rankings','native946_mentorship','native946_liunian_tower','native946_gathering','native946_shop_transfers','native946_guardian_merit','native946_counter_pages','native946_counter_queries','native946_chamber_market','native946_fairy_spirit','native946_fairy_forge','native946_growth_assessment','native946_hero_titles','native946_server_benefits','native946_benefit_ranks','native946_weekly_blessing','native946_team_platform','native946_child_halos','native946_child_fashion','native946_reserve_food','native946_role_artifacts','native946_shangyu','native946_song_fireworks','native946_membership_rewards','native946_guild_redpacks','native946_equipment_atlas','native946_fixed_recruit','native946_item_chamber','native946_featured_signin','native946_forum','native946_reward_mail','native946_farm_settlement','native946_farm','native946_legacy_transform','native946_realm_help','native946_replays','native946_guild_announcements','native946_realm_membership','native946_story_comments','native946_panel_settings','native946_guild_preferences','native946_guardian_assist_roster','native946_friend_directory','native946_fashion_selection','native946_national_day_painting','native946_guardian_chamber'):
+    if _feature in sys.modules:
+        reload(sys.modules[_feature])
 
 _durable_writer = sys.modules.get('native946_durable_writer')
 if _durable_writer is not None and not hasattr(_durable_writer.DurableWriter, 'flush_idle'):
@@ -27,7 +49,7 @@ if _world is not None and _world.world().data.get('route_revision', 0) < 1:
     _world.world().warm()
 
 import native946_battle_actions as _battle_actions
-if getattr(_battle_actions,'REFERENCE_WIRE_VERSION',0)<15:reload(_battle_actions)
+if getattr(_battle_actions,'REFERENCE_WIRE_VERSION',0)<16:reload(_battle_actions)
 from native946_battle_actions import BattleActions, round_start_packets
 _innate_effects=sys.modules.get('native946_innate_effects')
 if _innate_effects is not None and getattr(_innate_effects,'WIRE_VERSION',0)<10:reload(_innate_effects)
@@ -35,24 +57,28 @@ _innate_training=sys.modules.get('native946_innate_training')
 if _innate_training is not None and getattr(_innate_training,'WIRE_VERSION',0)<10:reload(_innate_training)
 for _mount_module in ('native946_mount_growth', 'native946_mount_mastery', 'native946_mount_combat'):
     _mount_entry = sys.modules.get(_mount_module)
-    if _mount_entry is not None and getattr(_mount_entry, 'WIRE_VERSION', 0) < 2:
+    minimum=2 if _mount_module=='native946_mount_mastery' else 4
+    if _mount_entry is not None and getattr(_mount_entry, 'WIRE_VERSION', 0) < minimum:
         reload(_mount_entry)
 _mount_stunts=sys.modules.get('native946_mount_stunts')
 if _mount_stunts is not None and getattr(_mount_stunts,'WIRE_VERSION',0)<3:reload(_mount_stunts)
 _role_battle=sys.modules.get('native946_role_battle')
-if _role_battle is not None and (getattr(_role_battle,'GUARDIAN_PASSIVE_WIRE_VERSION',0)<4 or getattr(_role_battle,'PRESENTATION_WIRE_VERSION',0)<4 or getattr(_role_battle,'WIRE_VERSION',0)<25 or getattr(_role_battle,'MEDICINE_WIRE_VERSION',0)<1):reload(_role_battle)
+if _role_battle is not None and (getattr(_role_battle,'GUARDIAN_PASSIVE_WIRE_VERSION',0)<4 or getattr(_role_battle,'PRESENTATION_WIRE_VERSION',0)<4 or getattr(_role_battle,'WIRE_VERSION',0)<29 or getattr(_role_battle,'MEDICINE_WIRE_VERSION',0)<1):reload(_role_battle)
 _race_fabao_battle=sys.modules.get('native946_race_fabao_battle')
 if _race_fabao_battle is not None and getattr(_race_fabao_battle,'GUARDIAN_SEAL_WIRE_VERSION',0)<1:reload(_race_fabao_battle)
 _bell=sys.modules.get('native946_zhuziguo_bell')
 if _bell is not None and getattr(_bell,'PROTECTION_WIRE_VERSION',0)<1:reload(_bell)
 # The recommendation panel may have imported the old score handler at startup.
 _liveness = sys.modules.get('native946_liveness')
-_liveness_stale = _liveness is not None and getattr(_liveness, 'WIRE_VERSION', 0) < 1
+_liveness_stale = _liveness is not None and getattr(_liveness, 'WIRE_VERSION', 0) < 3
 if _liveness_stale:
     reload(_liveness)
 _task_recommendations = sys.modules.get('native946_task_recommendations')
+_observed_queries = sys.modules.get('native946_observed_requests')
+if _observed_queries is not None and not hasattr(_observed_queries,'profile_details'):
+    reload(_observed_queries)
 if _task_recommendations is not None and (
-        _liveness_stale or getattr(_task_recommendations, 'WIRE_VERSION', 0) < 3):
+        _liveness_stale or getattr(_task_recommendations, 'WIRE_VERSION', 0) < 6):
     reload(_task_recommendations)
 
 # The existing controller reloads this module on its owning socket thread.
@@ -64,14 +90,19 @@ if _realm_gems_stale:reload(_realm_gems)
 _ornaments=sys.modules.get('native946_guardian_ornaments')
 if _ornaments is not None and (_realm_gems_stale or getattr(_ornaments,'REFERENCE_WIRE_VERSION',0)<1):reload(_ornaments)
 _guilds=sys.modules.get('native946_guilds')
-if _guilds is not None and getattr(_guilds,'REFERENCE_WIRE_VERSION',0)<3:reload(_guilds)
+if _guilds is not None and getattr(_guilds,'REFERENCE_WIRE_VERSION',0)<8:reload(_guilds)
 
 _shops=sys.modules.get('native946_shops')
-if _shops is not None and getattr(_shops,'REFERENCE_WIRE_VERSION',0)<8:reload(_shops)
+if _shops is not None and getattr(_shops,'REFERENCE_WIRE_VERSION',0)<12:reload(_shops)
+_guardian_xp_forge=sys.modules.get('native946_guardian_xp_forge')
+if _guardian_xp_forge is not None and getattr(_guardian_xp_forge,'REFERENCE_WIRE_VERSION',0)<1:reload(_guardian_xp_forge)
 _growth_guide=sys.modules.get('native946_growth_guide')
 if _growth_guide is not None and getattr(_growth_guide,'REFERENCE_WIRE_VERSION',0)<1:reload(_growth_guide)
 _growth_battle=sys.modules.get('native946_growth_battle')
 if _growth_battle is not None and getattr(_growth_battle,'ICON_LIST_VERSION',0)<4:reload(_growth_battle)
+_local_queries = sys.modules.get('native946_local_queries')
+if _local_queries is not None and 3027 not in _local_queries.REQUESTS:
+    reload(_local_queries)
 _reserve_food = sys.modules.get('native946_reserve_food')
 if _reserve_food is not None and getattr(_reserve_food, 'SLOT_STORAGE_VERSION', 0) < 1:
     reload(_reserve_food)
@@ -81,30 +112,33 @@ for _feature in ('native946_book_combat','native946_refinement','native946_fashi
     _battle_base_stale=(_feature=='native946_npc_quests' and _loaded is not None and
                        'native946_wilderness' in sys.modules and hasattr(_loaded,'QuestBattle') and
                        _loaded.QuestBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle)
-    _minimum=5 if _feature=='native946_guardian_acquisition' else 2 if _feature=='native946_guardian_channels' else 5 if _feature=='native946_skillbooks' else 13 if _feature=='native946_guardian_ui' else 6 if _feature in ('native946_crafting','native946_party','native946_npc_services') else 5
-    _minimum=2 if _feature=='native946_task_chain' else max(_minimum,{'native946_crafting':14,'native946_party':8,'native946_equipment':8,'native946_workshops':13,'native946_skillbooks':4,'native946_npc_quests':17}.get(_feature,0))
+    _minimum=5 if _feature=='native946_guardian_acquisition' else 2 if _feature=='native946_guardian_channels' else 5 if _feature=='native946_skillbooks' else 19 if _feature=='native946_guardian_ui' else 6 if _feature in ('native946_crafting','native946_party','native946_npc_services') else 5
+    _minimum=2 if _feature=='native946_task_chain' else max(_minimum,{'native946_crafting':14,'native946_party':8,'native946_equipment':8,'native946_workshops':14,'native946_skillbooks':4,'native946_npc_quests':17}.get(_feature,0))
     if _feature=='native946_task_chain' and _loaded is not None and 'native946_wilderness' in sys.modules:
         _battle_base_stale=hasattr(_loaded,'ChainBattle') and _loaded.ChainBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle
-    if _feature=='native946_guardian_magic':_minimum=5
+    if _feature=='native946_guardian_magic':_minimum=6
     if _feature=='native946_guardian_passives':_minimum=2
     if _feature=='native946_guardian_innate':_minimum=3
     if _feature=='native946_campaign':
         _minimum=4
         if _loaded is not None and 'native946_wilderness' in sys.modules:
             _battle_base_stale=_loaded.CampaignBattle.__bases__[0] is not sys.modules['native946_wilderness'].WildBattle
-    if _feature in ('native946_fashion','native946_cosmetics','native946_hero_titles'):_minimum=2
-    if _feature in ('native946_refinement','native946_fashion_refinement','native946_nice_ids','native946_mount_spaces'):_minimum=1
-    if _feature=='native946_mall_mounts':_minimum=5
-    if _feature=='native946_cosmetics':_minimum=9
+    if _feature in ('native946_cosmetics','native946_hero_titles'):_minimum=2
+    if _feature=='native946_fashion':_minimum=3
+    if _feature in ('native946_refinement','native946_fashion_refinement','native946_nice_ids'):_minimum=1
+    if _feature=='native946_mount_spaces':_minimum=4
+    if _feature=='native946_fashion_refinement':_minimum=3
+    if _feature=='native946_mall_mounts':_minimum=7
+    if _feature=='native946_cosmetics':_minimum=10
     if _feature=='native946_pawnshop':_minimum=1
-    if _feature=='native946_npc_services':_minimum=25
+    if _feature=='native946_npc_services':_minimum=34
     if _feature=='native946_book_combat':_minimum=6
     if _feature=='native946_neidan':_minimum=4
     if _feature=='native946_neidan_legacy':_minimum=9
-    if _feature=='native946_party':_minimum=36
-    if _feature=='native946_guardian_lottery':_minimum=9
+    if _feature=='native946_party':_minimum=45
+    if _feature=='native946_guardian_lottery':_minimum=10
     elif _feature in ('native946_guardian_acquisition','native946_guardian_channels'):
-        _minimum=max(_minimum,{'native946_guardian_acquisition':8,'native946_guardian_channels':4}[_feature])
+        _minimum=max(_minimum,{'native946_guardian_acquisition':9,'native946_guardian_channels':4}[_feature])
     _inventory_pages_stale=(_feature=='native946_equipment' and _loaded is not None and getattr(_loaded,'INVENTORY_PAGE_VERSION',0)<1)
     _acquisition_exports_stale=(_feature=='native946_guardian_acquisition' and _loaded is not None and not hasattr(_loaded,'WRITES'))
     _gem_catalog_stale=_feature=='native946_cosmetics' and _realm_gems_stale
@@ -150,7 +184,7 @@ if _group_battle is not None:
 
 for _feature in ('native946_gear_services','native946_gear_sockets','native946_guardian_equipment'):
     _loaded=sys.modules.get(_feature)
-    _minimum_version={'native946_gear_services':4,'native946_gear_sockets':3,'native946_guardian_equipment':8}[_feature]
+    _minimum_version={'native946_gear_services':4,'native946_gear_sockets':3,'native946_guardian_equipment':9}[_feature]
     if _loaded is not None and (_realm_gems_stale or getattr(_loaded,'REFERENCE_WIRE_VERSION',0)<_minimum_version):reload(_loaded)
 for _feature in ('native946_gear_enhancements','native946_fobao'):
     _loaded=sys.modules.get(_feature)
@@ -187,6 +221,35 @@ if _progression is not None and _guardian_acquisition is not None and hasattr(_p
 if _progression is not None and hasattr(_progression,'DATA'):
     from native946_anniversary_cards import ITEMS as _anniversary_items
     _progression.DATA['items'].update(_anniversary_items)
+    from native946_home_furnace import CATALOG as _furnace_catalog
+    from native946_inventory_features import DATA as _furnace_inventory
+    from native946_house_furniture import ITEMS as _furniture_items
+    for _id,_furnishing in _furniture_items.items():
+        _furnace_inventory['items'].setdefault(str(_id),_furnishing['meta'])
+        _progression.DATA['items'].setdefault(str(_id),_furnishing['meta'])
+    from native946_trial_gift import DATA as _trial_gifts
+    for _kind,_meta in _trial_gifts['items'].items():
+        _furnace_inventory['items'].setdefault(_kind,_meta)
+        _progression.DATA['items'].setdefault(_kind,_meta)
+    from native946_battle_pass import DATA as _scrolls
+    for _kind,_meta in _scrolls['items'].items():
+        _furnace_inventory['items'].setdefault(_kind,_meta)
+        _progression.DATA['items'].setdefault(_kind,_meta)
+    from native946_fashion_colors import DATA as _garments
+    for _kind,_meta in _garments['materials'].items():
+        _furnace_inventory['items'].setdefault(_kind,_meta)
+        _progression.DATA['items'].setdefault(_kind,_meta)
+    from native946_house_treasures import CATALOG as _treasures
+    for _kind,_meta in _treasures['items'].items():
+        _furnace_inventory['items'].setdefault(_kind,_meta)
+        _progression.DATA['items'].setdefault(_kind,_meta)
+    for _kind,_meta in _furnace_catalog['items'].items():
+        _furnace_inventory['items'].setdefault(_kind,_meta)
+        _progression.DATA['items'].setdefault(_kind,_meta)
+    if _shops is not None:
+        from native946_inventory_features import DATA as _feature_inventory
+        _feature_inventory['items'].update(_shops.WEDDING_ITEMS)
+        _progression.DATA['items'].update(_shops.WEDDING_ITEMS)
 if _progression is not None and _shops is not None:
     for _kind,_meta in _shops.ITEMS.items():_progression.DATA['items'].setdefault(_kind,_meta)
 
@@ -266,7 +329,7 @@ class NativeGameplay(BattleActions):
             self.dialog_npc=None;self.dialog_open=False
             self._world_visible=set();self._world_bucket=None
             self._arrival_guard=None;self._last_transition=None;self.world_version=1
-        if getattr(self.characters,'storage_version',0)<4:
+        if getattr(self.characters,'storage_version',0)<7:
             import native946_characters
             reload(native946_characters)
             self.characters.__class__=native946_characters.Characters
@@ -294,7 +357,8 @@ class NativeGameplay(BattleActions):
 
     def sync_progression(self):
         self.ensure_progression()
-        with storage_transaction(self.characters.database):
+        with storage_transaction(self.characters.database) as db:
+            from native946_battle_plans import blessing as battle_plan_blessing
             pets=self.summons.snapshot()
             from native946_cosmetics import Cosmetics
             from native946_mall_uses import MallUses
@@ -304,8 +368,10 @@ class NativeGameplay(BattleActions):
             from native946_experience_charm import status as charm_status
             from native946_reserve_food import sync as reserve_packet
             active = next((pet for pet in pets if pet['fight']), None)
-            return (*self.progression.sync(), *self.summons.sync(pets), *self.sync_summon_scene(pets),
-                    reserve_packet(self, active), *sync_auto_medical(self, force=True), *charm_status(self),
+            from native946_trial_gift import login as trial_icon
+            from native946_friend_recommendation import SHORTCUT as FIND_FRIEND
+            return (packet(3900,['byte','byte','number'],[FIND_FRIEND,1,0]),*trial_icon(db,self),*self.progression.sync(), *self.summons.sync(pets), *self.sync_summon_scene(pets),
+                    reserve_packet(self, active), *sync_auto_medical(self, force=True), *charm_status(self), *battle_plan_blessing(db,self.progression.cid),
                     *Cosmetics(self).currency_packets(), *Cosmetics(self).visual_packets(), *MallUses(self).sync(),
                     *GuardianLottery(self).entry_packets(include_icon=False), *GrowthBattle(self).entry_packets())
 
@@ -434,7 +500,8 @@ class NativeGameplay(BattleActions):
         from native946_constellations import Constellations
         from native946_timed_npcs import scene_packets as timed_npc_packets
         from native946_field_trials import FieldTrials
-        return (*packets,*Quests(self).scene_packets(force),*Fishing(self).scene_packets(force),
+        from native946_daily_contracts import scene_packets as daily_scene
+        return (*packets,*daily_scene(self,force or relocated),*Quests(self).scene_packets(force),*Fishing(self).scene_packets(force),
                 *StarChallenge(self).scene_packets(force),*AfeiWorld(self).scene_packets(force),
                 *Constellations(self).scene_packets(force),*timed_npc_packets(self,force),
                 *FieldTrials(self).scene_packets(force))
@@ -445,9 +512,13 @@ class NativeGameplay(BattleActions):
         from native946_dungeon_routes import stage_guide
         from native946_liangyi import scene_guide as liangyi_guide
         from native946_player_market import scene_packets as market_scene
+        from native946_farm import scene_packets as farm_scene
+        from native946_community import scene_objects as housing_objects
         trainer=self.trainer_packet()
-        return (*((trainer,) if trainer is not None else ()),*self.sync_world_npcs(force=True),
-                *stage_guide(self), *liangyi_guide(self),
+        from native946_garden import scene_objects as garden_objects
+        from native946_house_furniture import scene_objects as interior_objects
+        return (*housing_objects(self),*garden_objects(self),*interior_objects(self),*((trainer,) if trainer is not None else ()),*self.sync_world_npcs(force=True),
+                *stage_guide(self), *liangyi_guide(self), *farm_scene(self),
                 world().portal_packet(self.character['map_id']),
                 *(self.party_service.scene_players(self) if hasattr(self,'party_service') else ()),
                 *Fishing(self).scene_fishers(),*market_scene(self,force=True))
@@ -493,6 +564,12 @@ class NativeGameplay(BattleActions):
         return (packet(1183,['string'],['dlg_npc_chat']),*self.travel_scene_packets(reposition=reposition))
 
     def world_npc_look(self,nid,*,include_mount_guide=True,include_school_visit=True):
+        from native946_liunian_tower import NPC as TOWER_NPC,menu as tower_menu
+        if nid==TOWER_NPC:return tower_menu(self)
+        from native946_house_treasures import NPC as TREASURE_FORGE,menu as forge_house_treasures
+        if nid==TREASURE_FORGE:return forge_house_treasures(self)
+        from native946_canjun_tower import at_npc as canjun_npc, entry_floor
+        if entry_floor(self.character['map_id'],nid) is not None:return canjun_npc(self,nid)
         from native946_timed_npcs import ENTRANCE_IDS, look as look_timed_npc
         if nid in ENTRANCE_IDS:return look_timed_npc(self,nid)
         from native946_world import SANJIE_TRANSPORT_NPC, world
@@ -502,6 +579,9 @@ class NativeGameplay(BattleActions):
             return None
         from native946_npc_quests import Quests
         from native946_dungeon_routes import DungeonRoute, ENTRY_KEYS
+        from native946_farm import DOG as FARM_DOG, EXIT as FARM_EXIT, SCENE as FARM_SCENE, menu as farm_menu
+        if c['map_id']==FARM_SCENE and nid in (FARM_DOG,FARM_EXIT):
+            return farm_menu(self,nid)
         dungeon=DungeonRoute(self)
         stage=dungeon.look(nid)
         if stage is not None:return stage
@@ -520,21 +600,51 @@ class NativeGameplay(BattleActions):
         chain=TaskChain(self).look(nid)
         if chain is not None:return chain
         task=quests.look(nid)
+        if (c['map_id'],nid)==(2221,4544):
+            return self.append_npc_menu_option(nid,task or quests.menu(catalog.npc(c['map_id'],nid)),'炼宝炉培养守护法宝',dict(kind='guardian_furnace_open'))
         if task is not None:return task
         npc = catalog.npc(c['map_id'], nid)
         if npc is None:return None
         if max(abs(npc['x']//20-c['x']),abs(npc['y']//20-c['y']))>12:
             return self.menu('请走近一些再交谈。',npc_id=nid)
+        if (c['map_id'],nid)==(2008,8011):
+            from native946_trial_gift import menu as gift_menu
+            return gift_menu(self)
         from native946_field_trials import menu as trial_menu
         trial=trial_menu(self,npc)
         if trial is not None:return trial
         from native946_local_guides import mount_option
         key = c['map_id'], nid
+        from native946_guardian_merit import NPC as MERIT_NPC
+        from native946_old_rankings import NPC as BILLBOARD_NPC
+        from native946_replays import CLASSIC_NPC
+        from native946_mentorship import NPC as MENTOR_REGISTRAR
+        from native946_gathering import MASTER as GATHER_MASTER
         local_mount = mount_option(self, key) if include_mount_guide else None
         from native946_tasks import FIVE_AGGREGATES_NPC
 
         def with_npc_options(reply):
             reply=dungeon.attach_entry(nid,reply)
+            if key==(2223,4671):reply=self.append_npc_menu_option(nid,reply,'购买庭院种子、幼仔和肥料',dict(kind='gardening',op='catalog'))
+            if key==(2223,5094):reply=self.append_npc_menu_option(nid,reply,'加工庭院产物',dict(kind='gardening',op='exchange'))
+            if key==(2223,4762):
+                reply=self.append_npc_menu_option(nid,reply,'查找社区并进入',dict(kind='housing',op='search'))
+                reply=self.append_npc_menu_option(nid,reply,'回自己的庭院',dict(kind='housing',op='yard'))
+                reply=self.append_npc_menu_option(nid,reply,'全区种养事件',dict(kind='housing',op='events'))
+                reply=self.append_npc_menu_option(nid,reply,'查看在线好友庭院',dict(kind='housing',op='friend_events'))
+            if key==(2223,4765):reply=self.append_npc_menu_option(nid,reply,'100三界令兑换人间房契',dict(kind='housing',op='deed'))
+            if key in ((2001,1064),(2009,2100)):
+                reply=self.append_npc_menu_option(nid,reply,'本服生肖贺岁重温',dict(kind='zodiac_idiom',op='entry'))
+            if key==(2008,6712):reply=self.append_npc_menu_option(nid,reply,'推荐好友和积分兑换',dict(kind='refer_friend',op='entry'))
+            if key in ((2001,1152),(2090,1529)):
+                label,op=('第一楼佳囍盛宴','entry') if key==(2001,1152) else ('喜宴散席，返回长安','exit')
+                reply=self.append_npc_menu_option(nid,reply,label,dict(kind='banquet',op=op))
+                if key==(2090,1529):reply=self.append_npc_menu_option(nid,reply,'领取本场婚宴红包',dict(kind='banquet',op='claim'))
+            if key==BILLBOARD_NPC:reply=self.append_npc_menu_option(nid,reply,'查看本服九项排行榜',dict(kind='legacy_billboard'))
+            if key==CLASSIC_NPC:reply=self.append_npc_menu_option(nid,reply,'浏览本服旧版录像目录',dict(kind='classic_recordings'))
+            if key==MENTOR_REGISTRAR:reply=self.append_npc_menu_option(nid,reply,'国子监师徒名册与拜师',dict(kind='mentorship'))
+            if key==GATHER_MASTER:reply=self.append_npc_menu_option(nid,reply,'加入龙泉坊，学习采集',dict(kind='gather_school'))
+            if key==MERIT_NPC:reply=self.append_npc_menu_option(nid,reply,'功德与热心腰牌认领守护（本服）',dict(kind='merit_recognition'))
             if key == FIVE_AGGREGATES_NPC:
                 reply = self.append_npc_menu_option(nid, reply, '查看化境·五蕴领取条件',
                                                     dict(kind='story', op='five_aggregates_check'))
@@ -563,7 +673,7 @@ class NativeGameplay(BattleActions):
         if npc['npc_type']==2 and key not in ENTRY_KEYS and not local_mount:
             return unavailable_npc_notice(self,'当前没有可用的传送目的地。')
         message=npc.get('desc') or ''
-        if message or key in ENTRY_KEYS or local_mount or key == FIVE_AGGREGATES_NPC:
+        if message or key in ENTRY_KEYS or local_mount or key in (FIVE_AGGREGATES_NPC,MERIT_NPC,GATHER_MASTER,MENTOR_REGISTRAR,CLASSIC_NPC,BILLBOARD_NPC,(2223,4765),(2223,4671),(2223,5094),(2001,1152),(2090,1529),(2008,6712),(2001,1064),(2009,2100)):
             return with_npc_options(self.menu(message,npc_id=nid))
         if self.dialog_npc is not None:
             return self.close_npc_dialogue()
@@ -604,6 +714,7 @@ class NativeGameplay(BattleActions):
         from native946_role_battle import fighter_entry,solo_fighters
         from native946_guardian_magic import skills_packet as guardian_skills_packet
         from native946_world import world
+        from native946_fight_summary import OPEN as summary_open
         Cosmetics(self).refresh()
         cid = self.character["id"]
         stats = self.progression.snapshot()
@@ -642,7 +753,7 @@ class NativeGameplay(BattleActions):
             self.battle_vitals_packet(fighters[ENEMY_ID]),
             *Cosmetics(self).enter_effects(),self.progression.combat_skills_packet(),
             *((guardian_skills_packet(pet),) if pet else ()),
-            *artifact_view(self.battle,cid),
+            *artifact_view(self.battle,cid),numbers(3493),summary_open,
             # Release the native round-effect queue after enqueueing the input menu.
             *round_start_packets(self.battle['round']), numbers(2151,cid,input_seconds,0), numbers(2139,2),
         )
@@ -785,7 +896,30 @@ class NativeGameplay(BattleActions):
                 online_xp = online_tick(self)
             except StorageBusy:
                 online_xp = ()
-            portrait_updates=(*Portraits(self).tick(), *award_tick(self), *online_xp)
+            from native946_weekly_blessing import maintain as settle_weekly_blessing,online_bonus as blessing_bonus
+            settle_weekly_blessing(self)
+            from native946_dating import maintain as settle_dating
+            settle_dating(self)
+            from native946_wedding_banquet import maintain as settle_banquets
+            settle_banquets(self)
+            from native946_community import maintain as settle_housing
+            settle_housing(self)
+            from native946_guild_war_league import maintain as settle_league
+            settle_league(self)
+            from native946_farm import peer_updates as farm_peers
+            from native946_farm_settlement import check as farm_mail
+            from native946_gathering import tick as gather_tick
+            from native946_garden import tick as garden_tick
+            from native946_artifact_training import tick as artifact_tick
+            from native946_wedding_parade import tick as parade_tick
+            parade_updates=parade_tick(self) if self.battle is None else ()
+            from native946_trial_gift import tick as trial_tick
+            from native946_daily_quiz import tick as quiz_tick
+            try:
+                quiz_updates=quiz_tick(self)
+            except StorageBusy:
+                quiz_updates=()
+            portrait_updates=(*trial_tick(self),*parade_updates,*artifact_tick(self),*garden_tick(self),*gather_tick(self),*Portraits(self).tick(), *award_tick(self), *online_xp,*blessing_bonus(self),*farm_peers(self),*farm_mail(self),*quiz_updates)
             if self.character['id'] in self.party_service.battles:
                 return (*portrait_updates,*(self.party_service.tick(self,now) or ())) or None
             pending=self.party_service.tick(self,now)
@@ -798,6 +932,8 @@ class NativeGameplay(BattleActions):
                 school_updates = School(self).auto_tick(now) if getattr(self,'_auto_school',None) else ()
             except StorageBusy:
                 school_updates = ()
+            from native946_daily_contracts import tick as daily_contract_tick
+            contract_updates=daily_contract_tick(self)
             npc_updates = self.sync_static_npcs() if self.battle is None else ()
             from native946_gm_bridge import poll as gm_poll
             gm_updates = gm_poll(self,now) if self.battle is None else ()
@@ -807,7 +943,7 @@ class NativeGameplay(BattleActions):
                 appearance_updates=Quests(self).sanjie_scene_appearance()
             neidan_updates = self.sync_corrected_neidan_levels() if self.battle is None else ()
             return (*portrait_updates,*pending,*(reply if isinstance(reply,tuple) else (reply,) if reply else ()),
-                    *status_updates,*school_updates,*npc_updates,*appearance_updates,*gm_updates,
+                    *status_updates,*school_updates,*npc_updates,*appearance_updates,*gm_updates,*contract_updates,
                     *neidan_updates,*self.sync_scene_day_effect()) or None
 
     def sync_corrected_neidan_levels(self):
@@ -1021,19 +1157,19 @@ class NativeGameplay(BattleActions):
         # Native replies are returned only after committing the whole action.
         # A lock error or invalid trailing fields cannot leave half a reward,
         # changed battle state, or stale item-delta cache behind.
-        names=('battle','dialog_open','dialog_actions','dialog_npc','npc_service_session','workshop_query_until','workshop_production_session','cosmetic_quote','cosmetic_cart','cosmetic_dye','cosmetic_weapon','cosmetic_extension','cosmetic_carve','inventory_lock_session','last_path','_background_round','_shown_summon_id','baby_halo_choice',
+        names=('battle','dialog_open','dialog_actions','dialog_npc','npc_service_session','workshop_query_until','workshop_production_session','cosmetic_quote','cosmetic_gift_quote','cosmetic_cart','cosmetic_dye','cosmetic_weapon','cosmetic_extension','cosmetic_carve','inventory_lock_session','last_path','_background_round','_shown_summon_id','baby_halo_choice',
                '_world_visible','_world_bucket','_quest_visible','_sanjie_scene_appearance','_field_mob_visible',
-               '_timed_activity_npc','_arrival_guard','_last_transition','npc_position',
+               '_timed_activity_npc','_lnyt_visible','_lnyt_quote','_arrival_guard','_last_transition','npc_position',
                '_scene_day_effect','_flight_follow_updates',
                '_star_visible','_afei_visible','_sigil_visible','_encounter_steps',
-               'equipment_plan_confirm','fishing_wake','fishing_bite_sent','fishing_initialized','fish_markers','fish_marker_map','inventory_expiry_check',
+               'equipment_plan_confirm','battle_plan_quote','fishing_wake','fishing_bite_sent','fishing_initialized','fish_markers','fish_marker_map','inventory_expiry_check',
                'guardian_egg_session','guardian_source_session','guardian_event_session',
-               'hero_point_quote','hero_resist_session','hero_resist_reset','song_firework_item')
+               'hero_point_quote','hero_resist_session','hero_resist_reset','song_firework_item','_wedding_divorce','_wedding_letter','_wedding_write_until','_wedding_ticket','_referral_offer','_furnace_level')
         names=(*names,'halo_refine_until','gear_refine_quote','fashion_strength_quote','shop_session','shop_quote','guardian_lottery_icon_sent','guardian_lottery_panel_until','guardian_lottery_last_draw',
             'guardian_lottery_bag','guardian_lottery_shop_until','guardian_lottery_last_buy','ornament_shop_until',
-            '_achievement_confirm','_inventory_advanced_until','classified_mall_open','classified_mall_cart',
-            'classified_mall_single_quote','classified_mall_cart_quote','classified_mall_unit_offer','_auto_school',
-            '_charm_clock','_charm_remaining','gear_enhancement_session','fobao_until','_last_realm_action')
+            '_achievement_confirm','_achievement_item_offer','_visible_guardian_assists','_inventory_advanced_until','classified_mall_open','classified_mall_cart',
+            '_guild_depot','_guild_depot_input','_guild_exchange','_gather_next','_gather_position','classified_mall_single_quote','classified_mall_cart_quote','classified_mall_unit_offer','_auto_school','_merit_shop',
+            '_featured_makeup_ticket','_forum_last_read','_farm_field','_farm_peers','_farm_shop_wallet','_legacy_card_selection','_charm_clock','_charm_remaining','gear_enhancement_session','fobao_until','_last_realm_action','_daily_quiz')
         saved={name:deepcopy(getattr(self,name)) for name in names if hasattr(self,name)} if write else {}
         character=deepcopy(self.character) if write else None
         known=set(self.progression.known_items) if write else None
@@ -1071,7 +1207,7 @@ class NativeGameplay(BattleActions):
         actions=getattr(self,'dialog_actions',())
         if not self.dialog_open or not 1<=choice<=len(actions):return False
         action=actions[choice-1]
-        return isinstance(action,dict) and (action.get('kind') in ('bank','pawnshop','medicine','merchant','shengzhu','task_rules','story','activity','close_dialogue','shangyu_exchange','laoqiu') or
+        return isinstance(action,dict) and (action.get('kind') in ('bank','pawnshop','medicine','merchant','shengzhu','task_rules','story','activity','close_dialogue','shangyu_exchange','laoqiu','daily_login_reward','latest_tasks') or
                     (action.get('kind')=='liangyi' and action.get('op') not in ('fight', 'exit', 'next_realm')) or
                     (action.get('kind')=='cosmetic' and action['op'] in ('specmall','shop_catalog','shop_catalog_detail','shop_npcs','classified_mall')) or
                     (action.get('kind')=='storage' and action['op']=='open') or
@@ -1105,9 +1241,27 @@ class NativeGameplay(BattleActions):
         from native946_flight_flags import WRITES as FLAG_WRITES
         from native946_song_fireworks import SEND_FIREWORK
         from native946_npc_services import LAOQIU_CLAIM
-        writes={LAOQIU_CLAIM,273,275,5418,5419,739,740,741,3420,3421,748,749,750,752,753,755,767,764,775,796,798,799,803,795,805,807,802,882,883,884,1033,1483,1484,1492,1493,1980,
+        writes={LAOQIU_CLAIM,3494,3027,273,275,5418,5419,739,740,741,3420,3421,748,749,750,752,753,755,767,764,775,796,798,799,2813,803,795,805,807,802,882,883,884,1033,1483,1484,1492,1493,1980,
                 842,843,844,1350,1703,1716,1764,1765,2487,1643,1644,1645,1032,2176,2177,2178,2181,2182,2183,2184,2185,3819}
         writes.update(QUICK_MEDICINE_REQUESTS)
+        from native946_farm import WRITES as FARM_WRITES
+        writes.update(FARM_WRITES)
+        from native946_chamber_market import WRITES as MARKET_WRITES
+        writes.update(MARKET_WRITES)
+        from native946_garden import WRITES as GARDEN_WRITES
+        writes.update(GARDEN_WRITES)
+        from native946_community import WRITES as HOUSING_WRITES
+        writes.update(HOUSING_WRITES)
+        writes.add(1753)
+        writes.update((936,938,3126,3762))
+        from native946_wedding import REQUESTS as WEDDING_WRITES
+        writes.update(WEDDING_WRITES)
+        from native946_wedding_banquet import REQUESTS as BANQUET_REQUESTS
+        writes.update(BANQUET_REQUESTS)
+        writes.update((2359,2360,615,3785,109,1898,1900,1901,1902,620,621,622,1505,1506,1507,316,317,318,319,320,321,4077,4078,4080,4081,3934,4095,4209,4210))
+        if mid==1034:
+            from native946_mount_spaces import space_kind
+            if space_kind(self.character['map_id'])=='home':writes.add(mid)
         writes.update(FLAG_WRITES)
         from native946_daily_content import NATIVE_BUYS as SANJIE_EXCHANGE_BUYS
         writes.update(SANJIE_EXCHANGE_BUYS)
@@ -1115,8 +1269,10 @@ class NativeGameplay(BattleActions):
         writes.add(SANJIE_WORKSHOP_COMBINE)
         from native946_shangyu import BUY as SHANGYU_BUY
         writes.add(SHANGYU_BUY)
-        from native946_guardian_chamber import WINDOW_BUY
-        writes.add(WINDOW_BUY)
+        from native946_guardian_chamber import WINDOW_BUY, OWNER_WRITES as SHOP_OWNER_WRITES
+        writes.update(SHOP_OWNER_WRITES)
+        writes.update((WINDOW_BUY,1840,1847,1851,1855,237,268,286,5403,5404,5510))
+        writes.update(range(1779,1789))
         writes.add(SEND_FIREWORK)
         from native946_achievements import WRITES as ACHIEVEMENT_WRITES
         writes.update(ACHIEVEMENT_WRITES)
@@ -1147,7 +1303,10 @@ class NativeGameplay(BattleActions):
         from native946_temp_inventory import REQUESTS as TEMP_INVENTORY_REQUESTS
         writes.update(TEMP_INVENTORY_REQUESTS)
         from native946_tasks import WRITES as TASK_WRITES
-        writes.update(TASK_WRITES)
+        from native946_daily_login_rewards import NEWS_SIGN
+        writes.update(TASK_WRITES | {NEWS_SIGN})
+        from native946_daily_quiz import ANSWER as DAILY_QUIZ_ANSWER
+        writes.add(DAILY_QUIZ_ANSWER)
         from native946_guardian_ui import WRITES as GUARDIAN_UI_WRITES
         writes.update(GUARDIAN_UI_WRITES)
         from native946_skillbooks import REQUESTS as BOOK_WRITES
@@ -1156,6 +1315,8 @@ class NativeGameplay(BattleActions):
         writes.update(ACQUISITION_WRITES)
         from native946_guardian_lottery import WRITES as LOTTERY_WRITES
         writes.update(LOTTERY_WRITES)
+        from native946_guardian_xp_forge import CONFIRM as CONFIRM_GUARDIAN_XP_FORGE
+        writes.add(CONFIRM_GUARDIAN_XP_FORGE)
         from native946_shops import WRITES as SHOP_WRITES
         writes.update(SHOP_WRITES)
         from native946_skill6 import WRITES as SKILL6_WRITES
@@ -1177,9 +1338,17 @@ class NativeGameplay(BattleActions):
         from native946_consignment import WRITES as CARD_WRITES
         writes.update(CARD_WRITES)
         from native946_guilds import WRITES as GUILD_WRITES
-        writes.update(GUILD_WRITES)
+        from native946_guild_redpacks import WRITES as REDPACK_WRITES
+        from native946_membership_rewards import WRITES as MEMBERSHIP_REWARD_WRITES
+        from native946_new_guardian_lottery import WRITES as NEW_LOTTERY_WRITES
+        from native946_server_benefits import WRITES as SERVER_BENEFIT_WRITES
+        from native946_weekly_blessing import REQUESTS as BLESSING_WRITES
+        writes.update(BLESSING_WRITES|{1390,5122})
+        writes.update(GUILD_WRITES | REDPACK_WRITES | MEMBERSHIP_REWARD_WRITES | NEW_LOTTERY_WRITES | SERVER_BENEFIT_WRITES)
         from native946_guild_construction import WRITES as GUILD_BUILD_WRITES
-        writes.update(GUILD_BUILD_WRITES)
+        from native946_guild_exchange import WRITES as GUILD_EXCHANGE_WRITES
+        from native946_guild_warehouse import WRITES as WAREHOUSE_WRITES
+        writes.update(GUILD_BUILD_WRITES|GUILD_EXCHANGE_WRITES|WAREHOUSE_WRITES)
         from native946_guild_war import WRITES as GUILD_WAR_WRITES
         writes.update(GUILD_WAR_WRITES)
         from native946_guild_announcements import WRITES as GUILD_TEXT_WRITES
@@ -1188,7 +1357,31 @@ class NativeGameplay(BattleActions):
         writes.add(PUZZLE_REQUEST)
         from native946_liangyi import WRITES as LIANGYI_WRITES
         writes.update(LIANGYI_WRITES)
-        memory_only=mid==3819 or mid==1643 and getattr(self.characters,'position_writer',None) is not None
+        from native946_observed_requests import WRITES as OBSERVED_WRITES, MEMORY_ONLY as OBSERVED_MEMORY
+        writes.update(OBSERVED_WRITES)
+        from native946_panel_settings import WRITES as PANEL_SETTING_WRITES
+        writes.update(PANEL_SETTING_WRITES)
+        from native946_story_comments import WRITES as STORY_COMMENT_WRITES
+        writes.update(STORY_COMMENT_WRITES)
+        from native946_realm_membership import WRITES as MEMBERSHIP_WRITES
+        writes.update(MEMBERSHIP_WRITES)
+        from native946_replays import WRITES as REPLAY_WRITES
+        writes.update(REPLAY_WRITES)
+        from native946_realm_help import WRITES as HELP_WRITES
+        writes.update(HELP_WRITES)
+        from native946_forum import WRITES as FORUM_WRITES
+        writes.update(FORUM_WRITES)
+        from native946_fixed_recruit import WRITES as RECRUIT_WRITES
+        writes.update(RECRUIT_WRITES)
+        from native946_featured_signin import REQUESTS as SIGN_REQUESTS
+        writes.update(SIGN_REQUESTS|{1495})
+        writes.update((4621,5194,5195,1485))
+        from native946_guild_preferences import WRITES as GUILD_PREFERENCE_WRITES
+        writes.update(GUILD_PREFERENCE_WRITES)
+        from native946_guardian_assist_roster import REQUESTS as ASSIST_ROSTER_WRITES
+        writes.update(ASSIST_ROSTER_WRITES)
+        from native946_client_reports import MEMORY_ONLY as CLIENT_REPORTS_MEMORY_ONLY
+        memory_only=mid in CLIENT_REPORTS_MEMORY_ONLY or mid in OBSERVED_MEMORY or mid==3819 or mid==1643 and getattr(self.characters,'position_writer',None) is not None
         if self.npc_menu_memory_input(mid,reader):memory_only=True
         if mid in (742,1985,1986,2757) and self.progression._cache_enabled:
             memory_only=True
@@ -1233,7 +1426,7 @@ class NativeGameplay(BattleActions):
             return (*(essential if isinstance(essential,tuple) else (essential,) if essential else ()),
                     text_notice('操作已保存，附加面板暂时繁忙，可稍后重新打开。'))
         except StorageBusy as error:
-            if not committed and not _storage_retry and (mid in (LAOQIU_CLAIM,SEND_FIREWORK,SHANGYU_BUY,273,275,5418,5419,753,807,842,843,844,1032,1350,1716,2487,2176,2177,2178,2181,2182,2183,2184,2185) or mid in FLAG_WRITES or mid in QUICK_MEDICINE_REQUESTS or mid in SHOP_WRITES or mid in COSMETIC_WRITES or mid in BOOK_WRITES or mid in LOTTERY_WRITES or mid in NICE_ID_WRITES or mid in SANJIE_EXCHANGE_BUYS or mid in LIANGYI_WRITES):
+            if not committed and not _storage_retry and (mid in (LAOQIU_CLAIM,SEND_FIREWORK,SHANGYU_BUY,CONFIRM_GUARDIAN_XP_FORGE,273,275,5418,5419,753,807,842,843,844,1032,1350,1716,2487,2176,2177,2178,2181,2182,2183,2184,2185) or mid in FLAG_WRITES or mid in QUICK_MEDICINE_REQUESTS or mid in SHOP_WRITES or mid in COSMETIC_WRITES or mid in BOOK_WRITES or mid in LOTTERY_WRITES or mid in NICE_ID_WRITES or mid in SANJIE_EXCHANGE_BUYS or mid in LIANGYI_WRITES):
                 from native946_runtime import METRICS
                 from native946_login import MessageReader
                 METRICS.increment('native_storage_retries');sleep(.004)
@@ -1261,12 +1454,104 @@ class NativeGameplay(BattleActions):
 
     def _receive(self, mid, reader):
         self.last_event = None
+        from native946_local_queries import REQUESTS as LOCAL_QUERIES, receive as local_query
+        from native946_panel_settings import REQUESTS as PANEL_SETTINGS, receive as panel_settings
+        if mid in (5451,5452,5453,5454):
+            from native946_national_day_painting import receive as painting
+            return painting(self,mid,reader)
+        if mid in (4621,4622):
+            from native946_fashion_selection import receive as fashion_selection
+            return fashion_selection(self,mid,reader)
+        from native946_story_comments import REQUESTS as STORY_COMMENTS, receive as story_comment
+        from native946_realm_membership import REQUESTS as REALM_MEMBERSHIP, receive as realm_membership
+        from native946_replays import REQUESTS as REPLAY_REQUESTS, receive as realm_replay
+        from native946_realm_help import REQUESTS as HELP_REQUESTS, receive as realm_help
+        from native946_farm import REQUESTS as FARM_REQUESTS, receive as farm_receive
+        if mid in FARM_REQUESTS:
+            return farm_receive(self,mid,reader)
+        from native946_forum import REQUESTS as FORUM_REQUESTS, receive as forum_receive
+        if mid in (5469,5498):
+            from native946_equipment_atlas import receive as gear_atlas
+            return gear_atlas(mid,reader)
+        from native946_fixed_recruit import REQUESTS as RECRUIT_REQUESTS,receive as fixed_recruit
+        if mid in RECRUIT_REQUESTS:return fixed_recruit(self,mid,reader)
+        from native946_featured_signin import REQUESTS as SIGN_REQUESTS,receive as featured_signin
+        if mid in SIGN_REQUESTS:return featured_signin(self,mid,reader)
+        if mid==1495:
+            from native946_login import MessageReader as SignEventReader
+            if SignEventReader(reader.data[reader.offset:]).integer()==47:return featured_signin(self,mid,reader)
+        if mid in FORUM_REQUESTS:
+            return forum_receive(self,mid,reader)
+        if mid in HELP_REQUESTS:
+            return realm_help(self,mid,reader)
+        if mid in REPLAY_REQUESTS:
+            return realm_replay(self,mid,reader)
+        if mid in REALM_MEMBERSHIP:
+            return realm_membership(self, mid, reader)
+        if mid in STORY_COMMENTS:
+            return story_comment(self, mid, reader)
+        if mid in PANEL_SETTINGS:
+            return panel_settings(self, mid, reader)
+        from native946_guild_preferences import REQUESTS as GUILD_PREFERENCES, receive as guild_preferences
+        if mid in GUILD_PREFERENCES:
+            return guild_preferences(self, mid, reader)
+        from native946_guardian_assist_roster import REQUESTS as ASSIST_ROSTER, receive as assist_roster
+        if mid in ASSIST_ROSTER:
+            return assist_roster(self, mid, reader)
+        if mid in LOCAL_QUERIES:
+            return local_query(self,mid,reader)
+        from native946_observed_requests import REQUESTS as OBSERVED_REQUESTS, receive as observed_request
+        if mid in OBSERVED_REQUESTS:
+            return observed_request(self, mid, reader)
+        from native946_client_reports import REQUESTS as CLIENT_REPORTS, receive as client_report
+        if mid in CLIENT_REPORTS:
+            return client_report(self, mid, reader)
+        from native946_guardian_flash import REQUESTS as FLASH_QUEUE_REQUESTS, receive as flash_queue
+        if mid in FLASH_QUEUE_REQUESTS:
+            return flash_queue(self, mid, reader)
+        if mid == 3014:
+            from native946_role_artifacts import active_effect_prompt
+            reader.finish()
+            return active_effect_prompt(self)
         from native946_flight_flags import REQUESTS as FLAG_REQUESTS, FlightFlags
         if mid in FLAG_REQUESTS:
             return FlightFlags(self).receive(mid, reader)
         from native946_npc_services import LAOQIU_CLAIM, NpcServices
         if mid == LAOQIU_CLAIM:
             return NpcServices(self).claim_laoqiu(reader)
+        if mid == 1459:
+            from native946_party import in_team_range
+            from native946_world import INSTANCE_SCENES
+            action=reader.integer()
+            reader.finish()
+            # 946 ACTION_INFO contains 13 named entries available on Alt+N.
+            if not 1<=action<=13 or self.battle or self.character.get('appearance',{}).get('mount_shape'):
+                raise ValueError('请下坐骑并在战斗外选择列表中的人物动作。')
+            reply=packet(1277,['number','number'],[self.character['id'],action])
+            if self.character['map_id'] not in INSTANCE_SCENES:
+                with self.party_service.lock:
+                    for peer in tuple(self.party_service.games.values()):
+                        if peer is not self and getattr(peer,'_party_connected',False) and not peer.battle and in_team_range(peer,self,96):
+                            self.party_service.enqueue(peer,reply)
+            return reply
+        if mid in (4017,4018):
+            raise ValueError('请先进入多守护战局，再选择守护或阵位。')
+        if mid in (5194,5195):
+            from native946_battle_plans import receive as battle_plan_request
+            return battle_plan_request(self,mid,reader)
+        if mid in (4427,4428):
+            from native946_fight_summary import receive as summary_request
+            return summary_request(self,mid,reader)
+        if mid == 2174:
+            from native946_world import world
+            reader.finish()
+            if not self.battle:
+                raise ValueError('当前未进入战场。')
+            scene = self.character['map_id']
+            wild = getattr(self, '_wild_battle', None)
+            background = wild.zone['battle_map'] if wild else world().battle_map(scene)
+            name = world().scene(scene)['scene_name']
+            return packet(2132, ['string'], [f'{name}（场景{scene}）#r当前战场地形编号：{background}'])
         if mid == 4022:
             battle = self.party_service.battles.get(self.character['id'])
             if not battle or battle.state['phase'] == 'finished':
@@ -1309,17 +1594,55 @@ class NativeGameplay(BattleActions):
             cid=self.character['id']
             submit(self.battle,solo_fighters(self),cid,reader)
             return view(self.battle,cid)
+        from native946_server_benefits import REQUESTS as SERVER_BENEFITS, receive as server_benefit
+        if mid==1855:
+            from native946_guardian_merit import buy
+            return buy(self,reader)
+        from native946_chamber_market import REQUESTS as CHAMBER_MARKET,receive as chamber_market
+        if mid in CHAMBER_MARKET:return chamber_market(self,mid,reader)
+        from native946_growth_assessment import REQUESTS as GROWTH_ASSESSMENT,receive as assess_growth
+        if mid in GROWTH_ASSESSMENT:return assess_growth(self,mid,reader)
+        if mid in SERVER_BENEFITS:return server_benefit(self,mid,reader)
+        from native946_weekly_blessing import REQUESTS as BLESSINGS,receive as weekly_blessing
+        if mid in BLESSINGS:return weekly_blessing(self,mid,reader)
+        if mid==4208:
+            from native946_premium_items import blessing_description
+            return blessing_description(self,reader)
+        from native946_membership_rewards import REQUESTS as MEMBERSHIP_REWARD_REQUESTS, receive as membership_reward
+        if mid in MEMBERSHIP_REWARD_REQUESTS:return membership_reward(self,mid,reader)
+        from native946_guild_redpacks import REQUESTS as REDPACK_REQUESTS, receive as redpack_receive
+        if mid in REDPACK_REQUESTS:return redpack_receive(self,mid,reader)
         from native946_guilds import REQUESTS as GUILD_REQUESTS, receive as guild_receive
         if mid in GUILD_REQUESTS:return guild_receive(self,mid,reader)
         from native946_guild_announcements import INPUT as GUILD_TEXT_INPUT, REQUESTS as GUILD_TEXT_REQUESTS
         from native946_guild_announcements import matches as guild_text_matches, receive as guild_text_receive
+        from native946_guild_warehouse import REQUESTS as DEPOT,receive as depot_receive
+        if mid in DEPOT:return depot_receive(self,mid,reader)
+        if mid==GUILD_TEXT_INPUT and guild_text_matches(self,reader,'_guild_depot_input'):
+            from native946_guild_warehouse import save_input
+            return save_input(self,reader)
+        if mid==1753:
+            from native946_house_notes import delete as delete_note
+            return delete_note(self,reader)
+        if mid==GUILD_TEXT_INPUT and guild_text_matches(self,reader,'_house_note_session'):
+            from native946_house_notes import submit as submit_house_note
+            return submit_house_note(self,reader)
+        if mid == GUILD_TEXT_INPUT and guild_text_matches(self,reader,'_friend_signature_session'):
+            from native946_friends import save_signature
+            return save_signature(self,reader)
         if mid in GUILD_TEXT_REQUESTS or (mid == GUILD_TEXT_INPUT and guild_text_matches(self, reader)):
             return guild_text_receive(self, mid, reader)
         from native946_guild_construction import REQUESTS as GUILD_BUILD_REQUESTS, receive as guild_build_receive
         if mid in GUILD_BUILD_REQUESTS:return guild_build_receive(self,mid,reader)
+        from native946_guild_exchange import REQUESTS as GUILD_EXCHANGE,receive as guild_exchange
+        if mid in GUILD_EXCHANGE:return guild_exchange(self,mid,reader)
         from native946_guild_war import REQUESTS as GUILD_WAR_REQUESTS, receive as guild_war_receive
         if mid in GUILD_WAR_REQUESTS:return guild_war_receive(self,mid,reader)
         from native946_dungeons import PUZZLE_REQUEST, receive_puzzle
+        if mid == 4167:
+            from native946_dungeon_routes import DungeonRoute
+            reader.finish()
+            return DungeonRoute(self).tianpeng_progress()
         if mid == PUZZLE_REQUEST:return receive_puzzle(self,reader)
         from native946_liangyi import REQUESTS as LIANGYI_REQUESTS, Liangyi
         if mid in LIANGYI_REQUESTS:return Liangyi(self).receive(mid,reader)
@@ -1364,11 +1687,31 @@ class NativeGameplay(BattleActions):
         if mid in ACQUISITION_REQUESTS:return GuardianAcquisition(self).receive(mid,reader)
         from native946_anniversary_cards import REQUESTS as ANNIVERSARY_REQUESTS, receive as anniversary_receive
         if mid in ANNIVERSARY_REQUESTS:return anniversary_receive(self,mid,reader)
+        from native946_new_guardian_lottery import NewGuardianLottery,REQUESTS as NEW_LOTTERY_REQUESTS,ICON as NEW_LOTTERY_ICON
+        if mid in NEW_LOTTERY_REQUESTS:return NewGuardianLottery(self).receive(mid,reader)
         from native946_guardian_lottery import GuardianLottery,REQUESTS as LOTTERY_REQUESTS,ICON as LOTTERY_ICON
         if mid in LOTTERY_REQUESTS:
             if mid!=1390:return GuardianLottery(self).receive(mid,reader)
             from native946_login import MessageReader
             probe=MessageReader(reader.data[reader.offset:]);icon=probe.integer();probe.finish()
+            if icon in (102,109):
+                from native946_battle_pass import open_panel
+                reader.integer();reader.finish()
+                return open_panel(self,'new' if icon==109 else 'normal')
+            if icon in (100,151,152):
+                reader.integer();reader.finish()
+                if icon==151:
+                    from native946_weekly_blessing import receive as weekly_panel
+                    return weekly_panel(self,5371,MessageReader(b''))
+                from native946_server_benefits import main as benefit_main
+                return benefit_main('new' if icon==100 else 'featured')
+            if icon==NEW_LOTTERY_ICON:
+                reader.integer();reader.finish()
+                return NewGuardianLottery(self).panel(announce=True)
+            if icon==11:
+                reader.integer();reader.finish()
+                from native946_membership_rewards import receive as membership_reward
+                return membership_reward(self,2405,MessageReader(b''))
             if icon==LOTTERY_ICON:return GuardianLottery(self).receive(mid,reader)
             if icon==GROWTH_BATTLE_ICON:return GrowthBattle(self).panel()
             from native946_classified_mall import ClassifiedMall, ICON as CLASSIFIED_MALL_ICON
@@ -1412,6 +1755,12 @@ class NativeGameplay(BattleActions):
             probe=MessageReader(reader.data[reader.offset:])
             probe.integer();skill=probe.integer();probe.finish()
             if skill in BOOK_SKILLS or skill in INNATE_SKILLS:return SkillBooks(self.summons).receive(self,mid,reader)
+        from native946_guardian_xp_forge import REQUESTS as XP_FORGE_REQUESTS, receive as xp_forge
+        if mid in XP_FORGE_REQUESTS:
+            return xp_forge(self,mid,reader)
+        from native946_daily_quiz import OPEN as OPEN_QUIZ, ANSWER as ANSWER_QUIZ, receive as daily_quiz
+        if mid in (OPEN_QUIZ,ANSWER_QUIZ):
+            return daily_quiz(self,mid,reader)
         from native946_guardian_rules import PENDING_REQUESTS,reject_unverified
         if mid in PENDING_REQUESTS:return reject_unverified(self,mid,reader)
         if mid==2488:
@@ -1448,6 +1797,64 @@ class NativeGameplay(BattleActions):
         from native946_nice_ids import NiceIds, REQUESTS as NICE_ID_REQUESTS
         if mid in NICE_ID_REQUESTS:
             return NiceIds(self).receive(mid,reader)
+        from native946_garden import REQUESTS as GARDEN_REQUESTS,receive as garden_request
+        if mid in GARDEN_REQUESTS:return garden_request(self,mid,reader)
+        from native946_community import REQUESTS as HOUSING_REQUESTS
+        if mid in HOUSING_REQUESTS:
+            from native946_community import receive as housing_request
+            return housing_request(self,mid,reader)
+        if 316<=mid<=321:
+            from native946_guardian_furnace import receive as guardian_furnace
+            return guardian_furnace(self,mid,reader)
+        if mid in (4077,4078,4080,4081):
+            from native946_trial_gift import receive as trial_gift
+            return trial_gift(self,mid,reader)
+        if mid in (3934,3936,3937,4095,4097,4098,4209,4210):
+            from native946_battle_pass import receive as scroll_request
+            return scroll_request(self,mid,reader)
+        if mid in (1505,1506,1507):
+            from native946_house_treasures import receive as treasure_forge
+            return treasure_forge(self,mid,reader)
+        if 620<=mid<=623:
+            from native946_house_furniture import receive as manage_furniture
+            return manage_furniture(self,mid,reader)
+        if 1894<=mid<=1903:
+            from native946_home_furnace import receive as furnace_request
+            return furnace_request(self,mid,reader)
+        if mid==109:
+            from native946_zodiac_idioms import receive as choose_idiom
+            return choose_idiom(self,reader)
+        if mid in (615,1405,3785):
+            from native946_friend_recommendation import receive as referral_request
+            return referral_request(self,mid,reader)
+        if mid in (2359,2360):
+            from native946_wedding_parade import select as parade_route,shop as parade_shop
+            index=reader.integer();reader.finish()
+            return parade_route(self,index) if mid==2359 else parade_shop(self,index)
+        if 2198<=mid<=2204 or mid==2358:
+            from native946_wedding_banquet import receive as banquet_request
+            return banquet_request(self,mid,reader)
+        if 2353<=mid<=2357:
+            from native946_wedding import receive as wedding_request
+            return wedding_request(self,mid,reader)
+        if 936<=mid<=941:
+            from native946_dating import receive as dating_request
+            return dating_request(self,mid,reader)
+        if mid in (22,1535,1536):
+            from native946_old_rankings import receive as old_ranking
+            return old_ranking(self,mid,reader)
+        if 1779<=mid<=1788:
+            from native946_mentorship import receive as mentor_request
+            return mentor_request(self,mid,reader)
+        if mid in (5402,5403,5404,5405,5510):
+            from native946_liunian_tower import receive as tower_request
+            return tower_request(self,mid,reader)
+        if mid in (237,268,285,286):
+            from native946_gathering import cancel,offline_panel,start
+            if mid in (285,286):return offline_panel(self,mid,reader)
+            tool=reader.integer() if mid==237 else None
+            reader.finish()
+            return start(self,tool) if mid==237 else cancel(self)
         from native946_workshops import BUSINESS_FLAG_REQUESTS, Workshops
         if mid in BUSINESS_FLAG_REQUESTS:
             if self.battle:raise ValueError('请先结束战斗再查看作坊。')
@@ -1458,7 +1865,8 @@ class NativeGameplay(BattleActions):
             if mid==2487:return workshop.join(wid)
             if mid==3597:return workshop.open()
             if self.battle:raise ValueError('请先结束战斗再查看作坊。')
-            return packet(230,[('array','zuofang_longquan'),('array','zuofang_business'),('array','zuofang_official')],[[],[],[]])
+            from native946_gathering import report
+            with self.progression.transaction(write=False) as db:return report(db,self.progression.cid)
         from native946_sanjie_workshop import COMBINE as SANJIE_WORKSHOP_COMBINE
         if mid==SANJIE_WORKSHOP_COMBINE:
             from native946_sanjie_workshop import combine
@@ -1473,12 +1881,11 @@ class NativeGameplay(BattleActions):
             reader.finish()
             from native946_workshops import Workshops
             return Workshops(self).unavailable('作坊加工或培养')
-        if mid==1983:
-            reader.integer();reader.finish()
-            raise ValueError('原版任务流程和奖励结算尚未核实，暂不能领取；金钱和活力未扣除。')
         if mid==842:
             args=[reader.integer() for _ in range(5)];reader.finish()
             from native946_npc_services import NpcServices
+            from native946_guild_warehouse import PAGES as DEPOT_PAGES,organize
+            if args[3] in DEPOT_PAGES:return organize(self,*args)
             return NpcServices(self).storage_transfer(*args)
         if mid in (3236,3816):
             nid,page=reader.integer(),reader.integer();reader.finish()
@@ -1573,6 +1980,9 @@ class NativeGameplay(BattleActions):
         if mid == 1485:
             from native946_school import School
             stunt=reader.integer();reader.finish()
+            from native946_battle_plans import ICONS,shortcut
+            if stunt in ICONS:
+                return shortcut(self,stunt)
             return School(self).fly_home(stunt=stunt)
         if mid in (1764,1766):
             from native946_school import School
@@ -1588,6 +1998,10 @@ class NativeGameplay(BattleActions):
             sid,x,y=unpack('<HHH',reader.take(6));reader.finish()
             key=(sid,x,y)
             if key==self._last_transition:return None
+            if sid==2225 and getattr(self,'_garden_scene',None)==self.character['map_id']:sid=self.character['map_id']
+            from native946_house_furniture import ROOM
+            from native946_mount_spaces import space_kind
+            if sid==ROOM and space_kind(self.character['map_id'])=='interior':sid=self.character['map_id']
             if sid!=self.character['map_id']:raise ValueError('请等待当前地图加载完成。')
             from native946_world import world
             route=world().physical_route(sid,x,y,(self.character['x'],self.character['y']))
@@ -1633,6 +2047,7 @@ class NativeGameplay(BattleActions):
                 from native946_reserve_food import sync as reserve_packet
 
                 pet = self.summons.release(sid)
+                from native946_guardian_assist_roster import updates as assist_updates
                 with self.progression.transaction(write=False) as db:
                     score = highest_score(db, self.progression.cid)
                 self.last_event = {'action':'summon_released', 'message_id':mid, 'summon_id':sid}
@@ -1643,6 +2058,7 @@ class NativeGameplay(BattleActions):
                     *(self.sync_summon_scene() if pet['Show'] else ()),
                     *((reserve_packet(self, None),) if pet['Fight'] else ()),
                     numbers(695, int(PROGRESSION_DATA['attributes']['SummonScore']), score),
+                    *assist_updates(self),
                 )
             self.summons.get(sid)  # Check ownership before every read or write.
             if mid in (750,752,764,775) and self.battle is not None:
@@ -1671,7 +2087,8 @@ class NativeGameplay(BattleActions):
             if mid in (727,733) or self.battle is not None:
                 return self.summons.info_packets(sid)
             from native946_reserve_food import sync as reserve_packet
-            return (*self.summons.sync(), *self.sync_summon_scene(), reserve_packet(self, self.summons.active()))
+            from native946_guardian_assist_roster import updates as assist_updates
+            return (*self.summons.sync(), *self.sync_summon_scene(), reserve_packet(self, self.summons.active()), *assist_updates(self))
         if mid in QUICK_MEDICINE_REQUESTS:
             op = reader.integer()
             sid = reader.integer() if mid == 1489 else None
@@ -1749,6 +2166,35 @@ class NativeGameplay(BattleActions):
                 from native946_inventory_features import ITEM_TYPES as INVENTORY_FEATURE_TYPES,use as inventory_feature_use
                 feature_snapshot=self.progression.snapshot()
                 feature_item=next((i for i in feature_snapshot['items'] if i['id']==item),None)
+                if feature_item:
+                    from native946_inventory_locks import require_current
+                    with self.progression.transaction(write=False) as db:
+                        require_current(db,item)
+                from native946_palace_errand import TOOLS as PALACE_TOOLS, use_tool as use_palace_tool
+                if feature_item and feature_item['type'] in PALACE_TOOLS.values():
+                    return use_palace_tool(self,item,feature_item['type'],target)
+                from native946_garden import SPECIES,plant,fertilize
+                if feature_item and feature_item['type'] in (46119,46120,55414,55415):
+                    from native946_wedding_parade import open_item as open_parade_item
+                    return open_parade_item(self,item,target)
+                if feature_item and feature_item['type'] in (46116,46117,46126):
+                    from native946_wedding import open_item as open_wedding_item
+                    return open_wedding_item(self,item,target)
+                from native946_home_furnace import BOOKS as FURNACE_BOOKS,learn as learn_recipe
+                if feature_item and feature_item['type'] in FURNACE_BOOKS:return learn_recipe(self,target,item)
+                if feature_item and feature_item['type']==45219:
+                    if target not in (0,self.progression.cid):raise ValueError('背包中的乾坤借法可直接回本人住址。')
+                    from native946_community import token_home
+                    return token_home(self,item)
+                if feature_item and feature_item['type'] in SPECIES:return plant(self,target,item,feature_item['type'])
+                if feature_item and feature_item['type'] in (45191,45192):return fertilize(self,target,item,feature_item['type'])
+                from native946_gathering import TOOLS as GATHER_TOOLS,start as gather
+                if feature_item and feature_item['type'] in GATHER_TOOLS:
+                    if target not in (0,self.progression.cid):raise ValueError('采集工具只能自己使用。')
+                    return gather(self,feature_item['type'],item)
+                from native946_fashion_compose import VOUCHER_ITEMS, inspect_voucher
+                if feature_item and str(feature_item['type']) in VOUCHER_ITEMS:
+                    return inspect_voucher(self,target,item)
                 from native946_flight_flags import FLAGS, REFILL_MATERIAL
                 if feature_item and feature_item['type'] in FLAGS | {REFILL_MATERIAL}:
                     return FlightFlags(self).open(target, item)
@@ -1777,6 +2223,10 @@ class NativeGameplay(BattleActions):
                     return MountMastery(self).craft(item, target)
                 if feature_item and feature_item['type'] in EQUIPMENT_ITEMS:
                     return MountMastery(self).gear_item(item, target)
+                if feature_item and feature_item['type'] in (47746,47747):
+                    if target not in (0,self.progression.cid):raise ValueError('请由人物使用精选霓裳礼包。')
+                    from native946_trial_gift import attire,growth_item
+                    return growth_item(self,item) if feature_item['type']==47746 else attire(self,item)
                 from native946_experience_charm import ITEM as EXPERIENCE_CHARM, open_item as open_charm
                 if feature_item and feature_item['type'] == EXPERIENCE_CHARM:
                     return open_charm(self, target, item)
@@ -1796,6 +2246,11 @@ class NativeGameplay(BattleActions):
                     if target not in (0,self.character['id']):raise ValueError('请由人物使用烟花。')
                     return open_fireworks(self,item)
                 from native946_reserve_food import FOODS, use as use_reserve_food
+                from native946_legacy_transform import CARDS as LEGACY_CARDS, use_item as use_legacy_card
+                if feature_item and feature_item['type'] in LEGACY_CARDS:
+                    return use_legacy_card(self,target,item,feature_item['type'])
+                if feature_item and feature_item['type']==6005:
+                    return GuardianUI(self).feed(target,item)
                 if feature_item and feature_item['type'] in FOODS:
                     return use_reserve_food(self, target, item)
                 from native946_constellations import GROUP_PRIZES, SIGIL_ITEMS, use as use_sigil
@@ -1984,7 +2439,24 @@ class NativeGameplay(BattleActions):
             npc = reader.integer(); reader.finish()
             if self.battle is not None:
                 return None
+            from native946_xiliang_bounty import BASE as bounty_base, look as bounty_look
+            from native946_palace_errand import CAPTURE_NPC, PLOT_NPC, look_dynamic
+            if bounty_base<=npc<bounty_base+3:
+                return bounty_look(self,npc)
+            if npc in (CAPTURE_NPC,PLOT_NPC):
+                return look_dynamic(self,npc)
             from native946_player_market import Stalls,offline_id
+            from native946_community import SIGN_BASE,LOTS,look_sign
+            if SIGN_BASE<npc<=SIGN_BASE+len(LOTS):return look_sign(self,npc)
+            from native946_garden import KEEPERS,ENTITY_BASE,keeper_menu,creature_menu
+            from native946_home_furnace import NPC as FURNACE,menu as furnace_menu
+            from native946_house_furniture import DOOR as HOUSE_DOOR,STEWARD,BASE as FURNITURE_BASE,enter as enter_house,look as look_furniture
+            from native946_mount_spaces import space_kind as space_kind_for_house
+            if npc==HOUSE_DOOR:return enter_house(self)
+            if npc==STEWARD or npc>=FURNITURE_BASE and space_kind_for_house(self.character['map_id'])=='interior':return look_furniture(self,npc)
+            if npc==FURNACE:return furnace_menu(self)
+            if npc in KEEPERS:return keeper_menu(self,npc)
+            if ENTITY_BASE<=npc<20_000_000:return creature_menu(self,npc)
             if offline_id(npc):return Stalls(self).look(npc)
             from native946_fishing import Fishing,is_point
             if is_point(npc):return Fishing(self).look(npc)
@@ -2021,6 +2493,65 @@ class NativeGameplay(BattleActions):
                 return self.close_npc_dialogue()
             if self.dialog_open and callback==getattr(self,'dialog_npc',None) and 1<=choice<=len(self.dialog_actions):
                 action=self.dialog_actions[choice-1]
+                if isinstance(action,dict) and action.get('kind')=='featured_sign':
+                    from native946_featured_signin import menu_move
+                    return menu_move(self,action)
+                if isinstance(action,dict) and action.get('kind')=='forum':
+                    from native946_forum import choice as forum_choice
+                    return forum_choice(self,action['op'])
+                if isinstance(action, dict) and action.get('kind') == 'realm_farm':
+                    from native946_farm import choice as farm_choice
+                    return farm_choice(self,callback,action)
+                if isinstance(action, dict) and action.get('kind') == 'latest_tasks':
+                    from native946_task_recommendations import TaskRecommendations
+                    return TaskRecommendations(self).choose_latest(action['index'])
+                if isinstance(action,dict) and action.get('kind')=='daily_contract':
+                    from native946_npc_services import NpcServices
+                    import native946_escort_daily as escort
+                    import native946_palace_errand as palace
+                    import native946_xiliang_bounty as bounty
+                    self.dialog_open=False
+                    handler=action['handler']
+                    if handler==bounty.KEY:
+                        return bounty.execute(self,action['nid'],action)
+                    if handler in (escort.KEY,palace.KEY):
+                        return (escort if handler==escort.KEY else palace).execute(NpcServices(self),action['nid'],action)
+                if isinstance(action,dict) and action.get('kind')=='trade_run_daily':
+                    from native946_npc_services import NpcServices
+                    from native946_trade_run import execute as trade_run
+                    self.dialog_open=False
+                    return trade_run(NpcServices(self),action['nid'],action)
+                if isinstance(action, dict) and action.get('kind') == 'realm_help':
+                    from native946_realm_help import show
+                    return show(self, action['topic'])
+                if isinstance(action,dict) and action.get('kind') in ('guardian_furnace_open','guardian_furnace_consume'):
+                    from native946_guardian_furnace import open_furnace,confirm
+                    self.dialog_open=False
+                    return open_furnace(self) if action['kind']=='guardian_furnace_open' else confirm(self,action['sid'],action['item'],callback)
+                if isinstance(action,dict) and action.get('kind') in ('trial_gift','trial_attire'):
+                    from native946_trial_gift import action as trial_action,attire
+                    self.dialog_open=False
+                    if action['kind']=='trial_attire':return attire(self,action['item'],action['name'])
+                    return trial_action(self,action['op'])
+                if isinstance(action,dict) and action.get('kind')=='shanhe_unlock':
+                    from native946_battle_pass import confirm as unlock_scroll
+                    return unlock_scroll(self,action['track'],action['period'],callback)
+                if isinstance(action,dict) and action.get('kind')=='treasure_forge':
+                    from native946_house_treasures import action as treasure_action
+                    self.dialog_open=False
+                    return treasure_action(self,action['op'],action.get('value',0))
+                if isinstance(action,dict) and action.get('kind')=='house_furniture':
+                    from native946_house_furniture import action as furniture_action
+                    self.dialog_open=False
+                    return furniture_action(self,callback,action['op'])
+                if isinstance(action,dict) and action.get('kind')=='home_furnace':
+                    from native946_home_furnace import command as furnace_command
+                    self.dialog_open=False
+                    return furnace_command(self,action['op'],action.get('charge'))
+                if isinstance(action,dict) and action.get('kind')=='inventory_recovery':
+                    from native946_inventory_recovery import listing
+                    self.dialog_open=False
+                    return listing(self)
                 if isinstance(action, dict) and action.get('kind') == 'close_dialogue':
                     return self.close_npc_dialogue()
                 if isinstance(action, dict) and action.get('kind') == 'flight_flag':
@@ -2226,6 +2757,11 @@ class NativeGameplay(BattleActions):
             if operation==8:return self.queue_medicine(item,target,pet=True)
             if operation==9:return self.attack(skill_id=item,pet=True,target=target)
             raise ValueError('当前守护尚未学会可主动施放的战斗技能。')
+        if mid == 3494:
+            reader.finish()
+            if self.battle is None:return ()
+            return self.finish_battle(bool(self.battle.get('victory')), completed=True,
+                                      drawing_timed_out=self.battle['phase']=='drawing')
         if mid == 2178:
             operation = reader.integer(); reader.finish()
             if self.battle is None:

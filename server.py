@@ -37,6 +37,10 @@ NATIVE_LOGIN_REQUESTS = {
     1: "s_l_check_client",
     7: "s_l_account_enter",
     8: "s_l_public_key",
+    9: "s_l_return_pre",
+    30: "s_l_gm_check_client", 31: "s_l_gm_account_enter",
+    40: "s_l_client_log", 42: "s_set_ip",
+    1019: "s_g_return_pre",
     13: "s_l_group_servers",
     14: "s_l_grouplist",
     15: "s_l_serverlist",
@@ -570,11 +574,12 @@ class ConnectionHandler(socketserver.BaseRequestHandler):
                                              native_channel_integer, configure,
                                              lambda: native_user_server_list(self.server.patch_version),
                                              lambda username, key, route: native_ticket_reply(
-                                                 self.server.local_tickets, username, key, route))
+                                                 self.server.local_tickets, username, key, route),
+                                             return_tickets=getattr(self.server,'return_tickets',None),report=record)
                     with game_call():
                         game_login = native946_game_login.NativeGameLogin(
                             source_port, self.server.local_tickets, native_channel_integer,
-                            configure, self.server.characters)
+                            configure, self.server.characters, return_tickets=getattr(self.server,'return_tickets',None))
                         game_login.native_wake = self.request.wake
                         self.native_game_login = game_login
                         if reload_control:
@@ -632,6 +637,12 @@ class ConnectionHandler(socketserver.BaseRequestHandler):
                                     if login is not None and request_name == "s_l_account_enter":
                                         record("native_local_account_result", source_port=source_port,
                                                authenticated=login.authenticated)
+                                    if receiver is login and payload[:1] == bytes([18]):
+                                        record("native_return_ticket_login", source_port=source_port,
+                                               authenticated=login.authenticated)
+                                    if (receiver is game_login and payload.startswith(native946_game_login.message_id(1018))
+                                            and messages[0].startswith(native946_game_login.message_id(1013))):
+                                        record("native_return_ticket_issued", source_port=source_port)
                                     if login is not None and request_name == "s_l_get_ticket":
                                         record("native_local_ticket_issued", source_port=source_port,
                                                **login.last_ticket_request)
@@ -772,6 +783,7 @@ def main():
         game.patch_version = patch_version
         game.native_local_login = options.native_local_login
         game.local_tickets = NativeTickets()
+        game.return_tickets = NativeTickets() if game.native_local_login else None
         if options.native_test_character is not None:
             from native946_control import LocalTestControl
             control = LocalTestControl(options.native_test_character, ROOT / ".native-test-token")
@@ -783,6 +795,8 @@ def main():
             if options.native_local_login:
                 from native946_sqlite_runtime import configure_database
                 game.sqlite_runtime=configure_database(account_database)
+            from native946_replays import ReplayRoutes
+            UpdateHandler.routes = ReplayRoutes(UpdateHandler.routes, account_database)
             http.local_accounts = LocalAccounts(account_database)
             game.local_accounts = http.local_accounts
             game.characters = Characters(account_database, trial_server=options.native_trial_server)
@@ -802,6 +816,7 @@ def main():
             version=version, native_bootstrap=game.native_bootstrap, native_local_login=game.native_local_login,
             native_trial_server=options.native_trial_server,
             native_hot_reload=getattr(game, "native_reload_control", None) is not None,
+            native_return_tickets=game.return_tickets is not None and game.return_tickets is not game.local_tickets,
             world_scenes=len(world().scenes) if game.native_bootstrap else 0,
             world_portals=len(world().data['portals']) if game.native_bootstrap else 0,
             world_npc_routes=len(world().data['npc_transports']) if game.native_bootstrap else 0,

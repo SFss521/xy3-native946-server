@@ -74,6 +74,9 @@ class World:
         self.data=data
         self.scenes={int(k):v for k,v in data['scenes'].items()}
         self.scene_catalog={int(k):v for k,v in data.get('scene_catalog',data['scenes']).items()}
+        from native946_community import DATA as housing,SCENE as housing_scene
+        self.scenes[housing_scene]=housing['scene']
+        self.scene_catalog[housing_scene]=housing['scene']
         self.scene_catalog.update(INSTANCE_SCENES)
         backgrounds = defaultdict(set)
         for sid, scene in self.scene_catalog.items():
@@ -88,6 +91,10 @@ class World:
             for sid, rows in self.npcs.items()
         }
         self.portals=defaultdict(list);self.transports=defaultdict(list);self.buckets=defaultdict(list)
+        from native946_community import GATE,CITY,GUIDE,ARRIVAL
+        data['portals'].append({'id':'housing_exit','from':housing_scene,'source':list(GATE),'half_extent':1,'to':CITY,'arrival':[18,87]})
+        data['npc_transports'].append({'id':'housing_enter','from':CITY,'source':[18,88],'npc_id':GUIDE,'trans_index':1,
+                                       'to':housing_scene,'arrival':list(ARRIVAL),'label':'进入人间家园'})
         for row in data['portals']:self.portals[row['from']].append(row)
         for row in data['npc_transports']:self.transports[(row['from'],row['npc_id'])].append(row)
         # Service destinations are separate from the native anchors used for encounter spawning.
@@ -104,6 +111,9 @@ class World:
                 return self.scene_catalog[sid]
             from native946_mount_spaces import SPACES, space_kind
             kind = space_kind(sid)
+            if kind=='interior':
+                from native946_house_furniture import CATALOG as furniture
+                return furniture['scene']
             if kind:
                 rule = SPACES[kind]
                 return dict(self.scene_catalog[rule['template_scene']], scene_name=rule['name'], show_in_worldmap=0)

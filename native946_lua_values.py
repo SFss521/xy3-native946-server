@@ -1,7 +1,7 @@
 """Bounded data-only reader for native serialize() table payloads."""
 import re
 
-def table(text, *, limit=24000, nodes=512):
+def table(text, *, limit=24000, nodes=512, max_depth=6):
     if not isinstance(text,str) or len(text.encode('gb18030'))>limit:raise ValueError('提交的数据过长。')
     at=0;used=0
     def skip():
@@ -15,7 +15,7 @@ def table(text, *, limit=24000, nodes=512):
     def value(depth=0):
         nonlocal at,used
         skip();used+=1
-        if used>nodes or depth>6 or at>=len(text):raise ValueError('数据结构过长或层级过深。')
+        if used>nodes or depth>max_depth or at>=len(text):raise ValueError('数据结构过长或层级过深。')
         ch=text[at]
         if ch in ('"',"'"):
             at+=1;out=[]

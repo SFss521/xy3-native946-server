@@ -1,4 +1,9 @@
 {
+  "common/protocol/fixed_team/s_fixed_team_invite_brother.pto": {
+    "id": 3569,
+    "fields": [["idlist", "number", 0]],
+    "path": "common/protocol/fixed_team/s_fixed_team_invite_brother.pto"
+  },
   "common/protocol/tbl/team_player_info.tbl": {
     "fields": [
       [

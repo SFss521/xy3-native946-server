@@ -19,5 +19,10 @@
   },
   "medical_cost": 0,
   "storage_page": 20,
-  "storage_capacity": 24
+  "storage_capacity": 24,
+  "guardian_storage": {
+    "initial_slots": 2,
+    "maximum_slots": 10,
+    "source": "946常量mSUMMON_CANG_GRIDMAX为10。本服在物品仓库管理员处提供两格免费寄存，每次扩一格扣一个永久百纳袋。"
+  }
 }

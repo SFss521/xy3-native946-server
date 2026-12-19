@@ -12,6 +12,8 @@ PAY_MOUNTS = frozenset(DATA['pay_mounts'])
 SKILLS = {int(key): value for key, value in DATA['skills'].items()}
 FIXED_DYES = {int(key): value for key, value in DATA['fixed_dyes'].items()}
 ITEMS = {str(key): value['item'] for key, value in FIXED_DYES.items()}
+EXCHANGE = {int(kind): row for kind, row in DATA['fragment_exchange'].items()}
+ITEMS.update(DATA['fragments'])
 LOCAL_RULES = DATA['local_rules']
 RANDOM_DYES = {int(key): value for key, value in DATA['random_dye'].items()}
 DYE_MATERIAL = LOCAL_RULES['dye_material']
@@ -19,12 +21,12 @@ DYE_SHORTCUT = LOCAL_RULES['dye_shortcut']
 ITEMS[str(DYE_MATERIAL)] = dict(name='七色染', icon=2038, max_stack=20, days=0,
                                 desc=f"可在坐骑浣色页使用。本机服效果持续{LOCAL_RULES['dye_days']}天。")
 REPEL_KEY = 'mount_repel'
-REFERENCE_WIRE_VERSION = 5
+REFERENCE_WIRE_VERSION = 7
 MOUNT_SHOPS = {957: (2001, 3407), 958: (2033, 1270)}
 SUPPORTED_SKILLS = {73, 77, 82, 213, 301, 327, 347, *MOUNT_SHOPS}
 WAREHOUSE_NPC = 3439
-REQUESTS = {1751, 1831, 2299, 3231, 3565, 3566, 3567, 3682, 4002, 4003}
-WRITES = {1751, 2299, 3566, 3682, 4002, 4003}
+REQUESTS = {1751, 1831, 2299, 3231, 3565, 3566, 3567, 3682, 4002, 4003, 4004, 4005}
+WRITES = {1751, 2299, 3566, 3682, 4002, 4003, 4004}
 
 
 def feature_value(features, key):
@@ -256,13 +258,102 @@ def use_skill(game, skill):
     raise ValueError('此坐骑技能的实际服务尚未接通。')
 
 
+def pioneer_fragments(npc_service, nid, action):
+    from native946_guild_war import WAR_NPCS
+    from native946_guild_war_duels import WIN_SCORE
+    from native946_inventory_features import give
+    from native946_role_systems import state, save
+
+    game = npc_service.g
+    p = game.progression
+    npc = npc_service.validate(nid)
+    if (npc['scene_id'], nid) not in WAR_NPCS or game.battle:
+        raise ValueError('请在战斗外找阳关帮战管理员领取。')
+    amount = LOCAL_RULES['pioneer_fragments_per_win']
+    kind = action.get('item')
+    with p.transaction(write=kind is not None) as db:
+        wins = db.execute('SELECT count(*) FROM native_war_squad_scores WHERE cid=? AND score=?',
+                          (p.cid, WIN_SCORE)).fetchone()[0]
+        saved = state(db, p.cid, 'pioneer_mount_fragments')
+        taken = saved.get('wins', 0)
+        remaining = wins - taken
+        if remaining <= 0:
+            raise ValueError(f'暂无可领取的先锋胜场，每胜一场可自选{amount}枚坐骑碎片。')
+        if kind is None:
+            options = [(f"领取{amount}枚{row['name']}", dict(kind='mount_fragments', item=int(key), before=taken))
+                       for key, row in DATA['fragments'].items()]
+            return npc_service._menu(nid, f'本服先锋实际胜场可另领坐骑碎片，每胜{amount}枚，三选一。尚余{remaining}胜。', options)
+        if action.get('before') != taken or str(kind) not in DATA['fragments']:
+            raise ValueError('领取记录已变化，请重新选择。')
+        give(db, p, kind, amount, bound=True)
+        save(db, p.cid, 'pioneer_mount_fragments', dict(wins=taken + 1))
+    notice = text_notice(f"已领{amount}枚{DATA['fragments'][str(kind)]['name']}，尚余{remaining-1}胜。")
+    return game.defer_packets(lambda: (*p.item_packets(), notice), fallback=(notice,))
+
+
+def exchange_panel(db, cid):
+    from native946_role_systems import state
+    from native946_story_comments import table_wire
+
+    bought = state(db, cid, 'mount_fragment_exchange')
+    return packet(4001, ['string'], [table_wire({int(kind): {'Count': count} for kind, count in bought.items()})])
+
+
+def exchange(game, kind, amount):
+    from native946_cosmetics import Cosmetics
+    from native946_inventory_features import PERMANENT_BINDING
+    from native946_mall_uses import features
+    from native946_mount_growth import pay_items
+    from native946_role_systems import state, save
+
+    rule = EXCHANGE.get(kind)
+    if game.battle or not rule or amount != 1:
+        raise ValueError('请在战斗外选择一件可兑换的坐骑商品。')
+    p = game.progression
+    with p.transaction() as db:
+        bought = state(db, p.cid, 'mount_fragment_exchange')
+        if bought.get(str(kind), 0) >= rule['LimitCount']:
+            raise ValueError('此商品已兑换至上限。')
+        current = features(db, p.cid)
+        mount, required = rule['ZQTypeLimit']
+        if (f'mount:{mount}' in current) != bool(required):
+            raise ValueError('请先获得对应坐骑。' if required else '已经拥有此坐骑。')
+        if required and feature_value(current, f'mount_dye_unlocked:{kind}') == mount:
+            raise ValueError('已经解锁此配色。')
+        if prerequisite := rule.get('FixedColorItemLimit'):
+            if feature_value(current, f'mount_dye_unlocked:{prerequisite[0]}') != mount:
+                raise ValueError('请先解锁前一档配色。')
+        pay_items(db, p.cid, [(rule['StoreItemType'], rule['Cost'])])
+        iid = Cosmetics(game)._add(db, kind, backpack=True)
+        if rule['NoTrade']:
+            db.execute('UPDATE cosmetic_expiry SET expires=? WHERE item_id=? AND expires=0', (PERMANENT_BINDING, iid))
+        bought[str(kind)] = bought.get(str(kind), 0) + 1
+        save(db, p.cid, 'mount_fragment_exchange', bought)
+        panel = exchange_panel(db, p.cid)
+    return game.defer_packets(lambda: (*p.item_packets(), panel))
+
+
 def receive(game, mid, reader):
+    if mid == 4005:
+        reader.finish()
+        with game.progression.transaction(write=False) as db:
+            return exchange_panel(db, game.progression.cid)
+    if mid == 4004:
+        kind, amount = reader.integer(), reader.integer()
+        reader.finish()
+        return exchange(game, kind, amount)
     if mid == 1751:
         owner = reader.integer()
         reader.finish()
-        if owner != game.progression.cid:
-            raise ValueError('本机家园仅限角色本人进入。')
-        return use_skill(game, 213)
+        from native946_community import friend_home,travel_with_token
+        from native946_mall_uses import features
+        with game.progression.transaction() as db:
+            person,home=friend_home(game,db,owner)
+            mount_shortcut=person['id']==game.progression.cid and 213 in known_skills(features(db,game.progression.cid))
+            if home and not mount_shortcut:
+                return travel_with_token(game,db,home['land'])
+        if person['id']!=game.progression.cid:raise ValueError('该角色尚未在人间家园入住。')
+        return use_skill(game,213)
     if mid == 1831:
         reader.finish()
         return use_skill(game, 327)

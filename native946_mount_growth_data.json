@@ -170,6 +170,7 @@
   "bead_experience": 10000,
   "bead_practice": 100,
   "local": {
+    "needle_entry": {"mount":28,"direction":4,"skill":4307,"chance_per_mille":200,"source":"本服规则。持有定海神针可在灵符栏装备天道轮回。管制守护死亡时20%概率按已排顺序召入下一只可参战守护。"},
     "source": "经用户授权的本服规则。按原生养成结构，逐级经验采用平滑曲线，管制的战斗增益、灵气与神技概率按本服系数。",
     "experience_curve": {
       "base": 150,

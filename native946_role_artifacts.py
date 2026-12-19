@@ -8,7 +8,7 @@ from native946_role_systems import state,save,wire,require,notice,number
 from native946_role_battle import DATA, LIULI_LAMP, description
 
 TYPES={kind:skill for skill,name in ((128,'绝情鞭'),(131,'金箍儿')) for kind in DATA['artifact_items'][name]}
-REQUESTS={310,313,314,322}
+REQUESTS={310,311,312,313,314,315,322,323,324}
 ACTIVE_PAGE = 34
 ACTIVE_GRIDS = range(4, 7)
 STORAGE_PAGE = 1700
@@ -17,6 +17,8 @@ LAMP_ITEM = 47800
 BOX_DATA = json.loads(Path(__file__).with_name('native946_role_artifacts_data.json').read_text('utf8'))
 BOX_RULES = {int(kind): row for kind, row in BOX_DATA['boxes'].items()}
 MODERN_ARTIFACTS = {int(kind): row for kind, row in BOX_DATA['artifacts'].items()}
+LEGACY_ARTIFACTS = {int(kind):row for kind,row in BOX_DATA['legacy_artifacts'].items()}
+ALL_ARTIFACTS = {**LEGACY_ARTIFACTS,**MODERN_ARTIFACTS}
 REWARD_WEIGHTS = tuple((kind, row['weight']) for kind, row in MODERN_ARTIFACTS.items())
 TOTAL_WEIGHT = sum(weight for _, weight in REWARD_WEIGHTS)
 
@@ -35,6 +37,16 @@ def lamp_grade(db, cid):
     return max(1, int(item_progress(state(db, cid, 'artifacts'), item['id']).get('grade', 1)))
 
 
+def active_effect_prompt(game):
+    from native946_codec import packet
+    with game.progression.transaction(write=False) as db:
+        from native946_artifact_combat import known,ARTIFACTS,description as effect_text
+        grades,_ = known(db,game.progression.cid)
+    text='#r'.join(r['name']+'：'+(description(sid,{'role_artifacts':grades}) if sid==LIULI_LAMP else effect_text(sid,grades[r['name']]))
+                   for sid,r in ARTIFACTS.items() if r['name'] in grades)
+    return packet(304, ['string'], [text])
+
+
 def free_storage_grid(db, cid):
     occupied = {r[0] for r in db.execute('SELECT slot FROM inventory WHERE character_id=? AND page=?', (cid, STORAGE_PAGE))}
     grid = next((candidate for candidate in STORAGE_GRIDS if candidate not in occupied), 0)
@@ -43,16 +55,14 @@ def free_storage_grid(db, cid):
 
 
 def move_artifact(db, cid, item, page, slot, bags, withdrawal_bags):
-    require(item['type'] in MODERN_ARTIFACTS and item['amount'] == 1, '此栏位需要单件已接入的法宝。')
+    require(item['type'] in ALL_ARTIFACTS and item['amount'] == 1, '此栏位需要单件已接入的法宝。')
     source, source_slot = item['page'], item['slot']
     require(source in (ACTIVE_PAGE, STORAGE_PAGE, *withdrawal_bags), '法宝不在可用物品栏。')
     from native946_inventory_locks import require_unlocked
     require_unlocked(db, cid, item['id'])
 
-    grids = ACTIVE_GRIDS if page == ACTIVE_PAGE else STORAGE_GRIDS
+    grids = range(1,7) if page == ACTIVE_PAGE else STORAGE_GRIDS
     require(page in (ACTIVE_PAGE, STORAGE_PAGE, *bags), '目标法宝栏位无效。')
-    if page == ACTIVE_PAGE:
-        require(item['type'] == LAMP_ITEM, '这件法宝的战斗效果尚未接入。')
     if slot == -1 and page == STORAGE_PAGE:
         slot = free_storage_grid(db, cid)
     require(slot in grids, '目标法宝栏位无效。')
@@ -61,14 +71,22 @@ def move_artifact(db, cid, item, page, slot, bags, withdrawal_bags):
     target = db.execute('SELECT id,type,amount FROM inventory WHERE character_id=? AND page=? AND slot=?',
                         (cid, page, slot)).fetchone()
     if target:
-        require(target['type'] in MODERN_ARTIFACTS and target['amount'] == 1 and source in (ACTIVE_PAGE, STORAGE_PAGE, *bags),
+        require(target['type'] in ALL_ARTIFACTS and target['amount'] == 1 and source in (ACTIVE_PAGE, STORAGE_PAGE, *bags),
                 '目标位置已有其他道具。')
-        if source == ACTIVE_PAGE:
-            require(target['type'] == LAMP_ITEM, '这件法宝的战斗效果尚未接入。')
         require_unlocked(db, cid, target['id'])
-    if page == ACTIVE_PAGE and source != ACTIVE_PAGE:
-        require(not db.execute('SELECT 1 FROM inventory WHERE character_id=? AND type=? AND page=? AND slot<>?',
-                               (cid, LAMP_ITEM, ACTIVE_PAGE, slot)).fetchone(), '同一法宝不能重复装备。')
+    moves=[(item['id'],item['type'],page,slot)]
+    if target:moves.append((target['id'],target['type'],source,source_slot))
+    for iid,kind,dest,grid in moves:
+        if kind in LEGACY_ARTIFACTS:
+            require(dest!=ACTIVE_PAGE or grid<=3,'旧法宝使用天、地、人位置。')
+            if dest in (ACTIVE_PAGE,STORAGE_PAGE):
+                require(iid not in state(db,cid,'artifacts').get('slots',()),'请先从旧炼妖炉卸下此法宝。')
+    occupied={r['slot']:r['type'] for r in db.execute('SELECT id,slot,type FROM inventory WHERE character_id=? AND page=?',(cid,ACTIVE_PAGE))
+              if all(r['id']!=movement[0] for movement in moves)}
+    occupied.update({grid:kind for _,kind,dest,grid in moves if dest==ACTIVE_PAGE})
+    for group in (range(1,4),ACTIVE_GRIDS):
+        kinds=[occupied[g] for g in group if g in occupied]
+        require(len(set(kinds))==len(kinds),'同一法宝不能重复装备。')
     if target:
         db.execute('UPDATE inventory SET page=-1,slot=-1 WHERE id=?', (item['id'],))
         db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?', (source, source_slot, target['id']))
@@ -100,7 +118,7 @@ def open_box(game, iid):
         rule = BOX_RULES.get(item['type'])
         require(rule is not None, '请选择可开启的灵宝。')
         expiry = db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?', (iid,)).fetchone()
-        require(not expiry or not expiry[0] or expiry[0] > time(), '该灵宝已过期。')
+        require(not expiry or not (0 < expiry[0] <= time()), '该灵宝已过期。')
         slot = free_storage_grid(db, cid)
         kind = pick(REWARD_WEIGHTS)
         artifact = MODERN_ARTIFACTS[kind]
@@ -134,31 +152,54 @@ def active(db,cid):
 
 def panel(db,cid):
     s,owned=current(db,cid);positions=[owned[i]['skill'] if i else 0 for i in s['slots']]
-    return wire(303,*positions,3,sorted({v['skill'] for v in owned.values()}),'本机已接入绝情鞭、金箍儿；选择天、地、人位置后生效。')
+    return wire(303,*positions,3,sorted({v['skill'] for v in owned.values()}),'本机已接入绝情鞭、金箍儿；选择天、地、人位置后生效。#r本服五种材料每六分钟修炼一次，每件炉中法宝得670道行，每1000升一级，上限十级。每升一级，主动绝情鞭的耗蓝效果和主动金箍儿的基础命中提高2%。超级材料可用五次。道行归人物，离线也按炉内存料结算。')
+
+def detail_packet(db, cid, iid, kind, progress):
+    from native946_artifact_plans import base_text,generation_of
+    shape=db.execute('SELECT role_id FROM characters WHERE id=?',(cid,)).fetchone()[0]
+    from native946_artifact_workbench import effects, level_data, total_exp
+    details=level_data(total_exp(progress))
+    traits=progress.get('jl_trait','')
+    if 'refinements' in progress:
+        from native946_artifact_workbench import trait_text
+        traits=trait_text(progress['refinements'])
+    generation=generation_of(kind,progress)
+    details.update(level=generation,last=progress.get('last',0),last_max=progress.get('last_max',0),
+                   jl_trait=traits,base_trait=base_text(kind,generation,shape,progress.get('extra_bases',())),desc=effects(kind,details['grade']))
+    return wire(3007,iid,details)
+
 
 def receive(game,db,mid,a):
     cid=game.progression.cid;s,owned=current(db,cid)
+    if mid in (4395,4396,4397):
+        from native946_artifact_plans import receive as equipment_plan
+        return equipment_plan(game,db,mid,a)
+    from native946_artifact_workbench import REQUESTS as MODERN, receive as work
+    if mid in MODERN:
+        return work(game, db, mid, a, s)
+    from native946_artifact_training import REQUESTS as TRAINING, furnace, settle
+    if mid in TRAINING:
+        from native946_artifact_training import receive as train
+        return train(game, db, mid, a, s['slots'], owned)
+    training = furnace(db, cid)
+    if settle(training, owned, int(time())):
+        save(db, cid, 'artifact_furnace', training)
+    game._artifact_due = training['next_at']
     if mid==314:return [panel(db,cid)]
     if mid==313:
         iid = a[0]
         from native946_mall_bags import pages
         item = db.execute('SELECT type,page FROM inventory WHERE character_id=? AND id=?', (cid, iid)).fetchone()
-        if item and item['type'] in MODERN_ARTIFACTS and item['page'] in (ACTIVE_PAGE, STORAGE_PAGE, *pages(db, cid)):
-            progress = item_progress(s, iid)
-            grade = max(1, int(progress.get('grade', 1)))
-            text = (description(LIULI_LAMP, {'role_artifacts': {'琉璃灯': grade}}) if item['type'] == LAMP_ITEM
-                    else MODERN_ARTIFACTS[item['type']]['desc'] + '#r本机已接入掉落和查看，战斗效果待接入。')
-            traits = progress.get('jl_trait', '')
-            if 'refinements' in progress:
-                traits = '#r'.join(BOX_DATA['refinements'][str(key)] + ':本机已记录，效果待接入。'
-                                   for key in progress['refinements'])
-            details = dict(grade=grade, level=progress.get('generation', 2), last=progress.get('last', 0),
-                           last_max=progress.get('last_max', 0), exp=progress.get('exp', 0),
-                           exp_next=progress.get('exp_next', 0), jl_trait=traits,
-                           base_trait=progress.get('base_trait', ''), desc=text)
-            return [wire(3007, iid, details)]
+        if item and (item['type'] in ALL_ARTIFACTS and item['page'] in (ACTIVE_PAGE,STORAGE_PAGE) or
+                     item['type'] in MODERN_ARTIFACTS and item['page'] in pages(db,cid)):
+            progress=item_progress(s, iid)
+            from native946_artifact_workbench import total_exp
+            # The stock upgrade tab starts with one elixir selected.
+            game._artifact_upgrade_quote=(iid,item['type'],total_exp(progress),1)
+            return [detail_packet(db,cid,iid,item["type"],progress)]
         skill=number(a[0],128,131,'法宝');require(any(v['skill']==skill for v in owned.values()),'尚未拥有该法宝。')
-        return [wire(302,dict(fabao_id=skill,grade=1,last=s['essence'],last_max=1000,exp='0',exp_next='1000',desc=DATA['native_skills'][str(skill)]['des']+'#r本机规则：主动施放消耗200怨气、10灵气；子女触发不扣怨气，每次消耗10灵气。'))]
+        xp = training['experience'].get(str(skill), 0)
+        return [wire(302,dict(fabao_id=skill,grade=1+xp//1000,last=s['essence'],last_max=1000,exp=str(xp%1000),exp_next='0' if xp>=9000 else '1000',desc=DATA['native_skills'][str(skill)]['des']+'#r本机规则：主动施放消耗200怨气、10灵气；子女触发不扣怨气，每次消耗10灵气。'))]
     if mid==310:
         hp=db.execute('SELECT hp FROM progression WHERE character_id=?',(cid,)).fetchone()[0]
         require(hp>100,'补充灵气需100气血，且不可因此倒下。');require(s['essence']<1000,'法宝灵气已满。')
@@ -169,6 +210,8 @@ def receive(game,db,mid,a):
     from native946_inventory_locks import require_unlocked
     for key in ids:
         if key:require_unlocked(db,cid,by_skill[key])
+    wanted=[by_skill[k] if k else 0 for k in ids]
+    require(not training['next_at'] or s['slots']==wanted, '请先停止修炼，再更换炉内法宝。')
     s['slots']=[by_skill[k] if k else 0 for k in ids];save(db,cid,'artifacts',s)
     return [panel(db,cid),notice('法宝位置已保存。')]
 

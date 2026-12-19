@@ -179,7 +179,7 @@ class DailyContentTests(unittest.TestCase):
         self.assertIn('#Y星辰精华#n', reader.string().decode('gb18030'))
         self.assertEqual(reader.integer(), 4101)
         self.assertEqual(menu(dialogue)[1], ['我要兑换一些装备。', '我要兑换一些炼化用品。',
-                                            '我有些装备用不着了，卖给你。', '随便看看，你忙吧。'])
+                                            '我有些装备用不着了，卖给你。', '按套装浏览装备。', '随便看看，你忙吧。'])
         self.assertIn(98, [mid(p) for p in self.call(self.a, 1705, 4101, 6029, 1, -1, -1)])
 
         replies = self.choose(4101, 1)
@@ -212,7 +212,7 @@ class DailyContentTests(unittest.TestCase):
         reader.finish()
         self.assertIn(98, [mid(p) for p in self.call(self.a, 1494, 4101, before[0]['id'])])
         self.talk(2001, 4101)
-        self.assertEqual([mid(p) for p in self.choose(4101, 4)], [1183])
+        self.assertEqual([mid(p) for p in self.choose(4101, 5)], [1183])
         self.assertEqual((self.points(), p.snapshot()['items']), (300, before))
 
     def test_sanjie_essence_price_attributes_atomic_purchase_and_bound_item(self):
@@ -662,7 +662,7 @@ class DailyContentTests(unittest.TestCase):
         self.assertEqual(items[8775]['amount'],195)
         self.assertIn(tooltip, p.item_description(items[40287]['id']))
 
-    def test_unverified_exchange_is_closed_and_owned_super_map_still_digs(self):
+    def test_super_map_exchange_spends_only_its_recipe_and_owned_map_still_digs(self):
         from native946_inventory_features import give
         from native946_ordinary_treasure import ADVANCED, SUPER
 
@@ -671,10 +671,15 @@ class DailyContentTests(unittest.TestCase):
         with p.transaction() as db:
             give(db,p,ADVANCED['item'],SUPER['advanced_cost'])
             give(db,p,SUPER['item'])
-        self.assertEqual([mid(p) for p in self.talk(scene,nid)],[1183,100])
-        self.assertEqual(self.choose(nid,2),())
+        self.assertEqual([mid(p) for p in self.talk(scene,nid)],[1025])
+        self.assertIn(98,[mid(p) for p in self.choose(nid,2)])
         state = p.snapshot()
         self.assertEqual(sum(i['amount'] for i in state['items'] if i['type']==ADVANCED['item']),SUPER['advanced_cost'])
+        self.talk(scene,nid)
+        self.assertIn(786,[mid(p) for p in self.choose(nid,4)])
+        state = p.snapshot()
+        self.assertEqual(sum(i['amount'] for i in state['items'] if i['type']==SUPER['item']),2)
+        self.assertFalse(any(i['type']==ADVANCED['item'] for i in state['items']))
         iid = next(i['id'] for i in state['items'] if i['type']==SUPER['item'])
         self.position(self.a,*destination(iid))
         result = self.call(self.a,807,p.cid,iid)

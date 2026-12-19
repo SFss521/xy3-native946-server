@@ -94,7 +94,7 @@ def bind(db, cid, item_id, child, item_type):
     rule = DATA['rules'].get(str(item_type), {})
     require(item and item['type'] == item_type and rule.get('op') == 'child_fashion'
             and item['page'] in bag_pages(db, cid), '请选择背包中尚未绑定的孩子时装。')
-    require(item['amount'] == 1 and (not item['expires'] or item['expires'] > time()),
+    require(item['amount'] == 1 and (not (0 < item['expires'] <= time())),
             '孩子时装已到期或数量无效。')
     require_unlocked(db, cid, item_id)
     require(SHAPE_SEX.get(child['type']) == rule['sex'], '时装与孩子性别不符。')

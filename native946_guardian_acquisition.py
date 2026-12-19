@@ -5,7 +5,7 @@ import json
 from native946_codec import packet
 from native946_codec import text_notice
 
-REFERENCE_WIRE_VERSION=8
+REFERENCE_WIRE_VERSION=9
 DATA=json.loads(Path(__file__).with_name('native946_guardian_acquisition_data.json').read_text('utf8'))
 ITEMS=DATA['items']
 from native946_guardian_lottery import ITEMS as LOTTERY_ITEMS
@@ -28,7 +28,7 @@ class GuardianAcquisition:
             (iid,self.p.cid)).fetchone()
         if not row or row['type'] not in ITEM_TYPES or row['page'] not in pages(db,self.p.cid):
             raise ValueError('守护道具不在当前角色的有效背包中。')
-        if row['expires'] and row['expires']<=time():raise ValueError('此守护道具已经到期。')
+        if 0<row['expires']<=time():raise ValueError('此守护道具已经到期。')
         from native946_inventory_locks import require_unlocked
         require_unlocked(db,self.p.cid,iid)
         return dict(row)
@@ -133,7 +133,7 @@ class GuardianAcquisition:
             'LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.character_id=? AND i.type=? '
             'ORDER BY (i.id=?) DESC,i.id',(self.p.cid,item['type'],item['id'])).fetchall()
         for row in rows:
-            if row['page'] not in normal or row['expires'] and row['expires']<=time() or item_ids is not None and row['id'] not in item_ids:continue
+            if row['page'] not in normal or 0<row['expires']<=time() or item_ids is not None and row['id'] not in item_ids:continue
             try:require_unlocked(db,self.p.cid,row['id'])
             except ValueError:continue
             available.append(row)

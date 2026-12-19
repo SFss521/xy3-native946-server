@@ -7,8 +7,13 @@ from time import time
 from native946_codec import packet, text_notice
 
 
-REQUESTS={3847,3860,4958,4975}
-WRITES={3860,4958,4975}
+import native946_guild_war_teams as squads
+import native946_guild_war_duels as duels
+import native946_guild_war_league as league
+import native946_guild_war_panels as panels
+
+REQUESTS={3847,3860,4958,4975} | squads.REQUESTS | duels.REQUESTS | panels.REQUESTS
+WRITES={3847,3860,4958,4975} | squads.WRITES | duels.WRITES | panels.REQUESTS
 DQ=6
 WAR_TYPES={1:'群雄逐鹿',2:'临墟战场',3:'财神送祝福',4:'星辰争夺战',5:'矿脉争夺战',6:'帮派夺旗'}
 WAR_NPCS={(2006,2525),(2006,2526)}
@@ -22,6 +27,8 @@ MIN_MEMBERSHIP_DAYS=2
 
 
 def schema(db):
+    squads.schema(db)
+    duels.schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS native_guild_war_seasons (
         id INTEGER PRIMARY KEY,
         mode INTEGER NOT NULL CHECK(mode IN (1,2)),
@@ -51,6 +58,7 @@ def schema(db):
         character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
         points TEXT NOT NULL,
         PRIMARY KEY(guild_id,character_id))''')
+    league.schema(db)
 
 
 def _season(db,now):
@@ -95,6 +103,9 @@ def _scheduled_type(season,now):
 def _main(db,member,season,now):
     from native946_progression import lua_data
 
+    local = league.local_season(db,now)
+    if local is not None:
+        return panels.league_main(db,member,local,now)
     if season is None:
         return text_notice('当前没有开放的帮派竞赛赛季。常规服周五为群雄逐鹿，周日为矿脉争夺战。跨服赛季第1、3周周六为临墟战场，第2、4周周六为帮派夺旗。')
     guild=member['guild_id'];signed=_signed(db,season['id'],guild)
@@ -187,6 +198,11 @@ def training_panel(game,db,member,now,points=None):
 
 
 def _preflight(game,db,member,season,now):
+    local = league.local_season(db,now)
+    if local is not None:
+        if not _signed(db,local['id'],member['guild_id']):
+            raise ValueError('本帮未报名本赛季。')
+        return game.defer_packets(lambda: enter_after_commit(game))
     if season is None or not _signed(db,season['id'],member['guild_id']):raise ValueError('本帮未报名本赛季。')
     if game.character['level']<MIN_PLAYER_LEVEL or now-member['joined']<MIN_MEMBERSHIP_DAYS*86400:
         raise ValueError('要求达到80级且已入帮至少2天。')
@@ -194,7 +210,17 @@ def _preflight(game,db,member,season,now):
     if match is None:raise ValueError('本帮今日没有可进入的帮战场次。')
     if not match['fight_at']-ENTRY_BEFORE<=now<match['fight_at']+ENTRY_AFTER:
         raise ValueError('帮战进场时段为比赛日20:00至20:45。')
-    raise ValueError('战场实例及周活跃度核销尚未接入，未扣除现金。')
+    raise ValueError('本服帮战仅开放本服赛程中的对阵。')
+
+
+def enter_after_commit(game):
+    now = int(time())
+    with game.party_service.lock, game.progression.transaction(write=False) as db:
+        season = league.local_season(db,now)
+        if season is None:
+            raise ValueError('本服帮战赛季已结束。')
+        result = league.check_in(game,db,now,season)
+        return (*game.party_service.drain(game),result)
 
 
 def open_at_npc(game,nid,op):
@@ -202,19 +228,36 @@ def open_at_npc(game,nid,op):
     from native946_npc_services import NpcServices
 
     npc=NpcServices(game).validate(nid)
-    if op=='panel' and (npc['scene_id'],nid) not in WAR_NPCS:
+    if op in ('panel','milestones','entry') and (npc['scene_id'],nid) not in WAR_NPCS:
         raise ValueError('请向帮战管理员查询。')
     now=int(time())
-    with game.progression.transaction(write=False) as db:
+    with game.progression.transaction(write=op in ('panel','entry')) as db:
         member=_membership(db,game.character['id'])
         if member is None:raise ValueError('请先加入帮派。')
+        if op=='milestones':return duels.milestone_panel(duels.milestone_record(db,game.progression.cid))
         if op=='training':return training_panel(game,db,member,now)
-        return _main(db,member,_season(db,now),now)
+        league.sync(db,now)
+        season=_season(db,now)
+        if op=='entry':return _preflight(game,db,member,season,now)
+        return _main(db,member,season,now)
 
 
 def receive(game,mid,reader):
     from native946_guilds import _membership
 
+    if mid in duels.REQUESTS:
+        return duels.receive(game,mid,reader)
+    if mid in squads.REQUESTS:
+        return squads.receive(game,mid,reader)
+    if mid in panels.REQUESTS:
+        if mid==3878 and game.battle:
+            raise ValueError('请先结束战斗。')
+        now=int(time())
+        with game.progression.transaction() as db:
+            member=_membership(db,game.character['id'])
+            if member is None:raise ValueError('请先加入帮派。')
+            league.sync(db,now)
+            return panels.receive(game,mid,reader,db,member,now)
     guard_rows=[];patron=0;points=None
     op=reader.take(1)[0] if mid in (3860,4958) else 0
     if mid==4958:
@@ -233,7 +276,9 @@ def receive(game,mid,reader):
     with game.progression.transaction(write=mid in WRITES and (mid!=4958 or op==2)) as db:
         member=_membership(db,game.character['id'])
         if member is None:raise ValueError('请先加入帮派。')
-        season=_season(db,now)
+        if mid in (3847,3860):
+            league.sync(db,now)
+        season=league.local_season(db,now) or _season(db,now)
         if mid==3847:return _main(db,member,season,now)
         if mid==4975:return training_panel(game,db,member,now,points)
         if mid==4958:return _formation(db,member,season,now,op,guard_rows,patron)

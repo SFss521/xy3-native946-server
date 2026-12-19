@@ -8,11 +8,11 @@ from time import time
 import json
 from native946_codec import packet
 from native946_codec import text_notice
-REFERENCE_WIRE_VERSION=2
+REFERENCE_WIRE_VERSION=3
 
 DATA=json.loads(Path(__file__).with_name('native946_fashion_data.json').read_text('utf8'))
 RULES=DATA['fashion'];SUNMOON=DATA['sunmoon'];ITEMS=DATA['items']
-REQUESTS={745,746,747,2606,3737,3738,3739,4013,4014,4015,4016,5407,5409,5410,5411,5412}
+REQUESTS={745,746,747,2606,3735,3736,3737,3738,3739,3740,4013,4014,4015,4016,5407,5409,5410,5411,5412}
 WRITES={745,747,2606,4013,4015,5411}
 
 def normalized(kind):return kind-10000 if 65000<=kind<=69999 else kind
@@ -78,21 +78,28 @@ class Fashion:
         owned=[v['TitleName'] for i,v in enumerate(RULES['GradeConfig'],1) if ('grade',i) in claims]
         return packet(700,['string','string',('array','string'),'string',('array','string'),('array','string')],[selected,real,owned,'',[],[]])
 
-    def ranking(self):
-        with self.p.transaction(write=False) as db:
-            rows=db.execute('SELECT c.id,c.name,sum(u.score) AS total FROM native_fashion_used u JOIN characters c ON c.id=u.character_id GROUP BY c.id ORDER BY total DESC,c.id LIMIT ?',(DATA['rank']['RankLimit'],)).fetchall()
-        return [[i,r['id'],r['id'],r['name'],r['total']] for i,r in enumerate(rows,1)]
+    def ranking(self,ranktype=18):
+        from native946_rank_profiles import rows
+        return rows(self.g,ranktype)
 
     def rank_packet(self,ranktype,start=None,end=None):
-        if ranktype!=18:raise ValueError('本机暂未接通此榜单。')
         from native946_progression import lua_data
-        rows=self.ranking()
+        from native946_story_comments import table_wire
+        encode=table_wire if ranktype in (14,28) else lua_data
+        rows=self.ranking(ranktype)
         if start is None:
-            mine=next((row for row in rows if row[1]==self.p.cid),[])
-            return packet(3733,['number','string','string'],[18,lua_data(mine),'{}'])
+            owner=self.p.cid
+            if ranktype==7:
+                from native946_guilds import _membership
+                with self.p.transaction(write=False) as db:
+                    member=_membership(db,owner)
+                    owner=member['guild_id'] if member else None
+            owner_index={14:3,28:4}.get(ranktype,1)
+            mine=next((row for row in rows if row[owner_index]==owner),[])
+            return packet(3733,['number','string','string'],[ranktype,encode(mine),'{}'])
         if not 1<=start<=end<=DATA['rank']['RankLimit'] or end-start>=100:raise ValueError('排行榜查询范围无效。')
         selected=rows[start-1:end]
-        return packet(3732,['number']*4+[('array','string')],[18,start,end,len(rows),[lua_data(row) for row in selected]])
+        return packet(3732,['number']*4+[('array','string')],[ranktype,start,end,len(rows),[encode(row) for row in selected]])
 
     def set_title(self,name,active,real=False):
         if active not in (0,1):raise ValueError('称谓状态无效。')
@@ -155,7 +162,7 @@ class Fashion:
         reward=SUNMOON['RewardConfig'][0]
         kind=reward['MaleItemList' if self.g.character['sex']==1 else 'FemaleItemList'][0][0]
         expected=set(CATALOG['sets'][str(kind)])
-        worn={normalized(r['type']) for r in db.execute('SELECT i.type FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.character_id=? AND i.page=29 AND (coalesce(e.expires,0)=0 OR e.expires>?)',(self.p.cid,int(time())))}
+        worn={normalized(r['type']) for r in db.execute('SELECT i.type FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.character_id=? AND i.page=29 AND (coalesce(e.expires,0)<=0 OR e.expires>?)',(self.p.cid,int(time())))}
         return expected<=worn
 
     def style_sync(self):
@@ -180,6 +187,9 @@ class Fashion:
             if mid==5409:return shop.source(index)
             if index not in (1,2,3):raise ValueError('网罗日月操作无效。')
             return shop.open()
+        if mid in (3735,3736,3740):
+            from native946_rank_profiles import receive as rank_details
+            return rank_details(self.g,mid,r)
         if mid==3737:
             ranktype,start,end=r.integer(),r.integer(),r.integer();r.finish();return self.rank_packet(ranktype,start,end)
         if mid==3739:ranktype=r.integer();r.finish();return self.rank_packet(ranktype)

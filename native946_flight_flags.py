@@ -224,6 +224,8 @@ class FlightFlags:
         return {sid, previous[0]} if previous else {sid}
 
     def fly(self, db, item, point):
+        from native946_escort_daily import require_flight_available
+        require_flight_available(self.game)
         from native946_mall_uses import consume
         from native946_role_systems import save as save_role, state as role_state
 

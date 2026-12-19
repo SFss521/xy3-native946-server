@@ -16,7 +16,7 @@ RULES=DATA['local_rules'];WIRE_VERSION=1
 GROUPS={
  'growth':{5111,5112,3180,3181,3182,3183,3184,4290,4291,4292,4293,2549,2550,2551,2799,5022},
  'arts':{3336,3340,3341,3342,3343,3344,3345,3357,4431,4432,856,857,858,859,860,861,862,863,864,865,866,867,875,876,877,878,879,880},
- 'society':set(range(660,683))|{2419,3072,3073,3074,3075,3076,3083,3084,3086,3087,3088,3089,3090,3091,3092,3093,3094,3095,3096,3097,3098,3099,2457,2458}|set(range(2850,2865)),
+ 'society':set(range(660,683))|{2419,3072,3073,3074,3075,3076,3083,3084,3085,3086,3087,3088,3089,3090,3091,3092,3093,3094,3095,3096,3097,3098,3099,2457,2458}|set(range(2850,2865)),
  'honors':set(range(4565,4572))|{5323,5324,5326},
 }
 # 3336 is a server response, never accept it as a request.
@@ -24,14 +24,39 @@ GROUPS['arts'].discard(3336)
 GROUPS['city_war']={int(mid) for mid,row in DATA['protocols'].items() if row['name'].startswith(('s_knight_','s_cocfight_','s_get_coc_ranklist'))}|{2936}
 GROUPS['baby_tools']=set(range(3077,3083))|{3088,3089,3090,3091,4178,4746}
 GROUPS['society']-=GROUPS['baby_tools']
-GROUPS['artifacts']={310,313,314,322}
+GROUPS['artifacts']={310,311,312,313,314,315,322,323,324,2986,2987,2988,2989,3008,3009,3010,3013,3116,4395,4396,4397}
 DATA['protocols'].update({
+ '4392':dict(name='c_look_fabao_more_plan',fields=[['moreplan','string']]),
+ '4393':dict(name='c_op_fabao_more_plan_succ',fields=[['index','number'],['id','number'],['gidx','number'],['op','number']]),
+ '4394':dict(name='c_refresh_fabao_more_plan',fields=[['cur_index','number'],['max_index','number']]),
+ '4395':dict(name='s_active_fabao_more_plan',fields=[['index','number']]),
+ '4396':dict(name='s_look_fabao_more_plan',fields=[]),
+ '4397':dict(name='s_op_fabao_more_plan',fields=[['index','number'],['id','number'],['gidx','number'],['op','number']]),
+ '2985':dict(name='c_fabao_jinglian_result',fields=[['id','number'],['old_desc','string'],['new_desc','string'],['amount','number'],['cash','number']]),
+ '2986':dict(name='s_fabao_choose_jinglian',fields=[['id','number'],['op','number']]),
+ '2987':dict(name='s_fabao_compose',fields=[['id1','number'],['id2','number'],['tag','number']]),
+ '2989':dict(name='s_fabao_jinglian',fields=[['id','number']]),
+ '3013':dict(name='s_fabao_jinglian_desc',fields=[['item_id','number']]),
+ '3115':dict(name='c_fabao_compose_desc',fields=[['need_type','number'],['need_num','number'],['need_amount','number'],['comp_desc','string']]),
+ '3116':dict(name='s_fabao_compose_desc',fields=[['id1','number'],['id2','number']]),
+ '2988':dict(name='s_fabao_decompose',fields=[['id','number']]),
+ '3008':dict(name='s_fabao_add_exp',fields=[['id','number'],['amount','number']]),
+ '3009':dict(name='s_fabao_add_exp_panel',fields=[['id','number'],['amount','number']]),
+ '3010':dict(name='s_fabao_decompose_desc',fields=[['id','number']]),
+ '3005':dict(name='c_fabao_add_exp_panel',fields=[['id','number'],['add_desc','string'],['cur_desc','string'],['next_desc','string']]),
+ '3006':dict(name='c_fabao_decompose_desc',fields=[['id','number'],['item_list','string']]),
+ '307':dict(name='c_is_xiulian',fields=[['is_xiulian','number']]),
+ '309':dict(name='c_wxf_info',fields=[['wxf_info','pair_number',0]]),
+ '311':dict(name='s_add_wxf',fields=[['item_id','number']]),
+ '312':dict(name='s_del_wxf',fields=[['item_type','number']]),
+ '315':dict(name='s_get_wxf_info',fields=[]),'323':dict(name='s_start_lian',fields=[]),
+ '324':dict(name='s_stop_lian',fields=[]),
  '310':dict(name='s_add_last',fields=[]),'313':dict(name='s_get_fabao_info',fields=[['item_id','number']]),
  '314':dict(name='s_get_fabao_list',fields=[]),'322':dict(name='s_set_lianyaolu',fields=[['fabao_id','number',0]]),
  '302':dict(name='c_fabao_info',fields=[['info','fabao_info']]),
  '3007':dict(name='c_fabao_new_info',fields=[['item_id','number'],['fabao','fabao_new_info']]),
  '303':dict(name='c_fabao_list',fields=[['pos1','number'],['pos2','number'],['pos3','number'],['comp_max','number'],['fabao_id','number',0],['msg','string']])})
-REQUESTS=set().union(*GROUPS.values());WRITES=REQUESTS
+REQUESTS=set().union(*GROUPS.values());WRITES=REQUESTS-{3085}
 CARD_ITEMS={int(v['item_type']):int(k) for k,v in DATA['lingyou_info'].items()}
 ITEM_TYPES=set(CARD_ITEMS)|{46988,46222,47932,47933,45222,45223,46090}|set(map(int,DATA['baby_equip']))
 from native946_role_battle import DATA as COMBAT_DATA
@@ -39,11 +64,19 @@ ITEM_TYPES.update(map(int,COMBAT_DATA['wear_items']))
 DATA['items'].update(COMBAT_DATA['wear_items'])
 DATA['items'].update(COMBAT_DATA['resource_items'])
 
+def state_schema(db):
+    db.execute('CREATE TABLE IF NOT EXISTS native_role_system_state(character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,system TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(character_id,system))')
+
+
 def schema(db):
+    from native946_zodiac_idioms import schema as zodiac_schema
+    zodiac_schema(db)
     from native946_party import schema as party_schema
     party_schema(db)
+    state_schema(db)
+    from native946_achievements import follow_schema
+    follow_schema(db)
     for sql in (
-      'CREATE TABLE IF NOT EXISTS native_role_system_state(character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,system TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(character_id,system))',
       'CREATE TABLE IF NOT EXISTS native_role_system_events(character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,source TEXT NOT NULL,event_id TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(character_id,source,event_id))',
       'CREATE TABLE IF NOT EXISTS native_medals(character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,medal_id INTEGER NOT NULL,progress INTEGER NOT NULL DEFAULT 0,unlocked INTEGER NOT NULL DEFAULT 0,expires INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(character_id,medal_id))',
       'CREATE TABLE IF NOT EXISTS native_match_follows(character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,target_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,PRIMARY KEY(character_id,target_id),CHECK(character_id<>target_id))',
@@ -146,6 +179,9 @@ def give(db,p,kind,amount=1):
     give_item(db,p,kind,amount)
 
 def receive(game,mid,r):
+    if mid==3085:
+        from native946_rank_profiles import public_child
+        return public_child(game,r)
     args=read(mid,r);group=next(k for k,v in GROUPS.items() if mid in v)
     if game.battle is not None and mid not in {5111,3180,3182,3184,4292,2549,3341,3342,3343,4431,878,879,865,860,864,5323,5326,4565,4566,4567,4568,4569,3083,3086,2860,673,672}:raise ValueError('请先结束战斗再培养或修改玩法。')
     from importlib import import_module
@@ -200,7 +236,8 @@ def effects(db,cid):
     from native946_role_arts import effects as arts_effects
     from native946_role_society import effects as society_effects
     result={}
-    for additions in (growth_effects(db,cid),arts_effects(db,cid),society_effects(db,cid)):
+    from native946_artifact_plans import effects as artifact_effects
+    for additions in (growth_effects(db,cid),arts_effects(db,cid),society_effects(db,cid),artifact_effects(db,cid)):
         for key,value in additions.items():result[key]=result.get(key,0)+int(value)
     return result
 
@@ -245,6 +282,8 @@ def settle(db,cid,event_id,*,won,source='battle'):
     except ValueError:return
     save(db,cid,'daily_growth',s)
     g=state(db,cid,'goldbody',dict(ranks=[0]*10,exp=0,forge={},eff_time=0,colors={}))
-    g['exp']=min(99999999,g['exp']+RULES['cultivation_daily_battle_exp']);save(db,cid,'goldbody',g)
+    from native946_trial_gift import boost as trial_bonus
+    gain=RULES['cultivation_daily_battle_exp']
+    g['exp']=min(99999999,g['exp']+gain+trial_bonus(db,cid,gain,'GoldBodyExpEff'));save(db,cid,'goldbody',g)
     j=state(db,cid,'jing',dict(level=0,exp=0));j['exp']+=100;save(db,cid,'jing',j)
     talent=state(db,cid,'talent',dict(levels={},switches=0,zhenqi=0));talent['zhenqi']+=100;save(db,cid,'talent',talent)

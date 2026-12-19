@@ -158,7 +158,7 @@ class NiceIds:
         return db.execute(
             'SELECT i.* FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
             f'WHERE i.character_id=? AND i.type IN (?,?,?) AND i.page IN ({slots}) '
-            'AND (coalesce(e.expires,0)=0 OR e.expires>?) '
+            'AND (coalesce(e.expires,0)<=0 OR e.expires>?) '
             "AND NOT EXISTS (SELECT 1 FROM native_object_locks l WHERE l.kind='item' AND l.object_id=i.id) "
             'ORDER BY CASE WHEN coalesce(e.expires,0)=0 THEN 1 ELSE 0 END,e.expires,i.id',
             (self.progression.cid,*VOUCHERS,*available,now),

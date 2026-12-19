@@ -6,7 +6,7 @@ import re
 from native946_mount_growth import ADVANCED, DATA, LOCAL, SPECIAL, WATER_BEAST, progress, rune, selected
 
 
-WIRE_VERSION = 2
+WIRE_VERSION = 4
 NORMAL_BONUSES = {
     801: {'initiative': 2, 'AttValue': 6, 'RoleLineupCombo': 2, 'FatalRate': 1},
     802: {'attack': 6, 'AttValue': 3},
@@ -73,9 +73,16 @@ def decorate(db, cid, guardian):
             for row in SPECIAL[direction] if row['id'] in given
         }
     elif mount in ADVANCED:
+        rule=LOCAL['needle_entry']
+        if mount==rule['mount'] and rule['skill'] in fu['active']:
+            from native946_mall_uses import features
+            if f'mount:{mount}' in features(db,cid):
+                guardian['needle_entry_rate']=rule['chance_per_mille']
         familiar = sum(fu['practice'].values()) // 20000
         add_stats(guardian, ADVANCED_BONUSES[direction], grade + familiar)
     else:
+        from native946_mount_synergy import apply
+        apply(guardian, fu, direction, prepared)
         for skill in fu['active']:
             familiar = min(10, fu['practice'].get(str(skill), 0) // 10000)
             add_stats(guardian, NORMAL_BONUSES[skill], grade + familiar)

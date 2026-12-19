@@ -526,7 +526,9 @@ class TrialBattle(WildBattle):
             talent['zhenqi'] += reward['zhenqi']
             save(db, cid, 'talent', talent)
             condensation = gold(db, cid)
-            gained = min(reward['condensation_experience'], max(0, 99999999 - condensation['exp']))
+            from native946_trial_gift import boost as trial_bonus
+            base_gain=reward['condensation_experience']
+            gained = min(base_gain+trial_bonus(db,cid,base_gain,'GoldBodyExpEff'), max(0, 99999999 - condensation['exp']))
             condensation['exp'] += gained
             reward['condensation_experience'] = gained
             save(db, cid, 'goldbody', condensation)

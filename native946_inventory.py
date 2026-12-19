@@ -3,10 +3,11 @@ import sqlite3
 from native946_codec import packet
 from native946_codec import text_notice
 from native946_consignment import REQUESTS as CARD_REQUESTS, receive as card_receive
+from native946_inventory_recovery import REQUEST as RECOVER, recover, remember, schema as recovery_schema
 
 EQUIP_PAGES=(1,3,4)
 EQUIP_SLOTS=tuple(range(1,16))+(20,21,22,23)
-WIRE_VERSION=11
+WIRE_VERSION=12
 
 def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS native_inventory_state (
@@ -18,6 +19,7 @@ def schema(db):
     feature_schema(db)
     from native946_temp_inventory import schema as temporary_inventory_schema
     temporary_inventory_schema(db)
+    recovery_schema(db)
 
 def active_page(db,cid):
     try:row=db.execute('SELECT equipment_page FROM native_inventory_state WHERE character_id=?',(cid,)).fetchone()
@@ -46,7 +48,7 @@ def activate(progression,page):
                    (min(before['hp'],after['hpmax']),min(before['mp'],after['mpmax']),progression.cid))
     return old
 
-REQUESTS={798,799,2610,3758,3465,3575,4318,5201,5202,5205,5206}|CARD_REQUESTS
+REQUESTS={798,799,RECOVER,2610,3758,3465,3575,4318,5201,5202,5205,5206}|CARD_REQUESTS
 
 class InventoryButtons:
     def __init__(self,game):self.g=game;self.p=game.progression
@@ -61,6 +63,7 @@ class InventoryButtons:
         self.g.last_event=dict(action='equipment_page_changed',from_page=old,to_page=page)
         return self.g.defer_packets(lambda:(packet(1183,['string'],['dlg_npc_chat']),*self.p.sync(),*Cosmetics(self.g).visual_packets()))
     def receive(self,mid,r):
+        if mid==RECOVER:return recover(self.g,r)
         from native946_inventory_features import REQUESTS as FEATURE_REQUESTS,receive as feature_receive
         if mid in FEATURE_REQUESTS:return feature_receive(self.g,mid,r)
         if mid in CARD_REQUESTS:return card_receive(self.g,mid,r)
@@ -95,8 +98,10 @@ class InventoryButtons:
             from native946_temp_inventory import PAGE, refill
             with self.p.transaction() as db:
                 row=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',(iid,self.p.cid)).fetchone()
-                if not row or row['page'] not in (*pages(db,self.p.cid,True),PAGE,*range(7000,7004)):raise ValueError('只能丢弃当前角色背包内的物品。')
+                bag_pages=pages(db,self.p.cid,True)
+                if not row or row['page'] not in (*bag_pages,PAGE,*range(7000,7004)):raise ValueError('只能丢弃当前角色背包内的物品。')
                 require_unlocked(db,self.p.cid,iid)
+                if row['page'] in bag_pages:remember(db,row)
                 db.execute('DELETE FROM inventory WHERE id=? AND character_id=?',(iid,self.p.cid))
                 from_temporary=row['page']==PAGE
                 if from_temporary:refill(db,self.p)

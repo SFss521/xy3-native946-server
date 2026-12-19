@@ -1,0 +1,40 @@
+{
+  "description": "本服功德守护认领。946 提供热心腰牌、原版面板、角色功德字段和物种。高手带新人旧版资料用于队长、等级差及按新人数计点。本服选择灵兽大仙、练功区胜利、不同账号、每五点给一枚腰牌及下列三档售价。",
+  "source": "https://xy3.17173.com/ziliao/neice/jichu/daixinren_03.html",
+  "npc": [
+    2055,
+    3304
+  ],
+  "leader_level": 60,
+  "novice_min": 30,
+  "level_gap": 30,
+  "novice_max_rebirth": 1,
+  "badge_points": 5,
+  "badge": {
+    "id": 6198,
+    "name": "热心腰牌",
+    "icon": 7002,
+    "desc": "赠予好心人的腰牌，洋溢着你对于新手的爱心。",
+    "max_stack": 20
+  },
+  "offers": [
+    {
+      "Type": 2624,
+      "Price": 1000,
+      "Gongde": 1,
+      "YaoPai": 0
+    },
+    {
+      "Type": 2625,
+      "Price": 5000,
+      "Gongde": 5,
+      "YaoPai": 1
+    },
+    {
+      "Type": 2627,
+      "Price": 10000,
+      "Gongde": 10,
+      "YaoPai": 2
+    }
+  ]
+}

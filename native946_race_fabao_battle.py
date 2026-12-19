@@ -87,6 +87,8 @@ def cast_for_turn(runtime,actor):
     if actor['controls'].get('faint',0)>=runtime.round or actor['controls'].get('seal_artifact',0)>=runtime.round:return
     allies=runtime.allies(actor)
     enemies=runtime.enemies(actor)
+    if skill in (4861,4862) and not enemies:return
+    runtime.summary.count(actor,'Weapon')
     if skill in (4856,4858,4860):
         runtime.group(actor,[actor],skill)
         key={4856:'race_fabao_slash',4858:'race_fabao_physical',4860:'race_fabao_spell'}[skill]

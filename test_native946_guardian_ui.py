@@ -111,7 +111,7 @@ class GuardianUITests(unittest.TestCase):
     def test_guardian_queries_return_complete_native_empty_state_packets(self):
         before=self.s.snapshot()
         progression=self.g.progression.snapshot()
-        for mid,expected in [(3024,packet(3019,['number']*3,[self.sid,-1,-1])),
+        for mid,expected in [(3024,packet(3019,['number']*3,[self.sid,0,-1])),
             (3305,packet(3304,['number']*5+[('array','number'),'number'],[0,0,0,0,0,[0]*5,self.sid])),
             (3978,packet(3977,['number',('array','number')],[self.sid,[]]))]:
             self.assertEqual(self.send(mid,['number'],[self.sid]),expected)

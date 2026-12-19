@@ -201,8 +201,14 @@ class SocialExchangeTests(unittest.TestCase):
         replies = self.call(self.b, 929, 1, a)
         self.assertEqual([mid(p) for p in replies], [925, 3563])
         r = MessageReader(replies[0][3:])
-        self.assertEqual((r.integer(), r.integer(), r.integer()), (0, a, 1))
+        self.assertEqual((r.integer(),r.integer()),(0,1))
+        self.assertEqual(r.string().decode('gb18030'),self.a.character['name'])
+        self.assertEqual(r.integer(),a)
+        self.assertGreater(r.integer(),0)
+        self.assertEqual(r.string(),b'')
         self.assertEqual(r.string().decode('gb18030'), '这是一条测试留言')
+        self.assertEqual(r.string(),b'')
+        r.finish()
         self.assertEqual([mid(p) for p in self.call(self.b, 929, 1, a)], [3563])
 
     def test_realm_gem_trade_preserves_the_instance_and_rolls_back_when_blocked(self):
@@ -243,6 +249,27 @@ class SocialExchangeTests(unittest.TestCase):
                 self.assertEqual((row['character_id'], row['amount'], level(db, iid)), (cid, 1, grade))
                 self.assertIn(row['slot'], range(1, 25))
         self.assertNotIn(2060, map(mid, self.call(self.b, 2064)))
+
+    def test_gem_trade_revalidates_quoted_grade_before_moving_goods(self):
+        from native946_jing_gems import TYPES, put
+
+        a, b = self.a.character['id'], self.b.character['id']
+        with self.a.progression.transaction() as db:
+            gem = put(self.a, db, TYPES[0], 11)
+        original = dict(id=gem, type=TYPES[0], amount=1, usable=0)
+        before = self.cash_and_medicine(self.a), self.cash_and_medicine(self.b)
+        self.call(self.a, 2066, b)
+        self.offer(self.a, 0, [original])
+        self.offer(self.b, 0)
+        self.call(self.a, 2064)
+        with self.a.progression.transaction() as db:
+            db.execute('UPDATE native_jing_gem_levels SET level=10 WHERE item_id=?', (gem,))
+        result = self.call(self.b, 2064)
+        self.assertIn(2059, map(mid, result))
+        self.assertTrue(any('等级与锁定报价不一致'.encode('gb18030') in msg for msg in result))
+        self.assertEqual((self.cash_and_medicine(self.a), self.cash_and_medicine(self.b)), before)
+        with self.a.progression.transaction(write=False) as db:
+            self.assertEqual(db.execute('SELECT character_id FROM inventory WHERE id=?', (gem,)).fetchone()[0], a)
 
     def test_guardian_trade_preserves_identity_and_rechecks_locks(self):
         a, b = self.a.character['id'], self.b.character['id']

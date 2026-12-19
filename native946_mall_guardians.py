@@ -88,7 +88,7 @@ class GuardianAppearance:
             slots = ','.join('?' for _ in pages)
             query = ('SELECT i.* FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
                      'WHERE i.character_id=? AND i.page IN (' + slots + ') AND i.amount>0 '
-                     'AND (e.expires IS NULL OR e.expires=0 OR e.expires>?) ')
+                     'AND (e.expires IS NULL OR e.expires<=0 OR e.expires>?) ')
             args = (self.p.cid, *pages, time())
             if item_id is not None:
                 row = db.execute(query + 'AND i.id=?', (*args, item_id)).fetchone()

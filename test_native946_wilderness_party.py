@@ -1262,6 +1262,21 @@ class WildernessPartyTests(unittest.TestCase):
         self.call(self.b,2177,3,0);self.fight(battle)
         self.assertGreater(self.a.progression.snapshot()['experience'],0)
 
+    def test_force_pve_escape_is_leader_only_and_preserves_vitals(self):
+        battle=self.battle()
+        self.assertIn(packet(3493,[],[]),battle.entry(self.a))
+        self.assertNotIn(packet(3493,[],[]),battle.entry(self.b))
+        hero=battle.state['fighters'][self.a.character['id']]
+        hero['hp']-=7
+        self.call(self.b,3494)
+        self.assertIsNotNone(self.b.battle)
+        self.call(self.a,3494)
+        self.call(self.a,3494)
+        self.assertIsNone(self.a.battle)
+        self.assertIsNone(self.b.battle)
+        self.assertEqual(self.a.progression.snapshot()['hp'],hero['hp'])
+        self.assertEqual(self.a.progression.snapshot()['experience'],0)
+
     def test_escape_gives_no_reward_and_preserves_damage(self):
         battle=self.battle();hero=battle.state['fighters'][self.a.character['id']];hero['hp']-=7
         self.call(self.a,2178,2)

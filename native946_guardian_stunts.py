@@ -1,5 +1,6 @@
 """Native 946 staged guardian active skills with explicit local balance."""
 import json
+from native946_mount_synergy import bonus as mount_bonus
 from pathlib import Path
 
 
@@ -142,15 +143,17 @@ def ally_effect(runtime, pet, target, skill, rule, primary):
     rounds = rule.get('rounds', DEFAULTS['rounds'])
     if rule.get('heal'):
         amount = recovery(pet, target, rule)
+        if skill in (333, 399):
+            amount += target['hpmax'] * mount_bonus(pet, skill, 100) // 10000
         if target['hp'] <= 0 and rule.get('revive') and (primary or not rule.get('primary_revive')):
             revived=runtime.revive(pet, target, min(amount, rule.get('revive_cap', amount)))
             if revived and skill==4560:runtime.requeue_revived(target)
         elif target['hp'] > 0 and skill != 4030:
             runtime.heal(pet, target, amount, max_recovery=rule.get('heal_cap'))
     if rule.get('transfer_hp'):
-        runtime.heal(pet, target, rule['hp'] * 2)
+        runtime.heal(pet, target, rule['hp'] * 2 + mount_bonus(pet, skill))
     if rule.get('hp_regen'):
-        runtime.buff(target, 'role_hp_regen', rule['hp_regen'] + pet.get('level', 1), rounds, skill)
+        runtime.buff(target, 'role_hp_regen', rule['hp_regen'] + pet.get('level', 1) + mount_bonus(pet, skill), rounds, skill)
     if rule.get('physical_shield') and runtime.rng.randrange(1000) < DEFAULTS['chance']:
         runtime.grant_timed_shield(target, 'physical', rounds)
     if convert := rule.get('convert_resist'):
@@ -165,6 +168,12 @@ def ally_effect(runtime, pet, target, skill, rule, primary):
 
 def modify_target(runtime, pet, target, skill, rule, primary):
     chance = rule.get('chance', DEFAULTS['chance'])
+    if skill in (360,362):
+        chance += mount_bonus(pet, skill, 10)
+    if skill == 360 and chance < 1000:
+        if runtime.rng.randrange(1000) >= chance:
+            return
+        chance = 1000
     if rule.get('scales_with_health'):
         chance = min(950, chance + pet['hpmax'] // 1000)
     duration = rule.get('rounds', DEFAULTS['rounds'])
@@ -182,7 +191,7 @@ def modify_target(runtime, pet, target, skill, rule, primary):
         if heal < 0:
             apply_status(runtime, target, 'medicine_reversal', duration)
             runtime.buff(target, 'role_medicine_reverse', -heal, duration, skill)
-        else:runtime.buff(target, 'role_medicine_percent', heal, duration, skill)
+        else:runtime.buff(target, 'role_medicine_percent', heal + mount_bonus(pet, skill, 10), duration, skill)
     if rule.get('speed') and (not rule.get('chance') or procs()):
         amount = target['initiative'] * DEFAULTS['speed_per_mille'] // 1000
         runtime.buff(target, 'initiative', rule['speed'] * amount, duration, skill)
@@ -280,7 +289,7 @@ def cast(runtime, pet, target_id, skill):
             if rule.get('shock'):
                 runtime.shock(pet, target, primary=index == 0)
             if percent := rule.get('mana_damage_per_mille'):
-                damage = pet['mpmax'] * percent // 1000
+                damage = pet['mpmax'] * (percent * 10 + mount_bonus(pet, skill, 100)) // 10000
                 if rule.get('anti_disintegrate'):
                     damage = max(0, damage - value(target, 'ReJieti'))
                 actual = runtime.damage(pet, target, damage, 'sacrifice', primary=index == 0)

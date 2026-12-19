@@ -3,13 +3,13 @@ import json,re
 from pathlib import Path
 from native946_codec import packet
 from native946_guardian_jade import REQUESTS as CULTIVATION_REQUESTS
-REFERENCE_WIRE_VERSION=13
+REFERENCE_WIRE_VERSION=19
 
 DATA=json.loads(Path(__file__).with_name('native946_guardian_ui_data.json').read_text('utf8'))
 PENDING={int(k):v for k,v in DATA['pending'].items() if int(k) not in CULTIVATION_REQUESTS}
 DETAIL_REQUESTS={3148,3149,3150}
-WRITES={4499,4500,4502}
-REQUESTS={727,759,3024,3305,3401,4501,*WRITES,*PENDING}
+WRITES={4600,2794,3960,4499,4500,4502}
+REQUESTS={727,728,4599,4602,759,4260,3024,3305,3401,4501,*WRITES,*PENDING}
 DEFAULT_TAGS={1:{1:'物理',2:'法术',3:'高速',4:'血辅'},2:{},3:{}}
 
 
@@ -98,7 +98,7 @@ class GuardianUI:
         with self.p.transaction(write=False) as db:values=tag_names(db,self.p.cid)
         return packet(4498,['string'],[label_table_wire(values)])
 
-    def information(self,sid):
+    def information(self,sid,*,detail=False):
         from native946_growth import species
         s=self.s.get(sid);native=species(s['type']);base=s['base_values']
         data=self.s.info_record(s)
@@ -113,11 +113,73 @@ class GuardianUI:
             data['Base'+label]=base[i]*s['initial_'+field+'_adj']//1000
             data['Base'+label+'Max']=base[i]*native[maximum]//1000
             data['Perc'+{'Hp':'Hp','Mp':'Mp','AttAll':'Att','DodAll':'Dod'}[label]+'Adj']=s['initial_'+field+'_adj']*10
+        if detail:
+            return packet(4259,['number','summon_info'],[sid,data])
         pills=self.s.neidan_records(sid)
         from native946_skillbooks import SkillBooks
         stunts,empty=SkillBooks(self.s).list_state(sid)
+        from native946_guardian_equipment import equipped_items
+        from native946_guardian_jade import DATA as JADE,equipped_jades,jade_attributes
+        from native946_story_comments import table_wire
+        with self.p.transaction(write=False) as db:
+            data['CanUseSpecialEquip']=int(bool(db.execute(
+                'SELECT 1 FROM native_guardian_special_slot WHERE summon_id=?',(sid,)).fetchone()))
+            slots={r['item_id']:r['category'] for r in db.execute(
+                'SELECT item_id,category FROM native_guardian_equipment WHERE summon_id=?',(sid,))}
+            gear=[]
+            for item in equipped_items(db,self.p.cid,sid):
+                category=slots[item['id']]
+                if category.startswith('artifact:'):
+                    slot=int(category.partition(':')[2])
+                    gear.append(dict(Id=item['id'],Type=item['type'],Grid=11 if slot==5 else slot))
+            jades={}
+            for jade in equipped_jades(db,sid):
+                base,extra,fixed=([dict(key=k,value=v) for k,v in group] for group in jade_attributes(jade))
+                skill=jade['skill']
+                traits=([dict(key=skill,values=[JADE['SkillAttConfig'][skill-1]['AttValue']*min(5,jade['level'])])]
+                        if skill else [])
+                jades[jade['slot']]=dict(Level=jade['level'],Base=base,Ext=extra,Fix=fixed,Skill=traits)
         return packet(684,['number','summon_info',('array','neidan_info'),('array','stunt_info'),
-            ('array','stunt_pos_empty'),'string','string','string'],[sid,data,pills,stunts,empty,'{}','{}',''])
+            ('array','stunt_pos_empty'),'string','string','string'],[sid,data,pills,stunts,empty,table_wire(gear),table_wire(jades),''])
+
+    def public_information(self,sid,*,rank_owner=None):
+        from time import time
+        from types import SimpleNamespace
+        from native946_guardian_chamber import NOT_RELEASED
+        from native946_player_market import OFFLINE_BASE, Stalls
+        from native946_player_auction import Auction
+        from native946_summons import Summons
+
+        with self.p.transaction(write=False) as db:
+            pet=db.execute('SELECT * FROM summons WHERE id=? AND '+NOT_RELEASED,(sid,)).fetchone()
+            if not pet:raise ValueError('未查到该守护的可见资料。')
+            owner=pet['character_id']
+            if rank_owner is not None:
+                from native946_rank_profiles import dependent_rows
+                if owner!=rank_owner or not any(row[1]==str(sid) and row[4]==owner for row in dependent_rows(db,28)):
+                    raise ValueError('该守护未在此角色的本服公开评分榜中。')
+            elif owner!=self.p.cid:
+                shop=db.execute("""SELECT 1 FROM native_guardian_shop_stock l JOIN native_guardian_shops s ON s.owner=l.owner
+                                WHERE l.summon_id=? AND l.owner=? AND s.open=1""",(sid,owner)).fetchone()
+                auction=db.execute("""SELECT 1 FROM native_player_auctions WHERE kind=2 AND asset=? AND seller=?
+                                      AND state='open' AND end_at>?""",(sid,owner,int(time()))).fetchone()
+                if auction and not shop:
+                    Auction(self.g).check_access(db)
+                if not (shop or auction):
+                    stall=db.execute("""SELECT s.until FROM native_stalls s JOIN native_market_holds h ON h.owner=s.cid
+                                        WHERE h.venue='stall' AND h.kind=2 AND h.asset=? AND h.owner=?""",(sid,owner)).fetchone()
+                    if not stall:raise ValueError('该守护不在公开出售的货架上。')
+                    offline=bool(stall[0])
+                    Stalls(self.g).target(db,owner+(OFFLINE_BASE if offline else 0),offline)
+            # Render the single checked listing through the same owner-scoped calculations
+            # as a carried guardian. Shop inventory deliberately stays out of the carry list.
+            class ListedGuardian(Summons):
+                def _owned(self,db,requested):
+                    if requested!=sid:raise ValueError('请选择正在查看的守护。')
+                    return dict(pet)
+            progression=self.p if owner==self.p.cid else Auction(self.g).owner_progression(db,owner)
+            pets=ListedGuardian(progression)
+            return GuardianUI(SimpleNamespace(progression=progression,summons=pets)).information(sid)
 
     def stunt_catalogue(self,sid):
         from native946_guardian_innate import learning_slots
@@ -125,7 +187,69 @@ class GuardianUI:
         skills=list(dict.fromkeys(skill for choices in slots.values() for skill in choices))
         return packet(720,['number',('array','number')],[sid,skills])
 
+    def feed(self, sid=None, item_id=None):
+        from time import time
+        from native946_inventory_features import consume
+        from native946_mall_bags import pages
+        if self.g.battle:
+            raise ValueError('请在战斗结束后喂养守护。')
+        with self.p.transaction() as db:
+            if sid is None:
+                pet=self.s.active()
+                if not pet:
+                    raise ValueError('请先选择参战守护。')
+                sid=pet['id']
+            pet=self.s._owned(db,sid)
+            if pet['honesty']>=100:
+                raise ValueError('守护忠诚度已满。')
+            opened=pages(db,self.p.cid)
+            candidates=db.execute('SELECT i.id,i.page FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
+                   'WHERE i.character_id=? AND i.type=6005 AND (? IS NULL OR i.id=?) '
+                   'AND (coalesce(e.expires,0)<=0 OR e.expires>?) '
+                   "AND NOT EXISTS(SELECT 1 FROM native_object_locks l WHERE l.kind='item' AND l.object_id=i.id) "
+                   'AND NOT EXISTS(SELECT 1 FROM native_market_holds h WHERE h.kind=1 AND h.asset=i.id) '
+                   'ORDER BY i.page,i.slot',(self.p.cid,item_id,item_id,int(time())))
+            iid=next((r['id'] for r in candidates if r['page'] in opened),None)
+            if iid is None:
+                raise ValueError('可用背包内没有守护口粮，可去长安杂货店找徐娘购买。')
+            consume(db,self.p.cid,iid)
+            db.execute('UPDATE summons SET honesty=min(100,honesty+5) WHERE id=? AND character_id=?',(sid,self.p.cid))
+        self.p._cached_snapshot=None
+        return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.s.sync()))
+
     def receive(self,mid,r):
+        if mid in (4599,4600):
+            from native946_guardian_storage import receive
+            return receive(self.g,mid,r)
+        if mid==4602:
+            raw=r.string()
+            owner=r.integer()
+            r.finish()
+            if not 1<=len(raw)<=13 or not raw.isdigit() or raw.startswith(b'0'):
+                raise ValueError('守护排行编号无效。')
+            return self.public_information(int(raw),rank_owner=owner)
+        if mid==728:
+            sid=r.integer();r.finish()
+            return self.public_information(sid)
+        if mid==2794:
+            kind,op=r.integer(),r.take(1)[0]
+            r.finish()
+            if (kind,op)!=(6005,1):
+                raise ValueError('请选择守护口粮。')
+            return self.feed()
+        if mid==3960:
+            from native946_role_systems import save
+            sid,position=r.integer(),r.integer()
+            r.finish()
+            with self.p.transaction() as db:
+                ids=self.s.display_order(db,[s['id'] for s in self.s.snapshot()])
+                if sid not in ids or not 1<=position<=len(ids):
+                    raise ValueError('请选择携带栏内的守护及有效顺序。')
+                ids.remove(sid)
+                ids.insert(position-1,sid)
+                save(db,self.p.cid,'guardian_list_order',dict(ids=ids))
+            # The original control has moved the row before sending this request.
+            return None
         if mid in DETAIL_REQUESTS:
             from native946_sixiang import Sixiang
             return Sixiang(self.g).receive(mid,r)
@@ -169,8 +293,11 @@ class GuardianUI:
         r.finish()
         if mid==759:return self.stunt_catalogue(sid)
         self.s.get(sid)
-        if mid==727:return self.information(sid)
-        if mid==3024:return packet(3019,['number']*3,[sid,-1,-1])
+        if mid in (727,4260):return self.information(sid,detail=mid==4260)
+        if mid==3024:
+            from native946_canjun import progress
+            from native946_canjun_roster import wared
+            with self.p.transaction(write=False) as db:return wared(db,sid,progress(db,self.p.cid)['stage'])
         if mid==3305:return packet(3304,['number']*5+[('array','number'),'number'],[0,0,0,0,0,[0]*5,sid])
         if mid==4502:
             if self.g.battle is not None:raise ValueError('战斗中不能修改守护标签。')

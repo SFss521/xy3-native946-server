@@ -64,6 +64,11 @@ class Bags:
         return self.g.menu('请选择永久百纳袋的用途。每种最多扩充三次，确认成功后消耗一个百纳袋。',
                            ['扩充一页物品栏','扩充一个守护携带栏'],self.p.cid)
     def open(self,target,page=0,line=0,item_id=0):
+        if target==5:
+            from native946_guardian_storage import validate_expansion
+            with self.p.transaction(write=False) as db:validate_expansion(self.g,db,page,line)
+            self.g.cosmetic_extension=dict(target=5,page=page,line=line,item_id=0,until=monotonic()+180)
+            return packet(4040,['number']*3+[('array','number'),'number'],[target,page,line,[55655,65655],1])
         if target not in (1,3):raise ValueError('当前百纳袋用于扩充物品栏或守护携带栏。')
         with self.p.transaction(write=False) as db:
             key='bag_item' if target==1 else 'bag_summon'
@@ -84,7 +89,7 @@ class Bags:
                         LEFT JOIN cosmetic_expiry e ON e.item_id=i.id
                         WHERE i.character_id=? AND i.page IN ({slots})
                           AND i.type IN (55655,65655) AND i.amount>0
-                          AND (coalesce(e.expires,0)=0 OR e.expires>?)'''
+                          AND (coalesce(e.expires,0)<=0 OR e.expires>?)'''
             params = (self.p.cid, *normal, time())
             if s['item_id']:
                 row = db.execute(query + ' AND i.id=?', (*params, s['item_id'])).fetchone()
@@ -97,11 +102,20 @@ class Bags:
                     ORDER BY i.id LIMIT 1''', params).fetchone()
             if row is None:
                 raise ValueError('背包中没有可用的永久百纳袋，请确认道具有效且未加锁。')
-            key='bag_item' if target==1 else 'bag_summon';current=db.execute('SELECT value FROM cosmetic_features WHERE character_id=? AND key=?',(self.p.cid,key)).fetchone()
-            count=current[0] if current else 0
-            if count>=3:raise ValueError('扩容已达到上限。')
+            if target==5:
+                from native946_guardian_storage import validate_expansion
+                key='guardian_storage_slots'
+                count=validate_expansion(self.g,db,page,line)
+            else:
+                key='bag_item' if target==1 else 'bag_summon'
+                current=db.execute('SELECT value FROM cosmetic_features WHERE character_id=? AND key=?',(self.p.cid,key)).fetchone()
+                count=current[0] if current else 0
+                if count>=3:raise ValueError('扩容已达到上限。')
             consume(db,row)
             db.execute('INSERT INTO cosmetic_features VALUES(?,?,?,0) ON CONFLICT(character_id,key) DO UPDATE SET value=excluded.value',(self.p.cid,key,count+1))
         self.g.cosmetic_extension=None
+        if target==5:
+            notice=packet(4596,['number'],[count+1])
+            return self.g.defer_packets(lambda:(notice,*self.p.item_packets(),text_notice('守护仓库已增加一格。')),fallback=(notice,))
         return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.sync(guardian_capacity=target==3),
                                             *self.g.summons.sync(),text_notice('百纳袋扩容成功。')))

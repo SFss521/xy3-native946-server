@@ -24,7 +24,12 @@ def records(db,cid,kind='item'):
     return {r['object_id']:dict(lock=r['flag'],lock_block_time=r['release_at']) for r in
             db.execute('SELECT object_id,flag,release_at FROM native_object_locks WHERE character_id=? AND kind=?',(cid,kind))}
 
+def require_current(db,iid):
+    if db.execute('SELECT 1 FROM cosmetic_expiry WHERE item_id=? AND expires BETWEEN 1 AND ?', (iid,int(time()))).fetchone():
+        raise ValueError('该道具已经过期。')
+
 def require_unlocked(db,cid,iid):
+    require_current(db,iid)
     if db.execute("SELECT 1 FROM native_object_locks WHERE character_id=? AND kind='item' AND object_id=?",(cid,iid)).fetchone():
         raise ValueError('该物品已经加锁，请先在物品加锁面板解锁。')
     from native946_player_market import HOLD_ERROR,is_held

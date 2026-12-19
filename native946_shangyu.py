@@ -134,7 +134,7 @@ def available_items(db, cid, kind, pages, locked):
             'LEFT JOIN native_market_holds h ON h.kind=1 AND h.asset=i.id '
             'LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
             'WHERE i.character_id=? AND i.type=? AND h.asset IS NULL '
-            'AND (coalesce(e.expires,0)=0 OR e.expires>?) ORDER BY i.page,i.slot',
+            'AND (coalesce(e.expires,0)<=0 OR e.expires>?) ORDER BY i.page,i.slot',
             (cid, kind, int(time())),
         ) if row['page'] in pages and row['id'] not in locked
     ]

@@ -25,10 +25,11 @@ REWARDS = {**LEVELS, **TRANSFORMS, **TRANSFORM_CARDS, NEWBIE_ACHIEVEMENT: DATA['
            **TRANSFORM_CARD_SOURCES, **STAR_ACHIEVEMENTS, SCHOOL_ACHIEVEMENT: ACHIEVEMENT_REWARD}
 LEVEL_CONDITION = re.compile(r'(?:成功)?升到(?:(\d)转|(飞升|封圣))?(\d+)级')
 REQUEST_TYPES = {
+    11: ['number'], 12: ['number','number'], 13: ['number'], 14: ['number'], 16: ['number','number','number'], 15: ['number','number','number'],
     3484: ['number', 'number', 'number'], 3483: ['number'],
     3481: ['number'], 3482: ['number'], 1031: ['byte', 'number'],
 }
-WRITES = {3482, 1031}
+WRITES = {11, 12, 13, 3482, 1031}
 SYSTEM = 'achievements'
 CRAFT_PROGRESS = 'achievement_crafts'
 HOLY_WEAPON_CRAFT = 3101401
@@ -209,17 +210,32 @@ def transform_card_completion_packets(db, cid, kind):
     return completion_packets(db, cid, earned)
 
 
-def open_panel(db, viewer, owner):
+def follow_schema(db):
+    db.execute('''CREATE TABLE IF NOT EXISTS native_achievement_follows(
+        viewer INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+        owner INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+        PRIMARY KEY(viewer,owner), CHECK(viewer<>owner))''')
+    db.execute('CREATE INDEX IF NOT EXISTS native_achievement_fans ON native_achievement_follows(owner)')
+
+
+def progress_profile(db, owner):
     from native946_mall_portraits import current
 
     role = character(db, owner)
     done = set(claims(db, owner))
     pending = completed(db, role) - done
-    profile = dict(owner_id=owner, owner_name=role['name'],
+    fans = db.execute('SELECT count(*) FROM native_achievement_follows WHERE owner=?',(owner,)).fetchone()[0]
+    profile = dict(fans_num=fans, owner_id=owner, owner_name=role['name'],
                    owner_icon=current(db, owner, role['role_id']) or role['role_id'],
                    achieve_value=sum(REWARDS[aid]['achieve_value'] for aid in done | pending))
+    return profile, done, pending
+
+
+def open_panel(db, viewer, owner):
+    profile, done, pending = progress_profile(db, owner)
+    follows = db.execute('SELECT 1 FROM native_achievement_follows WHERE viewer=? AND owner=?',(viewer,owner)).fetchone()
     reply = packet(3479, ['achieve_show_info', 'number', 'string', 'string'],
-                   [profile, 0, text(dict.fromkeys(sorted(done), 1)), text(dict.fromkeys(sorted(pending), 1))])
+                   [profile, int(bool(follows)), text(dict.fromkeys(sorted(done), 1)), text(dict.fromkeys(sorted(pending), 1))])
     if viewer == owner:
         return reply, packet(7, ['number'], [int(bool(pending))])
     return reply
@@ -326,7 +342,56 @@ def receive(game, mid, reader):
 
     value = reader.integer()
     cid = game.progression.cid
-    if mid == 3484:
+    if mid == 14:
+        reader.finish()
+        owner = value or cid
+        with game.progression.transaction(write=False) as db:
+            profile, done, pending = progress_profile(db, owner)
+        lines = [profile['owner_name']+'的本服殊勋记录']
+        for label, group in [('已领奖', done), ('待领奖', pending)]:
+            lines.extend(f"{label}　{REWARDS[key]['name']}" for key in sorted(group) if key in REWARDS)
+        if not done and not pending:
+            lines.append('尚无已达成的殊勋。')
+        return packet(8, ['string','string'], ['#r'.join(lines), ''])
+    if mid == 16:
+        owner, page = reader.integer() or cid, reader.integer()
+        reader.finish()
+        if value not in (1,2,3) or page < 1:
+            raise ValueError('请选择有效的殊勋榜单和页码。')
+        with game.progression.transaction(write=False) as db:
+            profile = progress_profile(db, owner)[0]
+            if value == 1:
+                ids = db.execute('SELECT id FROM characters')
+            elif value == 2:
+                ids = db.execute('SELECT owner FROM native_achievement_follows WHERE viewer=?', (owner,))
+            else:
+                ids = db.execute('SELECT viewer FROM native_achievement_follows WHERE owner=?', (owner,))
+            names = dict(db.execute('SELECT m.character_id,g.name FROM native_guild_members m JOIN native_guilds g ON g.id=m.guild_id'))
+            ranks = []
+            for (target,) in ids:
+                item = profile if target == owner else progress_profile(db, target)[0]
+                ranks.append(dict(user_name=item['owner_name'], org_name=names.get(target,''),
+                                  user_icon=item['owner_icon'], achieve_value=item['achieve_value'], user_id=target))
+        ranks.sort(key=lambda row: (-row['achieve_value'], row['user_id']))
+        pages = max(1, (len(ranks)+9)//10)
+        page = min(page, pages)
+        start = (page-1)*10
+        visible = [dict(row,sort_index=index) for index,row in enumerate(ranks[start:start+10],start+1)]
+        return packet(10, ['number','achieve_show_info','number','number',('array','achieve_top_list_info')],
+                      [value,profile,page,pages,visible])
+    if mid == 12:
+        flag = reader.integer()
+        reader.finish()
+        if flag not in (0,1) or value == cid:
+            raise ValueError('请选择其他角色并指定关注状态。')
+        with game.progression.transaction() as db:
+            character(db,value)
+            if flag:
+                db.execute('INSERT OR IGNORE INTO native_achievement_follows VALUES(?,?)',(cid,value))
+            else:
+                db.execute('DELETE FROM native_achievement_follows WHERE viewer=? AND owner=?',(cid,value))
+        return packet(4,['number','number'],[value,flag])
+    if mid in (15,3484):
         aid, need_time = reader.integer(), reader.integer()
         reader.finish()
         with game.progression.transaction(write=False) as db:
@@ -334,6 +399,27 @@ def receive(game, mid, reader):
         # Version 2 selects the new panel in the stock 946 callback.
         return packet(3480, ['number'] * 4, [2, value or cid, aid, need_time])
     reader.finish()
+    if mid == 13:
+        with game.progression.transaction() as db:
+            reward = REWARDS.get(value,{})
+            if reward.get('award_type') in (6,17) and value not in claims(db,cid):
+                if game.battle is not None or value not in completed(db,character(db,cid)):
+                    raise ValueError('当前无法领取这项殊勋奖励。')
+                identity,item,amount = reward['award_data'].split('@')
+                if identity != '999':
+                    raise ValueError('当前角色没有对应的殊勋物品奖励。')
+                game._achievement_item_offer = value,monotonic()+60
+                return packet(3,['number',('array','fresh_award_item')],
+                              [value,[dict(type=int(item),Amount=int(amount))]])
+            return claim(game,db,value)
+    if mid == 11:
+        offer = getattr(game,'_achievement_item_offer', None)
+        if not offer or offer[0] != value or monotonic() >= offer[1]:
+            raise ValueError('请重新打开殊勋物品奖励后确认。')
+        with game.progression.transaction() as db:
+            response = claim(game,db,value)
+            game._achievement_item_offer = None
+            return response
     if mid == 3483:
         with game.progression.transaction(write=False) as db:
             return open_panel(db, cid, value or cid)

@@ -45,7 +45,9 @@ class ShopTests(unittest.TestCase):
         reply=self.open(2034,1271,'open');p=next(p for p in reply if mid(p)==1697)
         r=MessageReader(p[3:]);self.assertEqual((r.integer(),r.integer()),(1271,1))
         rows=[(r.integer(),r.integer()) for _ in range(r.take(1)[0])];r.finish()
-        self.assertEqual({k for price,k in rows},set(range(4000,4020)))
+        self.assertEqual({k for price,k in rows},set(range(4000,4020)) | set(range(6421,6426)))
+        self.assertEqual({price for price,k in rows if k>=6421},{500})
+        rows=[row for row in rows if 4000<=row[1]<4020]
         for price,k in rows:self.assertNotEqual(mid(self.send(1716,1271,k,2)[-1]),888)
         state=self.state();self.assertEqual(state['gold'],100000-2*sum(price for price,k in rows))
         self.assertEqual(len(state['orders']),20)
@@ -362,9 +364,13 @@ class ShopTests(unittest.TestCase):
     def test_full_bag_special_purchase_rolls_back_currency_and_receipt(self):
         self.enable_special();self.send(3703,1)
         with self.game.progression.transaction() as db:
-            occupied={r[0] for r in db.execute('SELECT slot FROM inventory WHERE character_id=? AND page=8',(self.game.progression.cid,))}
-            for s in range(1,25):
-                if s not in occupied:db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,4001,8,?,500)',(self.game.progression.cid,s))
+            from native946_mall_bags import pages
+            cid=self.game.progression.cid
+            occupied=set(map(tuple,db.execute('SELECT page,slot FROM inventory WHERE character_id=?',(cid,))))
+            for page in pages(db,cid):
+                for slot in range(1,25):
+                    if (page,slot) not in occupied:
+                        db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,4001,?,?,500)',(cid,page,slot))
         before=self.state()
         with self.game.progression.transaction(write=False) as db:balance=Shops(self.game).wallet(db)
         self.assertEqual(mid(self.send(3702,1,1)),98);self.assertEqual(before,self.state())

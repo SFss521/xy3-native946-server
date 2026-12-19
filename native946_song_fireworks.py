@@ -73,7 +73,7 @@ def open_panel(game, item_id):
         rows = [row for row in db.execute(
             'SELECT i.id,i.type,i.page,i.amount FROM inventory i '
             'LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
-            'WHERE i.character_id=? AND i.type IN (?,?,?) AND (coalesce(e.expires,0)=0 OR e.expires>?) '
+            'WHERE i.character_id=? AND i.type IN (?,?,?) AND (coalesce(e.expires,0)<=0 OR e.expires>?) '
             'ORDER BY i.id', (progression.cid, *ITEM_TYPES, int(time())),
         ) if row['page'] in active_pages]
     clicked = next((row for row in rows if row['id'] == item_id), None)
@@ -142,6 +142,8 @@ def release(game, reader):
         if 0 < item['expires'] <= int(time()):
             raise ValueError('该烟花已到期。')
         consume(db, progress.cid, item_id)
+        from native946_old_rankings import sent_blessing
+        sent_blessing(db,progress.cid,friend_row['id'])
 
         updates = {}
         for peer, amount in receivers.items():

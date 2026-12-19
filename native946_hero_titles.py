@@ -1,5 +1,6 @@
 """Native owned titles: display, independent attribute activation and hiding."""
 import json
+from time import time
 from native946_codec import packet
 REFERENCE_WIRE_VERSION=2
 
@@ -13,6 +14,8 @@ def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS native_hero_title_state (
       character_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
       display_title TEXT NOT NULL DEFAULT '',attribute_title TEXT NOT NULL DEFAULT '')''')
+    if 'expires' not in {row[1] for row in db.execute('PRAGMA table_info(native_hero_titles)')}:
+        db.execute('ALTER TABLE native_hero_titles ADD COLUMN expires INTEGER NOT NULL DEFAULT 0')
     sync_fashion_titles(db)
 
 def sync_fashion_titles(db,cid=None):
@@ -36,25 +39,35 @@ def sync_fashion_titles(db,cid=None):
         display,real=name('fashion_title'),name('fashion_real_title')
         if display or real:db.execute('INSERT INTO native_hero_title_state VALUES(?,?,?)',(character_id,display,real))
 
+def grant_temporary(db,cid,name,expires,description):
+    db.execute('''INSERT INTO native_hero_titles(character_id,name,expires,description) VALUES(?,?,?,?)
+        ON CONFLICT(character_id,name) DO UPDATE SET expires=max(excluded.expires,native_hero_titles.expires),
+        description=excluded.description WHERE native_hero_titles.expires>0''',
+        (cid,name,expires,description))
+
+
 def current(db,cid):
-    row=db.execute('SELECT s.display_title,s.attribute_title,t.style,t.hidden FROM native_hero_title_state s LEFT JOIN native_hero_titles t ON t.character_id=s.character_id AND t.name=s.display_title WHERE s.character_id=?',(cid,)).fetchone()
+    row=db.execute('SELECT s.display_title,s.attribute_title,t.style,t.hidden FROM native_hero_title_state s LEFT JOIN native_hero_titles t ON t.character_id=s.character_id AND t.name=s.display_title AND (t.expires=0 OR t.expires>?) WHERE s.character_id=?',(int(time()),cid)).fetchone()
     return dict(title=row['display_title'] if row and row['style'] is not None and not row['hidden'] else '',title_style=row['style'] or 0 if row else 0)
 
 def effects(db,cid):
-    row=db.execute('SELECT t.effects FROM native_hero_title_state s JOIN native_hero_titles t ON t.character_id=s.character_id AND t.name=s.attribute_title WHERE s.character_id=? AND t.hidden=0',(cid,)).fetchone()
+    row=db.execute('SELECT t.effects FROM native_hero_title_state s JOIN native_hero_titles t ON t.character_id=s.character_id AND t.name=s.attribute_title WHERE s.character_id=? AND t.hidden=0 AND (t.expires=0 OR t.expires>?)',(cid,int(time()))).fetchone()
     return json.loads(row[0]) if row else {}
 
 class HeroTitles:
     def __init__(self,game):self.g=game;self.p=game.progression
-    def rows(self,db):return [dict(r) for r in db.execute('SELECT * FROM native_hero_titles WHERE character_id=? ORDER BY name',(self.p.cid,))]
+    def rows(self,db):return [dict(r) for r in db.execute('SELECT * FROM native_hero_titles WHERE character_id=? AND (expires=0 OR expires>?) ORDER BY name',(self.p.cid,int(time())))]
     def get(self,db,name):
-        row=db.execute('SELECT * FROM native_hero_titles WHERE character_id=? AND name=?',(self.p.cid,name)).fetchone()
+        row=db.execute('SELECT * FROM native_hero_titles WHERE character_id=? AND name=? AND (expires=0 OR expires>?)',(self.p.cid,name,int(time()))).fetchone()
         if not row:raise ValueError('尚未获得该称谓。')
         return dict(row)
     def panel(self):
         with self.p.transaction(write=False) as db:
             rows=self.rows(db);s=db.execute('SELECT * FROM native_hero_title_state WHERE character_id=?',(self.p.cid,)).fetchone()
             display=s['display_title'] if s else '';real=s['attribute_title'] if s else ''
+            owned={r['name'] for r in rows}
+            if display not in owned:display=''
+            if real not in owned:real=''
             active=next((r for r in rows if r['name']==real and not r['hidden']),None)
             affect=active['description'] if active else ''
         return packet(700,['string','string',('array','string'),'string',('array','string'),('array','string')],

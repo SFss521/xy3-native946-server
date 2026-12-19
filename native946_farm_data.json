@@ -1,0 +1,688 @@
+{
+ "BaseConfig": {
+  "ActivityDays": 14,
+  "ActivityTag": "farm202605",
+  "AllRankMax": 100,
+  "AllyFeedNpcMsg": "真好吃真好吃！#123",
+  "AllyFeedSeed": 10,
+  "AllyListCount": 10,
+  "AlreadyMyFarmMsg": "你已在自己农场",
+  "ArrestSuccMsg": "#Y逮捕成功，成功夺回%s点蔬菜精华！",
+  "ArrestedByDogMsg": "#Y你被#G%s#Y逮捕了！摘取的精华已被没收！",
+  "ArrestedByOwnerMsg": "#Y你被农场主逮捕了！摘取的精华已被没收！",
+  "BackPos": [
+   310,
+   210
+  ],
+  "CloseHour": 22,
+  "CloseMin": 0,
+  "DailyAllyLimit": 10,
+  "DailyPlantLimit": 24,
+  "DailyRankMailId": 68,
+  "DailyStealLimit": 10,
+  "DailyVeggieEssence": [
+   100,
+   150,
+   150,
+   0
+  ],
+  "DayRankMax": 100,
+  "FailDailyRankMailId": 77,
+  "FarmEnterPosX": 98,
+  "FarmEnterPosY": 94,
+  "FarmSceneId": 2461,
+  "GradeLimit": 80,
+  "GradeLimitHint": "#Y少侠等级不足80级，不能参与农场大作战！",
+  "InitLandCount": 6,
+  "LeaveDelay": 5,
+  "LeaveNpcDirection": 0,
+  "LeaveNpcHeadMsg": "你想去哪里？",
+  "LeaveNpcMenu1": "返回长安",
+  "LeaveNpcMenu2": "返回自己农场",
+  "LeaveNpcMenu3": "取消",
+  "LeaveNpcName": "农场传送阵",
+  "LeaveNpcPos": [
+   82,
+   91
+  ],
+  "LeaveNpcTitle": "农场传送阵",
+  "LeaveNpcType": 4295,
+  "LeavingMsg": "正在离开...",
+  "MaxLogCount": 50,
+  "MaxMutationCount": 10,
+  "MaxSceneCount": 2000,
+  "OpenHour": 10,
+  "OpenMin": 0,
+  "PlantRule": "#G【商店】#n#r1.完成活跃度可获得#G蔬菜精华#n，可用于购买种子和口粮#r2. 口粮#G每日限购3次#n；高级作物种子需累计精华达阈值后#G解锁购买#n#r#G【拜访其他农场】#n#r1. #G己方阵营#n：可帮助喂养，延长守护时长，#G不可摘菜#n#r2. #G敌方阵营#n：每日可前往#G10名#n玩家家园进行摘菜，每株被摘上限#G40%#n#r3. 离开敌方农场有#G5秒读条#n，期间可被农场主人#G逮捕并没收产物#n#r#G【农场守护】#n#r1. 在自己农场喂养#G家园守护#n可开启守护，守护期间入侵者有概率被#G逮捕#n#r2. 被逮捕者口袋内的#G蔬菜精华全部归还#n农场主人#r3. 喂养自己家中守护可持续#G2小时/次#n；盟友帮喂#G+40分钟/次#n，帮喂#G无需#n消耗口粮，每人每日限助力#G10次#n#r#G【天气词条】#n#r1. 作物播种后每#G5分钟#n有机会获得词条，单株最多#G10条#n#r2. #G词条越多、成熟品质越高#n，收获的蔬菜精华越多#r3. 成熟时随机触发品质：普通 / 优质 / 精品 / 稀有 / #G传奇（最高倍率）#n",
+  "RankMailId": 67,
+  "RankRule": "#G 【每日排行榜】#n#r1. 每日#G22:00#n统计各玩家#G当日累计蔬菜精华总量#n进行排名#r2. 仅#G当日获胜阵营#n的玩家可获得奖励，通过#G邮件#n自动发放#r3. 两阵营平局时，双方均不发放奖励#r#G 【总排行榜】#n#r1. 活动结束时统计#G本服所有玩家#n的历史累计精华总量进行最终排名#r2. 前50名可获得#G道具奖励#n，通过#G邮件#n自动发放#r#G 【累计进度奖励】#n#r1. 历史累计蔬菜精华达到对应档位即可手动领取，共#G10档#n#r注意：排行榜与进度档位均按#G历史累计总量#n计算",
+  "RewardMailId": 69,
+  "Rule": "#G【活动规则】#n#r活动时间：#G5月20日10:00 - 6月2日23:59#n（每日#G10:00-22:00#n开放）#r1. #G每日10点#n随机加入#G【白菜狗】#n或#G【莲藕狐】#n阵营#r2. 在自己农场种菜，收获#G蔬菜精华#n；也可潜入敌方农场#G摘菜#n#r3. 每日最多播种#G24次#n，每株作物被摘上限为产物数量的#G40%#n#r4. 作物成熟前可积累天气词条，词条越多#G收益越高#n#r5. 每日22:00结算：精华总量多的阵营#G当日获胜#n#r#G【蔬菜精华用途】#n#r1. 参与每日/总排行榜竞争#r2. 累计达到阈值可解锁#G更多土地#n和#G高级作物#n#r#n3. 用于购买种子/口粮#r4. 活动结束时#G全部清空#n，请及时使用#r#G【农场守护】#n#r1. 可在自己农场部署#G家园小宠#n看守农场，逮捕入侵者可夺回产物#r2. 同阵营成员可喂养#G家园小宠#n，延长守护时长",
+  "StealListCount": 10,
+  "StealMatureTime": 300,
+  "StealProgressMsg": "#Y正在摘取中，请勿离开…",
+  "StealProgressTime": 10,
+  "StealSuccMsg": "#Y摘取成功，获得#G%s*1#Y，成功撤离后可转换为#G蔬菜精华%d点#Y！#50",
+  "ThiefNotifyDelay": 10,
+  "ThiefNotifyMsg": "#Y有敌方玩家潜入了你的农场，快去看看！",
+  "WeatherInterval": 5,
+  "WeatherRule": "每5分钟将刷新一次天气，天气预报出现的天气将更高概率出现！"
+ },
+ "LandExpandConfig": [
+  {
+   "Index": 1,
+   "LandCount": 8,
+   "RequireEssence": 8500
+  },
+  {
+   "Index": 2,
+   "LandCount": 10,
+   "RequireEssence": 24000
+  },
+  {
+   "Index": 3,
+   "LandCount": 12,
+   "RequireEssence": 46000
+  }
+ ],
+ "CropConfig": [
+  {
+   "BaseEssence": 5,
+   "GrowDuration": 1800,
+   "Index": 1,
+   "Name": "甘草",
+   "Plant": 910226,
+   "Shape": [
+    4046,
+    4047
+   ]
+  },
+  {
+   "BaseEssence": 8,
+   "GrowDuration": 2100,
+   "Index": 2,
+   "Name": "辣椒",
+   "Plant": 910227,
+   "Shape": [
+    4038,
+    4039
+   ]
+  },
+  {
+   "BaseEssence": 12,
+   "GrowDuration": 2400,
+   "Index": 3,
+   "Name": "松树",
+   "Plant": 910228,
+   "Shape": [
+    4042,
+    4043
+   ]
+  },
+  {
+   "BaseEssence": 16,
+   "GrowDuration": 2700,
+   "Index": 4,
+   "Name": "樱桃树",
+   "Plant": 910229,
+   "Shape": [
+    4040,
+    4041
+   ]
+  },
+  {
+   "BaseEssence": 20,
+   "GrowDuration": 3000,
+   "Index": 5,
+   "Name": "玫瑰",
+   "Plant": 910230,
+   "Shape": [
+    4044,
+    4045
+   ]
+  },
+  {
+   "BaseEssence": 25,
+   "GrowDuration": 3300,
+   "Index": 6,
+   "Name": "椰子树",
+   "Plant": 910231,
+   "Shape": [
+    4704,
+    4705
+   ]
+  },
+  {
+   "BaseEssence": 30,
+   "GrowDuration": 3600,
+   "Index": 7,
+   "Name": "银杏树",
+   "Plant": 910232,
+   "Shape": [
+    4706,
+    4707
+   ]
+  }
+ ],
+ "RewardConfig": [
+  {
+   "Amount": 1,
+   "Index": 1,
+   "ItemType": 80491,
+   "NoTrade": 1,
+   "RequireEssence": 3000
+  },
+  {
+   "Amount": 1,
+   "Index": 2,
+   "ItemType": 47663,
+   "NoTrade": 1,
+   "RequireEssence": 7000
+  },
+  {
+   "Amount": 1,
+   "Index": 3,
+   "ItemType": 46863,
+   "NoTrade": 1,
+   "RequireEssence": 13000
+  },
+  {
+   "Amount": 1,
+   "Index": 4,
+   "ItemType": 48145,
+   "NoTrade": 1,
+   "RequireEssence": 24000
+  },
+  {
+   "Amount": 1,
+   "Index": 5,
+   "ItemType": 80475,
+   "NoTrade": 1,
+   "RequireEssence": 34000
+  },
+  {
+   "Amount": 1,
+   "Index": 6,
+   "ItemType": 47663,
+   "NoTrade": 1,
+   "RequireEssence": 50000
+  },
+  {
+   "Amount": 1,
+   "Index": 7,
+   "ItemType": 46808,
+   "NoTrade": 1,
+   "RequireEssence": 63000
+  },
+  {
+   "Amount": 2,
+   "Index": 8,
+   "ItemType": 46863,
+   "NoTrade": 1,
+   "RequireEssence": 72000
+  },
+  {
+   "Amount": 1,
+   "Index": 9,
+   "ItemType": 47973,
+   "NoTrade": 1,
+   "RequireEssence": 80000
+  },
+  {
+   "Amount": 1,
+   "Index": 10,
+   "ItemType": 48145,
+   "NoTrade": 1,
+   "RequireEssence": 85000
+  }
+ ],
+ "MutationConfig": [
+  {
+   "Index": 1,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "晴天",
+   "Rate": 150,
+   "WeatherName": "晴天",
+   "bg": 4
+  },
+  {
+   "Index": 2,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "微风",
+   "Rate": 160,
+   "WeatherName": "微风",
+   "bg": 4
+  },
+  {
+   "Index": 3,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "阴雨",
+   "Rate": 200,
+   "WeatherName": "阴雨",
+   "bg": 4
+  },
+  {
+   "Index": 4,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "冰霜",
+   "Rate": 200,
+   "WeatherName": "冰霜",
+   "bg": 3
+  },
+  {
+   "Index": 5,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "大风",
+   "Rate": 270,
+   "WeatherName": "大风",
+   "bg": 3
+  },
+  {
+   "Index": 6,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "雷雨",
+   "Rate": 270,
+   "WeatherName": "雷雨",
+   "bg": 3
+  },
+  {
+   "Index": 7,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "细雨",
+   "Rate": 270,
+   "WeatherName": "细雨",
+   "bg": 3
+  },
+  {
+   "Index": 8,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "甘霖",
+   "Rate": 400,
+   "WeatherName": "甘霖",
+   "bg": 2
+  },
+  {
+   "Index": 9,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "丰泽",
+   "Rate": 700,
+   "WeatherName": "丰泽",
+   "bg": 2
+  },
+  {
+   "Index": 10,
+   "IsMultiply": 0,
+   "IsNegative": 0,
+   "IsWeather": 1,
+   "Name": "圣露",
+   "Rate": 1100,
+   "WeatherName": "圣露",
+   "bg": 1
+  },
+  {
+   "Index": 11,
+   "IsMultiply": 0,
+   "IsNegative": 1,
+   "IsWeather": 1,
+   "Name": "干旱",
+   "Rate": 40,
+   "WeatherName": "干旱",
+   "bg": 4
+  },
+  {
+   "Index": 12,
+   "IsMultiply": 0,
+   "IsNegative": 1,
+   "IsWeather": 1,
+   "Name": "沙尘",
+   "Rate": 20,
+   "WeatherName": "沙尘",
+   "bg": 4
+  },
+  {
+   "Index": 13,
+   "IsMultiply": 0,
+   "IsNegative": 1,
+   "IsWeather": 1,
+   "Name": "冰雹",
+   "Rate": 50,
+   "WeatherName": "冰雹",
+   "bg": 4
+  },
+  {
+   "Index": 14,
+   "IsMultiply": 1,
+   "IsNegative": 0,
+   "IsWeather": 0,
+   "Name": "普通",
+   "Rate": 1000,
+   "bg": 4
+  },
+  {
+   "Index": 15,
+   "IsMultiply": 1,
+   "IsNegative": 0,
+   "IsWeather": 0,
+   "Name": "优质",
+   "Rate": 1500,
+   "bg": 3
+  },
+  {
+   "Index": 16,
+   "IsMultiply": 1,
+   "IsNegative": 0,
+   "IsWeather": 0,
+   "Name": "精品",
+   "Rate": 2000,
+   "bg": 3
+  },
+  {
+   "Index": 17,
+   "IsMultiply": 1,
+   "IsNegative": 0,
+   "IsWeather": 0,
+   "Name": "稀有",
+   "Rate": 3000,
+   "bg": 2
+  },
+  {
+   "Index": 18,
+   "IsMultiply": 1,
+   "IsNegative": 0,
+   "IsWeather": 0,
+   "Name": "传奇",
+   "Rate": 5000,
+   "bg": 1
+  }
+ ],
+ "ShopConfig": [
+  {
+   "CropIndex": 0,
+   "DailyLimit": 3,
+   "EssencePrice": 10,
+   "ExchangeType": 0,
+   "Index": 1,
+   "ItemType": 910224,
+   "UnlockEssence": 0
+  },
+  {
+   "CropIndex": 1,
+   "EssencePrice": 25,
+   "ExchangeType": 1,
+   "Index": 2,
+   "ItemType": 910217,
+   "UnlockEssence": 0
+  },
+  {
+   "CropIndex": 2,
+   "EssencePrice": 55,
+   "ExchangeType": 1,
+   "Index": 3,
+   "ItemType": 910218,
+   "UnlockEssence": 0
+  },
+  {
+   "CropIndex": 3,
+   "EssencePrice": 80,
+   "ExchangeType": 1,
+   "Index": 4,
+   "ItemType": 910219,
+   "UnlockEssence": 3300
+  },
+  {
+   "CropIndex": 4,
+   "EssencePrice": 130,
+   "ExchangeType": 1,
+   "Index": 5,
+   "ItemType": 910220,
+   "UnlockEssence": 14500
+  },
+  {
+   "CropIndex": 5,
+   "EssencePrice": 160,
+   "ExchangeType": 1,
+   "Index": 6,
+   "ItemType": 910221,
+   "UnlockEssence": 34000
+  },
+  {
+   "CropIndex": 6,
+   "EssencePrice": 235,
+   "ExchangeType": 1,
+   "Index": 7,
+   "ItemType": 910222,
+   "UnlockEssence": 60000
+  },
+  {
+   "CropIndex": 7,
+   "EssencePrice": 280,
+   "ExchangeType": 1,
+   "Index": 8,
+   "ItemType": 910223,
+   "UnlockEssence": 98000
+  }
+ ],
+ "DogConfig": {
+  "AllyDuration": 2400,
+  "AllyFullMsg": "#Y该玩家今日助力次数已满！",
+  "ArrestProb": 500,
+  "Dog2NpcType": 4893,
+  "DogDirection": 0,
+  "DogNpcHeadMsg": "需要我做什么呢？",
+  "DogNpcMenu1": "喂养",
+  "DogNpcMenu2": "查看守卫状态",
+  "DogNpcMenu3": "取消",
+  "DogNpcName": "家园小宠",
+  "DogNpcType": 4892,
+  "DogPosX": 78,
+  "DogPosY": 97,
+  "FeedDuration": 7200,
+  "FeedSuccMsg": "#Y喂养成功，家园守卫更有精神了！",
+  "GuardStatusMsg": "#Y守护家园剩余#G%d时%d分%d秒#！#47",
+  "NeighborhoodMsg": [
+   "看守农场最重要的是什么？是毅力！……还有午觉。#47",
+   "检查完毕！一切正常！#44",
+   "风好大！我的耳朵快要变成风向标啦！#62"
+  ],
+  "NoFodderMsg": "#Y口粮不足，请先到商店购买！"
+ },
+ "DailyRankRewardConfig": [
+  {
+   "Amount": 1,
+   "Index": 1,
+   "ItemType": 47833,
+   "MaxRank": 3,
+   "MinRank": 1,
+   "NoTrade": 1
+  },
+  {
+   "Amount": 1,
+   "Index": 2,
+   "ItemType": 47221,
+   "MaxRank": 10,
+   "MinRank": 4
+  },
+  {
+   "Amount": 1,
+   "Index": 3,
+   "ItemType": 47224,
+   "MaxRank": 30,
+   "MinRank": 11
+  },
+  {
+   "Amount": 1,
+   "Index": 4,
+   "ItemType": 47663,
+   "MaxRank": 50,
+   "MinRank": 31
+  }
+ ],
+ "RankRewardConfig": [
+  {
+   "Amount": 1,
+   "Index": 1,
+   "ItemType": 48135,
+   "MaxRank": 1,
+   "MinRank": 1,
+   "NoTrade": 1
+  },
+  {
+   "Amount": 1,
+   "Index": 2,
+   "ItemType": 48136,
+   "MaxRank": 3,
+   "MinRank": 2,
+   "NoTrade": 1
+  },
+  {
+   "Amount": 1,
+   "Index": 3,
+   "ItemType": 47935,
+   "MaxRank": 10,
+   "MinRank": 4
+  },
+  {
+   "Amount": 1,
+   "Index": 4,
+   "ItemType": 47833,
+   "MaxRank": 30,
+   "MinRank": 11,
+   "NoTrade": 1
+  },
+  {
+   "Amount": 1,
+   "Index": 5,
+   "ItemType": 46980,
+   "MaxRank": 50,
+   "MinRank": 31
+  }
+ ],
+ "scene": {
+  "scene_name": "农场大作战",
+  "map_id": 2461,
+  "music_i": 2001,
+  "width": 2362,
+  "height": 2362,
+  "is_smap": 0,
+  "smap": 2228,
+  "auto_walk": 1,
+  "show_in_worldmap": 0
+ },
+ "items": {
+  "46808": {
+   "name": "天地元晶",
+   "icon": 7793,
+   "max_stack": 99,
+   "desc": "凝结天地精华而成的元晶，可用于精炼法宝以获取精炼属性。#r#G【道具功能】#n使用道具后使得法宝获得#G1条#n精炼属性，可反复精炼。#r#G【使用方法】#n打开法宝精炼界面选择一个法宝后使用。"
+  },
+  "46863": {
+   "name": "道德经",
+   "icon": 7465,
+   "max_stack": 99,
+   "desc": "昔道祖出关，著书上下篇，言道德之意五千馀言而去，莫知所终，后人多为传抄。#r【使用效果】使用后可提升孩子#G大量悟性#n。#r【使用方法】在养育界面-私塾界面使用#r【获得途径】可在#R长安(560,316)百宝小筑#n购买。"
+  },
+  "46980": {
+   "name": "四象之灵",
+   "icon": 2092,
+   "max_stack": 999,
+   "desc": "上古四象神兽进阶时，溢出的精气凝结而成。使用可强化四象之力。#r【使用方式】在守护修抗界面使用。"
+  },
+  "47221": {
+   "name": "冰火玄晶",
+   "icon": 8062,
+   "max_stack": 99,
+   "desc": "汤谷阴阳之力亿万年凝结成的神秘晶石，夺天地之造化，聚日月之精华。#r【功能】境装备重铸材料，与一二阶境装备一起投入境·炼宝炉中可重置装备属性。"
+  },
+  "47224": {
+   "name": "悔梦石碎片",
+   "icon": 8069,
+   "max_stack": 99,
+   "desc": "悔梦石上掉落的碎片，集齐10颗碎片可合成为1颗完整的悔梦石。#r【使用方法】右键点击使用"
+  },
+  "47663": {
+   "name": "玉石精魄",
+   "icon": 8339,
+   "max_stack": 99,
+   "desc": "在三界中吸收灵气凝聚而成的结晶，蕴含着神奇的力量。#r#G【道具功能】#n可以对真文玉匣中的宝玉进行升级"
+  },
+  "47833": {
+   "name": "随机玉石粗胚礼包",
+   "icon": 8362,
+   "max_stack": 99,
+   "desc": "随机获得以下任意一个玉石粗胚。#r#Y【包含】#r#Y皓日玉石粗胚、幽月玉石粗胚、寒星玉石粗胚、霄辰玉石粗胚"
+  },
+  "47935": {
+   "name": "道蕴魔晶",
+   "icon": 8570,
+   "max_stack": 99,
+   "desc": "种族法宝专用培养道具，可用于洗炼种族法宝已经激活的两仪属性。"
+  },
+  "47973": {
+   "name": "阵法宝典",
+   "icon": 8612,
+   "max_stack": 10,
+   "desc": "一本记载了阵法秘诀的宝典。#G#r【道具功能】#n用于进阶阵法在4级之后继续提升阵法等级,也可用于给指定进阶阵法增加经验"
+  },
+  "48135": {
+   "name": "高级守护内丹宝箱",
+   "icon": 8922,
+   "max_stack": 5,
+   "desc": "水月仙珍藏的宝箱，里面似乎藏着宝贝。#r【使用方式】右键点击使用，打开后可随机获得一颗#G非绑定#n高级守护内丹#n。"
+  },
+  "48136": {
+   "name": "低级守护内丹宝箱",
+   "icon": 8921,
+   "max_stack": 20,
+   "desc": "水月仙珍藏的宝箱，里面似乎藏着宝贝。#r【使用方式】右键点击使用，打开后可随机获得一颗#G非绑定#n低级守护内丹#n。"
+  },
+  "48145": {
+   "name": "农场宝箱",
+   "icon": 8363,
+   "max_stack": 1,
+   "desc": "积极参与#G农场大作战#n，有几率获得#G百晓生的羊皮地图、稀有五禽图、冰火玄晶、日月灵宝等#n道具奖励。#r【使用方式】右键使用"
+  },
+  "80475": {
+   "name": "逍遥无极丹（1天）",
+   "icon": 4016,
+   "max_stack": 1,
+   "desc": "相传为鸿钧老祖所创，集天材地宝，于太上老君丹炉中炼制九九八十一天方可成。食用后一段时间内天地逍遥任我游，实在是妙不可言。#r【使用方式】右键点击使用，可以增加#G1#n天无限自动使用时间#r【有效期限】#r可于购买后#R180#n天内使用#r"
+  },
+  "80491": {
+   "name": "笑忘入梦饮（1天）",
+   "icon": 8377,
+   "max_stack": 1,
+   "desc": "传闻是蟠桃宴上众神专供的美酒，一口入喉，醉生梦死。#r【使用方式】右键点击使用，可以增加#G1#n天自动治疗效果#r【有效期限】#r可于购买后#R180#n天内使用#r"
+  }
+ },
+ "local_rules": {
+  "label": "本服复开农场，每日10至22时种植、收获和拜访。种子、成长时长、精华标价、奖励门槛及地块数量采用946配置。本服每角色一次赠送两粒甘草种子和100点采购精华；产量、天气轮换、阵营分配和排名按本服记录。",
+  "reward_days": 180,
+  "start_credit": 100,
+  "start_seeds": 2,
+  "yield_per_plant": 10,
+  "weather_steps": 300,
+  "yield_rate_scale": 1000,
+  "season_start": "2026-12-01",
+  "season_days": 14,
+  "mail_days": 7,
+  "rank_policy": "本服每14天结算当季精华，农场与累计解锁保留。每日两阵营平局无奖，胜方按原生日榜配置发奖。每日和赛季排名同分按角色编号。绑定奖品领取后180天有效。"
+ }
+}

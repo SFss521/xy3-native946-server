@@ -74,11 +74,22 @@ def enter_shared_battle(games, build, *, prepare=nullcontext):
 
 def moved(game,before,after):
     if game.battle or before[0]!=after[0]:return ()
+    from native946_escort_daily import moved as escort_moved
+    from native946_xiliang_bounty import moved as bounty_moved
+    for step in (escort_moved,bounty_moved):
+        response=step(game,before,after)
+        if response is not None:
+            return response
     from native946_npc_quests import Quests
     from native946_school import PATROL_SCENES
     if after[0] in PATROL_SCENES and before[1:]!=after[1:] and Quests(game).patrol_moved(*after):
         return ()
-    zone=zone_at(*after)
+    from native946_canjun import FLOOR_NUMBER
+    if after[0] in FLOOR_NUMBER:
+        from native946_canjun_tower import CanjunBattle, zone as tower_zone
+        battle_type, zone = CanjunBattle, tower_zone(after[0])
+    else:
+        battle_type, zone = WildBattle, zone_at(*after)
     if zone is None:game._encounter_steps=0;return ()
     from native946_mall_mounts import repel_active
     if repel_active(game):
@@ -91,7 +102,7 @@ def moved(game,before,after):
     if not steps:return ()
     game._encounter_steps=getattr(game,'_encounter_steps',0)+steps
     if game._encounter_steps<POLICY['encounter_steps'] or monotonic()<getattr(game,'_encounter_ready_at',0):return ()
-    enter_shared_battle(eligible, lambda: WildBattle(game,eligible,zone))
+    enter_shared_battle(eligible, lambda: battle_type(game,eligible,zone))
     game._encounter_steps=0
     return ()
 
@@ -200,12 +211,16 @@ class WildBattle:
         from native946_zhuziguo_bell import orders
         return orders(self.state,fid)
 
+    def affected_pet(self,cid,order):
+        return self.current_pet(cid)
+
     def needed_inputs(self):
         needed=self.required()
         for owner in self.games:
-            if any(o['kind'] in ('summon','dismiss') for o in self.actor_orders(owner)):
-                pet=self.current_pet(owner)
-                if pet:needed.discard(pet['id'])
+            for order in self.actor_orders(owner):
+                if order['kind'] in ('summon','dismiss'):
+                    pet=self.affected_pet(owner,order)
+                    if pet:needed.discard(pet['id'])
         return needed
 
     def input_complete(self,fid):return len(self.actor_orders(fid))>=self.action_count(fid)
@@ -254,9 +269,11 @@ class WildBattle:
         result=[packet(1183,['string'],['dlg_npc_chat']),packet(1183,['string'],['dlg_summon_status']),
                 packet(1183,['string'],['dlg_skill_panel_new']),
                 packet(2171,['number','number','number','byte','number','string','number','number','number',('array','weapon2_skill')],
-                       [self.zone['battle_map'],formation['enemy'],formation['own'],0,
+                       [self.zone['battle_map'],formation['enemy'],formation['own'],self.zone.get('war_type',0),
                         formation['level'],formation['leader'],0,formation['enhance'],formation['officer'],[]])]
-        if not self.sparring:result.extend(battle_packets(self))
+        if not self.sparring:
+            result.extend(battle_packets(self))
+            if cid==self.leader:result.append(numbers(3493))
         for f in self.state['fighters'].values():
             if f.get('removed'):continue
             if f['kind']=='shadow':continue
@@ -294,6 +311,8 @@ class WildBattle:
             fighter = self.state['fighters'].get(target)
             if fighter and not fighter.get('removed'):
                 result.append(packet(4021, ['number', 'string', 'byte'], [target, text, 0]))
+        from native946_fight_summary import OPEN as summary_open
+        result.append(summary_open)
         result.extend(round_start_packets(self.state['round']))
         if self.state['phase']=='input':
             actor=self.pending_actor(cid)
@@ -390,7 +409,7 @@ class WildBattle:
         reply = packet(4021, ['number', 'string', 'byte'], [target, text, 0])
         self.broadcast(reply)
 
-    def receive(self,game,mid,reader):
+    def receive(self,game,mid,reader,*,selected_pet=None,selected_slot=None):
         cid=game.character['id'];state=self.state
         if mid == 4022:
             return self.direct(cid, reader)
@@ -412,8 +431,7 @@ class WildBattle:
         if mid==3819:
             if state['phase']!='input' or monotonic()>=state['deadline']:return ()
             owned={f['id'] for f in state['fighters'].values() if f.get('owner')==cid}
-            pet=self.current_pet(cid)
-            actor=next((fid for fid in [cid,pet['id'] if pet else None] if fid in self.required()),None)
+            actor=self.pending_actor(cid,missing=self.required())
             if actor is None:return ()
             for fid in owned:
                 state['orders'].pop(fid,None);state.get('extra_orders',{}).pop(fid,None)
@@ -429,7 +447,7 @@ class WildBattle:
         if mid==2317:
             pets=game.summons.snapshot();pet=self.current_pet(cid)
             records=[dict(summon_id=s['id'],summon_type=s['type'],summon_name=s['name'],summon_honest=s['honesty']) for s in pets]
-            flags=[int(s['hp']>0 and s['honesty']>=50 and s['id'] not in state['used'][cid]) for s in pets]
+            flags=[int(not s.get('canjun') and s['hp']>0 and s['honesty']>=50 and s['id'] not in state['used'][cid]) for s in pets]
             return packet(2274,[('array','zq_ctrl_summon'),('array','number'),'number',('array','byte')],[records,[pet['id']] if pet else [],0,flags])
         if mid==2184:
             late = state.get('late_round_ends', {})
@@ -441,24 +459,25 @@ class WildBattle:
         if state['phase']!='input':return ()
         if mid in (2177,2181) and values[1]==0 and getattr(game,'_background_round',None)==(self.id,state['round']):
             return numbers(5349)
-        if mid in (2178,2182) and values[0]==2:
-            if cid!=self.leader:raise ValueError('组队战斗由队长带队撤退。')
+        if mid in (2178,2182) and values[0]==2 and selected_pet is None:
             if mid==2182:self._actor(cid,pet=True)
-            with self.atomic() as db:
-                self.persist()
-                if self.charge_guardian_participation_on_retreat:
-                    self.settle_guardians_on_exit()
-                self.recover_after_battle(db)
-            self.finish(False);return ()
+            return self.force_pve_exit(game)
         if monotonic()>=state['deadline']:return ()
         if mid in HERO_ORDER_REQUESTS and state['fighters'][cid]['hp']<=0 and self.pending_actor(cid) is not None:
             # Reject the expired hero input without reopening the guardian's input.
             return notice('该战斗单位当前不能行动。')
-        actor=self._actor(cid,mid in (2181,2182,2183))
+        if selected_pet is None:
+            actor=self._actor(cid,mid in (2181,2182,2183))
+        else:
+            actor=state['fighters'].get(selected_pet)
+            if not actor or actor.get('owner')!=cid or actor['kind']!='pet' or actor.get('removed') or actor['hp']<=0:
+                raise ValueError('请选择本人仍在场的守护。')
         from native946_combat_control import blocked,can_select_order
         if not can_select_order(actor,state['round']):
             raise ValueError('该战斗单位当前不能行动。')
-        if blocked(actor,state['round']) and not (mid in (2178,2182) and values[0]==1):
+        from native946_artifact_combat import ignores_human_control
+        exemption=mid==2185 and ignores_human_control(actor,values[1])
+        if blocked(actor,state['round']) and not exemption and not (mid in (2178,2182) and values[0]==1):
             if mid in (2177,2181) and values==[3,0]:return ()
             raise ValueError('该单位正处于人法控制状态，当前只能防御。')
         submitted=self.actor_orders(actor['id'])
@@ -479,12 +498,14 @@ class WildBattle:
             elif mid==2177 and operation==6:
                 if actor.get('role_no_summon_until',0)>=state['round']:raise ValueError('当前处于禁止召唤状态。')
                 pet=game.summons.get(target)
-                if target in state['used'][cid] or pet['hp']<=0 or pet['honesty']<50:raise ValueError('该守护本场不能召唤。')
+                if pet.get('canjun') or target in state['used'][cid] or pet['hp']<=0 or pet['honesty']<50:raise ValueError('该守护本场不能召唤。')
                 if any(o['kind']=='summon' for o in self.actor_orders(cid)):raise ValueError('本回合已经提交召唤指令。')
                 order=dict(kind='summon',summon_id=target,display_summon_type=pet['type'])
             else:raise ValueError('该战斗操作无效。')
         elif mid in (2178,2182):
             if values[0]==1:order=dict(kind='defend')
+            elif mid==2182 and values[0]==2 and selected_pet is not None:
+                order=dict(kind='dismiss',pet_withdraw=True,slot=actor['slot'])
             elif mid==2178 and values[0]==7:
                 if not self.current_pet(cid) and not any(o['kind']=='summon' for o in self.actor_orders(cid)):raise ValueError('当前没有可以召还的守护。')
                 order=dict(kind='dismiss')
@@ -533,6 +554,8 @@ class WildBattle:
                     if enemy['level'] > guardian_level_cap(hero['level']):
                         raise ValueError('该守护等级超过当前可捕捉的上限。')
                     if len(game.summons.snapshot())>=game.summons.carry_limit():raise ValueError('守护携带栏已满。')
+        if selected_slot is not None:
+            order['slot']=selected_slot
         prior=deepcopy(state)
         if getattr(game, '_background_round', None) != (self.id, state['round']):
             state.get('late_round_ends', {}).pop(cid, None)
@@ -540,8 +563,8 @@ class WildBattle:
         if replace:state['orders'][actor['id']]=order
         elif slot:state['extra_orders'].setdefault(actor['id'],[]).append(order)
         else:state['orders'][actor['id']]=order
-        if order['kind'] in ('summon','dismiss'):
-            old=self.current_pet(cid)
+        if actor['kind']=='hero' and order['kind'] in ('summon','dismiss'):
+            old=self.affected_pet(cid,order)
             if old:state['orders'].pop(old['id'],None)
         try:
             from native946_battle_actions import input_command_packet
@@ -583,25 +606,25 @@ class WildBattle:
         return [g.battle_vitals_packet(target),notice(target['name']+'恢复了'+str(amount)+('点气血。' if attr=='hp' else '点法力。'))]
 
     def pet_order(self,hero,order,local):
-        cid=hero['id'];g=self.games[cid];pet=self.current_pet(cid);result=[]
+        cid=hero['id'];g=self.games[cid];pet=self.affected_pet(cid,order);result=[]
         if order['kind']=='summon':
             try:incoming=g.summons.get(order['summon_id'])
             except ValueError:return [notice('该守护已不可召唤，本次行动未召唤。')]
             if (hero.get('role_summon_round')==self.state['round'] or incoming['id'] in self.state['used'][cid]
-                    or incoming['hp']<=0 or incoming['honesty']<50):
+                    or incoming.get('canjun') or incoming['hp']<=0 or incoming['honesty']<50):
                 return [notice('该守护本次行动不能召唤。')]
         elif not pet:return [notice('当前没有可以召还的守护。')]
         if pet:pet['removed']=True;result.append(numbers(2137,pet['id']))
         if order['kind']=='summon':
-            self.add_pet(g,incoming,hero['slot']+5);hero['role_summon_round']=self.state['round']
-            actor=self.current_pet(cid)
+            self.add_pet(g,incoming,order.get('slot',hero['slot']+5));hero['role_summon_round']=self.state['round']
+            actor=self.state['fighters'][incoming['id']]
             actor['role_special_entry']=True
             result.append(g.fighter(actor['id'],actor['type'],actor['name'],actor['camp'],3,actor['slot'],actor['level'],mid=2128))
             result.append(g.battle_vitals_packet(actor))
             from native946_guardian_magic import skills_packet
             result.append(skills_packet(actor))
-            local[cid].append(numbers(4206,actor['id']))
-        else:local[cid].append(numbers(4206,0))
+        first=self.current_pet(cid)
+        local[cid].append(numbers(4206,first['id'] if first else 0))
         return result
 
     def passives(self,pet,target):
@@ -716,7 +739,15 @@ class WildBattle:
                 stunt_exp = rule['guardian_stunt_experience']
             inserted=db.execute('INSERT OR IGNORE INTO native_encounter_rewards VALUES(?,?,?)',(self.id,cid,json.dumps(reward,ensure_ascii=False))).rowcount
             if inserted:
-                g.characters.settle_battle(g.character['owner'],cid,'wild:'+self.id+':'+str(cid),victory,experience=xp,gold=gold,advance_quest=False)
+                if victory and levels and type(self) is WildBattle:
+                    from native946_guardian_merit import award_victory
+                    merit=award_victory(db,self,cid,drops)
+                    if merit:reward['mentor_merit']=merit
+                receipt='wild:'+self.id+':'+str(cid)
+                g.characters.settle_battle(g.character['owner'],cid,receipt,victory,experience=xp,gold=gold,advance_quest=False)
+                paid=db.execute('SELECT experience FROM battle_results WHERE battle_id=? AND character_id=?',(receipt,cid)).fetchone()[0]
+                if paid!=xp:
+                    reward.update(experience=paid,reserve_bonus=paid-xp)
                 if victory and levels:
                     from native946_mount_growth import battle_progress as mount_progress
                     mount = mount_progress(db, cid, g.character['map_id'], self.current_pet(cid))
@@ -733,7 +764,7 @@ class WildBattle:
                                      stunt_experience=base if stunt_exp is None else stunt_exp)
                 if drops:
                     reward['loot_delivery'] = award(db, g.progression, self.id, drops, offline=self.service.online(cid) is None)
-                if drops or 'mount' in reward:
+                if drops or 'mount' in reward or 'reserve_bonus' in reward or 'mentor_merit' in reward:
                     db.execute('UPDATE native_encounter_rewards SET payload=? WHERE battle_id=? AND character_id=?',
                                (json.dumps(reward,ensure_ascii=False),self.id,cid))
             else:
@@ -774,8 +805,22 @@ class WildBattle:
         for cid,g in self.games.items():
             updates=artifact_view(self.state,cid)
             if updates:self.service.enqueue(g,*updates)
-            pet=self.current_pet(cid);actor=next((f for f in [cid,pet['id'] if pet else None] if f in required),None)
+            actor=self.pending_actor(cid,missing=required)
             if actor:self.service.enqueue(g,numbers(2151,actor,self.remaining_input_seconds(),0),*shared_input_wakeup())
+
+    def force_pve_exit(self,game):
+        if self.sparring:raise ValueError('强制离场只适用于本服人机战斗。')
+        if game.character['id']!=self.leader:raise ValueError('组队战斗由队长带队撤退。')
+        if self.state['phase']=='finished':return ()
+        if self.state['victory'] or self.state.get('defeat'):
+            self.finish(self.state['victory'])
+            return ()
+        with self.atomic() as db:
+            self.persist()
+            if self.charge_guardian_participation_on_retreat:self.settle_guardians_on_exit()
+            self.recover_after_battle(db)
+        self.finish(False)
+        return ()
 
     def tick(self,now=None):
         phase = self.state['phase']
@@ -820,12 +865,10 @@ class WildBattle:
         if practice := reward.get('school_practice'):
             lines.append(f'师门技能#G{practice["name"]}#n获得#G{practice["amount"]}#n熟练度。')
         if mount := reward.get('mount'):
-            if mount['opened']:
-                lines.append('灵符开光成功。')
-            if mount['experience'] or mount['practice']:
-                lines.append(f'获得#G{mount["experience"]}#n点灵符经验、#G{mount["practice"]}#n点熟练度。')
-        # The native stack moves older boxes by the *new* box's height.
-        # Send the short bonus first so the taller reward clears it.
+            from native946_mount_growth import battle_notice_lines
+            lines.extend(battle_notice_lines(mount, self.current_pet(cid)))
+        # Keep the short bonus first for compatibility with stock clients;
+        # staged clients also handle arbitrary message-height ordering.
         replies = []
         if bonus := reward.get('team_experience_percent'):
             replies.append(screen_notice(f'组队经验加成#G{bonus}%#n。'))
@@ -874,6 +917,10 @@ class WildBattle:
         from native946_premium_items import heal_after_battle
         from native946_reserve_food import restore_after_battle
 
+        from native946_escort_daily import fail_on_defeat
+        for cid,game in self.games.items():
+            if self.state['fighters'][cid]['hp']<=0 and fail_on_defeat(db,game):
+                self.state.setdefault('failed_escort',set()).add(cid)
         heal_after_battle(db, self.games, service=self.service, leader=self.leader)
         for cid, game in self.games.items():
             guardian = self.current_pet(cid)
@@ -892,6 +939,9 @@ class WildBattle:
             if self.state.get('zhuziguo_bell'):self.service.enqueue(g,numbers(4888,0))
             self.service.refresh_battle_scene(g)
             self.service.enqueue(g,*self.finish_messages(cid,victory))
+            if cid in self.state.get('failed_escort',()):
+                from native946_escort_daily import QID
+                self.service.enqueue(g,numbers(1966,QID),notice('战斗中倒下，本次保镖失败，押金不退。'))
             g.last_event=dict(action='wild_battle_finished',battle_id=self.id,victory=victory,reward=reward)
 
 

@@ -3,7 +3,7 @@ from functools import lru_cache
 from random import Random
 from time import time
 
-from native946_codec import text_notice
+from native946_codec import packet, text_notice
 from native946_daily_content import DATA
 from native946_afei_expansion import DATA as AFEI
 from native946_inventory_features import consume, give, owned
@@ -17,6 +17,16 @@ GIVER = tuple(RULE['giver'])
 ADVANCED = AFEI['advanced_treasure']
 SUPER = RULE['super']
 MAP_TYPES = frozenset((ITEM, ADVANCED['item'], SUPER['item']))
+EXCHANGE_NPC = tuple(ADVANCED['giver'])
+RECORD_BOOK = 6022
+# 946 info_item[6022] specifies the two book exchanges. The other recipes
+# are the previously configured local path from ordinary to superior maps.
+EXCHANGE_RECIPES = {
+    ('book', 'advanced'): (RECORD_BOOK, 3, ADVANCED['item']),
+    ('book', 'super'): (RECORD_BOOK, 15, SUPER['item']),
+    ('map', 'advanced'): (ITEM, ADVANCED['ordinary_cost'], ADVANCED['item']),
+    ('map', 'super'): (ADVANCED['item'], SUPER['advanced_cost'], SUPER['item']),
+}
 
 
 @lru_cache(maxsize=256)
@@ -66,8 +76,66 @@ def dig(game, iid):
 
 
 def exchange_menu(game, npc):
-    if (npc['scene_id'], npc['npc_id']) != tuple(ADVANCED['giver']):
+    if (npc['scene_id'], npc['npc_id']) != EXCHANGE_NPC:
         return None
-    from native946_activities import unavailable_npc_notice
+    from native946_progression import DATA as PROGRESSION
 
-    return unavailable_npc_notice(game,'藏宝图兑换暂未开放。')
+    labels = []
+    game.dialog_actions = []
+    for key, (material, count, product) in EXCHANGE_RECIPES.items():
+        names = PROGRESSION['items']
+        labels.append(f'{count}份{names[str(material)]["name"]}兑换{names[str(product)]["name"]}')
+        game.dialog_actions.append(dict(kind='treasure_exchange', recipe=key))
+    game.dialog_actions.append(dict(kind='close_dialogue'))
+    return game.menu('可用见闻录或本服现有藏宝图配方换取新的宝图。', [*labels, '离开'], npc['npc_id'],
+                     speaker=npc['npc_id'])
+
+
+def exchange(services, nid, recipe):
+    from native946_inventory_features import PERMANENT_BINDING
+    from native946_inventory_locks import require_unlocked
+    from native946_mall_bags import pages
+    from native946_mall_uses import consume as consume_item
+    from native946_progression import DATA as PROGRESSION
+
+    npc = services.validate(nid)
+    if (npc['scene_id'], nid) != EXCHANGE_NPC or recipe not in EXCHANGE_RECIPES:
+        raise ValueError('请在江湖百晓生处选择藏宝图兑换。')
+    material, count, product = EXCHANGE_RECIPES[recipe]
+    p = services.p
+    with p.transaction() as db:
+        bag_pages = set(pages(db, p.cid))
+        ingredients = db.execute(
+            'SELECT i.*,coalesce(e.expires,0) AS expires FROM inventory i '
+            'LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
+            'WHERE i.character_id=? AND i.type=? AND i.amount>0 ORDER BY i.page,i.slot',
+            (p.cid, material)).fetchall()
+        remaining, bound, deadlines = count, False, []
+        for row in ingredients:
+            if row['page'] not in bag_pages:
+                continue
+            try:
+                require_unlocked(db, p.cid, row['id'])
+            except ValueError:
+                continue
+            use = min(remaining, row['amount'])
+            consume_item(db, row, use)
+            remaining -= use
+            bound |= bool(row['expires'])
+            if row['expires'] > 0:
+                deadlines.append(row['expires'])
+            if not remaining:
+                break
+        names = PROGRESSION['items']
+        if remaining:
+            raise ValueError(f'已开启背包中需要{count}份可用的{names[str(material)]["name"]}。')
+        page, slot = p.free_bag_slot()
+        iid = db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,1)',
+                         (p.cid, product, page, slot)).lastrowid
+        if bound:
+            db.execute('INSERT INTO cosmetic_expiry(item_id,expires) VALUES(?,?)',
+                       (iid, min(deadlines, default=PERMANENT_BINDING)))
+    game = services.g
+    notice = text_notice(f'获得{names[str(product)]["name"]}一张。')
+    close = packet(1183, ['string'], ['dlg_npc_chat'])
+    return game.defer_packets(lambda:(close, *p.item_packets(), notice), fallback=(close, notice))

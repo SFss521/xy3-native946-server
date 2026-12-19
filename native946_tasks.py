@@ -22,7 +22,9 @@ for _tid, _story in STORIES.items():
     for _where in _story['locations']:
         STORY_NPCS.setdefault((_where['scene'], _where['npc']), []).append(_tid)
 REQUESTS = {1986, 1981, 1982, 1990, 3102, 4181, 4344, 4345, 2805, 4346, 4347, 4348, 5438, 5444}
-WRITES = {1394, 1981, 1982, 1990, 3102, 4181, 4347, 4348, native946_task_recommendations.CLAIM_REWARD}
+from native946_daily_login_rewards import CLAIM as DAILY_LOGIN_CLAIM
+
+WRITES = {1394, DAILY_LOGIN_CLAIM, 1981, 1982, 1990, 3102, 4181, 4347, 4348, native946_task_recommendations.CLAIM_REWARD}
 PAGE_SIZE = 7
 GAP = '缺少原版分阶段脚本、剧情战斗配置和奖励结算，暂不能接取或通关。'
 STORY_PANEL = 'dlg_scnr_review_main'
@@ -43,6 +45,8 @@ def story_panel_packets(show=True):
 def schema(db):
     from native946_campaign import schema as campaign_schema
     campaign_schema(db)
+    from native946_story_comments import schema as story_comment_schema
+    story_comment_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS native_task_preferences (
         character_id INTEGER NOT NULL REFERENCES characters(id),
         task_id INTEGER NOT NULL, tracked INTEGER NOT NULL CHECK(tracked IN (0,1)),
@@ -144,6 +148,17 @@ def active_details(snapshot, *, practice_trainer=False):
         if row['expires'] <= time():
             continue
         result[930000 + row['id']] = npc_task_details(row)
+    from native946_palace_errand import QID as palace_qid, details as palace_details
+    from native946_escort_daily import QID as escort_qid, details as escort_details
+    from native946_xiliang_bounty import QID as bounty_qid, details as bounty_details
+    for qid, task in ((palace_qid,palace_details(snapshot.get('palace_errand'))),
+                      (escort_qid,escort_details(snapshot.get('escort_daily'))),
+                      (bounty_qid,bounty_details(snapshot.get('xiliang_bounty')))):
+        if task:
+            result[qid]=task
+    from native946_trade_run import QID as TRADE_RUN_QID, details as trade_run_details
+    if trade := trade_run_details(snapshot.get('trade_run')):
+        result[TRADE_RUN_QID]=trade
     chain=snapshot.get('task_chain')
     if chain:
         from native946_task_chain import task_text,QID_BASE,navigation_target
@@ -171,11 +186,26 @@ class TaskJournal:
 
     def receive(self, mid, reader):
         session = getattr(self.g, 'npc_service_session', None)
+        if mid == 1992:
+            from native946_school import School
+
+            task_id = reader.integer()
+            reader.finish()
+            return True, School(self.g).finish_supply_purchase(task_id)
         if mid == 1033 and session and session['kind'] == FIVE_AGGREGATES_PREVIEW:
             return self.five_aggregates_choice(reader, session)
         if mid in (1393, 1394):
             from native946_newbie_rewards import receive
             return True, receive(self.g, mid, reader)
+        if mid == DAILY_LOGIN_CLAIM:
+            from native946_daily_login_rewards import claim
+            return True, claim(self.g, reader)
+        from native946_daily_login_rewards import NEWS_REQUESTS, news
+        if mid in NEWS_REQUESTS:
+            return True, news(self.g,mid,reader)
+        from native946_constellations import STAR_TITLE_STATUS, Constellations
+        if mid == STAR_TITLE_STATUS:
+            return True, Constellations(self.g).title_status(reader)
         if mid == 1410:
             guide = reader.integer()
             value = reader.string()
@@ -197,6 +227,19 @@ class TaskJournal:
             from native946_login import MessageReader
             from native946_campaign import BY_QID
             probe=MessageReader(reader.data[reader.offset:]);qid=probe.integer();probe.finish()
+            from native946_palace_errand import QID as PALACE_QID, cancel as cancel_palace
+            if qid == PALACE_QID:
+                reader.integer();reader.finish()
+                return True,cancel_palace(self.g)
+            from native946_trade_run import QID as TRADE_RUN_QID, cancel as cancel_trade_run
+            if qid == TRADE_RUN_QID:
+                reader.integer();reader.finish()
+                return True,cancel_trade_run(self.g)
+            from native946_escort_daily import QID as escort_qid, cancel as cancel_escort
+            from native946_xiliang_bounty import QID as bounty_qid, cancel as cancel_bounty
+            if qid in (escort_qid,bounty_qid):
+                reader.integer();reader.finish()
+                return True,(cancel_escort if qid==escort_qid else cancel_bounty)(self.g)
             if qid in BY_QID:
                 reader.integer();reader.finish()
                 raise ValueError('剧情进度会长期保存；如需隐藏任务，请使用取消追踪。')

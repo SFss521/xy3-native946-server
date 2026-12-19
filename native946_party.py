@@ -22,7 +22,7 @@ from native946_world import INSTANCE_SCENES
 
 CONTRACTS=json.loads(Path(__file__).with_name('native946_party_data.json').read_text('utf8'))
 REQUESTS={r['id']:r for r in CONTRACTS.values() if r.get('id') and '/s_' in r.get('path','')}
-REFERENCE_WIRE_VERSION=36
+REFERENCE_WIRE_VERSION=45
 # dlg_team_desc.refresh_teammate_detail operations 1..6, in native order.
 # The role panel uses the effective maximum for both Min and Max.
 TEAM_VITAL_FIELDS = ('hp', 'hpmax', 'hpmax', 'mp', 'mpmax', 'mpmax')
@@ -41,6 +41,8 @@ def schema(db):
         'CREATE TABLE IF NOT EXISTS native_pending_loot (battle_id TEXT NOT NULL,character_id INTEGER NOT NULL REFERENCES characters(id),type INTEGER NOT NULL,amount INTEGER NOT NULL CHECK(amount>0),PRIMARY KEY(battle_id,character_id,type))',
     ]
     for sql in statements:db.execute(sql)
+    from native946_guardian_assist_roster import schema as assist_schema
+    assist_schema(db)
     if 'direct_ids' not in {r[1] for r in db.execute('PRAGMA table_info(native_teams)')}:
         db.execute("ALTER TABLE native_teams ADD COLUMN direct_ids TEXT NOT NULL DEFAULT '[]'")
 
@@ -55,6 +57,15 @@ def service(database):
 def numbers(mid,*values):return packet(mid,['number']*len(values),values)
 def notice(text):return text_notice(text)
 def packets(value):return () if value is None else value if isinstance(value,(tuple,list)) else (value,)
+
+
+def visible_actor_packets(game):
+    from native946_characters import scene_actor_packet
+    actor = scene_actor_packet(game.character)
+    facing = getattr(game, '_standing_direction', None)
+    if facing is None:
+        return (actor,)
+    return (actor, packet(1619, ['number', 'byte'], [game.character['id'], facing]))
 
 def in_team_range(game, leader, distance):
     if leader is None:
@@ -83,7 +94,6 @@ class PartyService:
                 active.games[cid]=game;game._wild_battle=active;active.project()
 
     def scene_players(self,game,*,relocated=False):
-        from native946_characters import scene_actor_packet
         with self.lock:
             c=game.character
             if c['map_id'] in INSTANCE_SCENES:return ()
@@ -96,7 +106,7 @@ class PartyService:
                     # A coordinate jump leaves the previous actor list in the client.
                     replies.append(numbers(1604,o['id']))
                 if not other.battle and max(abs(o[k]-c[k]) for k in ('x','y')) <= 96:
-                    replies.append(scene_actor_packet(o))
+                    replies.extend(visible_actor_packets(other))
             return tuple(replies)
 
     def reconnect_packets(self,game):
@@ -104,8 +114,8 @@ class PartyService:
 
     def publish_relocation(self,game,before,*,exclude=()):
         """Refresh observers after an instant move, including same-map warps."""
-        from native946_characters import scene_actor_packet
         with self.lock:
+            game._standing_direction = None
             c=game.character
             for other in tuple(self.games.values()):
                 if other is game or other.character['id'] in exclude or other.battle or not getattr(other,'_party_connected',False):continue
@@ -115,7 +125,7 @@ class PartyService:
                 old_distance=max(abs(o['x']-before[1]),abs(o['y']-before[2]))
                 if before[0] not in INSTANCE_SCENES and o['map_id']==before[0] and (before[0]!=c['map_id'] or is_near or old_distance<=96):
                     self.enqueue(other,numbers(1604,c['id']))
-                if is_near:self.enqueue(other,scene_actor_packet(c))
+                if is_near:self.enqueue(other,*visible_actor_packets(game))
 
     def _reconnect_packets(self,game):
         cid=game.character['id'];team=self.team(cid);result=[]
@@ -137,11 +147,10 @@ class PartyService:
             if battle.state['phase']=='drawing':
                 battle.state['acks'].discard(game.character['id'])
                 result.append(numbers(2167))
-        from native946_characters import scene_actor_packet
         for other in self.games.values():
             if (game.character['map_id'] not in INSTANCE_SCENES and other is not game
                     and other.character['map_id']==game.character['map_id'] and not other.battle):
-                self.enqueue(other,scene_actor_packet(game.character))
+                self.enqueue(other,*visible_actor_packets(game))
         return tuple(result)
 
     def restore_world_membership(self, game, team):
@@ -256,6 +265,7 @@ class PartyService:
 
     def view(self,game,team=None):
         from native946_progression import lua_data
+        from native946_guardian_assist_roster import updates as assist_updates
         # A full roster can replace values between two incremental updates.
         game._team_vitals = {}
         team=self.team(game.character['id']) if team is None else team
@@ -267,7 +277,7 @@ class PartyService:
                 return (empty,)
             # 946 resets HERO_D.team_away_flag in the local-actor branch of
             # c_team_dismiss. c_team_leave only removes a scene link.
-            return (numbers(2031, game.character['id']), empty)
+            return (numbers(2031, game.character['id']), empty, *assist_updates(game))
         records=[self.member_record(dict(m,position=i)) for i,m in enumerate(team['members'],1)]
         pos=lua_data({m['character_id']:i for i,m in enumerate(team['members'],1)})
         from native946_lineups import levels
@@ -275,9 +285,13 @@ class PartyService:
         with transaction(self.database,write=False) as db:
             known=levels(db,team['leader_id'])
             tasks=state(db,team['leader_id'],'team_platform').get('tasks',[])
+        ad=getattr(self,'legacy_team_ads',{}).get(team['leader_id'])
+        active_ad=ad and ad.team==team['id'] and ad.expires>monotonic() and len(records)<5
+        minimum,equipment=(ad.minimum,ad.equipment) if active_ad else (0,0)
+        if active_ad:tasks=[ad.task]
         selected=team['lineup'] if team['lineup'] in known else 0
         result=[packet(3228,['number','string',('array','team_player_info'),'string','number','number',('array','number'),'number','number','string','number'],
-                       [selected,lua_data({0:0,**known}),records,pos,team['leader_id'],team['cure_flag'],tasks,0,0,'{}',1])]
+                       [selected,lua_data({0:0,**known}),records,pos,team['leader_id'],team['cure_flag'],tasks,minimum,equipment,'{}',1])]
         desc=[]
         for row,record in zip(team['members'],records):
             g=self.online(row['character_id']);s=g.progression.snapshot() if g else {}
@@ -286,6 +300,7 @@ class PartyService:
                              autocure_leftday=max(0,ceil((record['autocure_validity']-time())/86400))))
         result.append(packet(2029,[('array','team_desc'),'number'],[desc,team['leader_id']]))
         result.append(packet(4019,[('array','number')],[team['direct_ids']]))
+        result.extend(assist_updates(game))
         return tuple(result)
 
     def appearance(self,game):
@@ -338,6 +353,8 @@ class PartyService:
         db.execute('UPDATE native_teams SET direct_ids=? WHERE id=? AND direct_ids<>?',
                    (direct_ids, team['id'], direct_ids))
         db.execute('INSERT INTO native_team_members VALUES(?,?,?,?)',(cid,team['id'],slot,int(not close)))
+        from native946_team_history import joined
+        joined(db,team,cid)
         return self.team(team['leader_id'],db)
 
     def application_list(self,leader):
@@ -396,10 +413,15 @@ class PartyService:
                         applications[(leader,cid)]=now+60
                         outgoing.extend(((other,numbers(2023)),(other,notice(f"{game.character['name']}申请加入你的队伍。")),
                                          (game,notice(f"已向{other.character['name']}发送入队申请。"))))
-                elif mid in (2039,2040):
-                    targets=args[0] if mid==2040 else [args[0]]
+                elif mid in (2039,2040,3569):
+                    targets=[args[0]] if mid==2039 else args[0]
                     targets=list(dict.fromkeys(targets))
                     if not targets or len(targets)>5:raise ValueError('邀请人数无效。')
+                    if mid == 3569:
+                        from native946_friends import sworn_peers
+                        allowed = {peer['id'] for peer in sworn_peers(db, cid)}
+                        if not set(targets).issubset(allowed):
+                            raise ValueError('只能邀请本角色已登记的结拜成员。')
                     if team is None:team=self._create(db,cid)
                     if team['leader_id']!=cid:raise ValueError('只有队长可以邀请队员。')
                     self.stable(team)
@@ -691,6 +713,7 @@ class PartyService:
             if game is None:return
             from native946_trade import Trade
             Trade(self,game).close()
+            game._war_view = None
             game._party_connected = False
             if getattr(game, '_charm_clock', None) is not None:
                 from native946_experience_charm import clock_ms
@@ -725,6 +748,8 @@ class PartyService:
             if team:
                 team=self.repair_leader(team)
                 self.publish(team)
+            getattr(self,'legacy_team_ads',{}).pop(cid,None)
+            getattr(self,'legacy_team_waiters',{}).pop(cid,None)
             if cid in getattr(self,'match_entries',{}):
                 from native946_team_platform import Platform
                 Platform(self).cancel(cid)
@@ -825,6 +850,9 @@ class PartyService:
             cid=game.character['id']
             battle=self.battles.get(cid)
             trade=getattr(self,'trades',{}).get(cid)
+            if getattr(game,'_tianpeng_roll_panel',None):
+                from native946_tianpeng_roll import tick as roll_tick
+                self._enqueue(game,*roll_tick(game))
             if game.battle is not None and getattr(game, '_team_vitals', None):
                 game._team_vitals.clear()
             if trade is not None:
@@ -836,6 +864,10 @@ class PartyService:
                     from native946_team_platform import Platform
                     self.match_tick_at=monotonic()+1
                     Platform(self).match()
+                if getattr(self,'legacy_team_waiters',None) and monotonic()>=getattr(self,'legacy_match_tick_at',0):
+                    from native946_legacy_team_platform import match
+                    self.legacy_match_tick_at=monotonic()+2
+                    match(self)
                 if monotonic()>=getattr(game,'_run_speed_check_at',0):
                     speed_updates = self.refresh_run_speeds(game)
                     if speed_updates:self.enqueue(game,*speed_updates)
@@ -882,12 +914,17 @@ class PartyService:
         from native946_player_auction import REQUESTS as AUCTION_REQUESTS, Auction
         from native946_flight_flags import TRAVEL as FLAG_TRAVEL
         from native946_sparring import REQUEST as SPARRING_REQUEST
-        if (mid not in REQUESTS and mid not in FRIEND_REQUESTS and mid not in MAIL_REQUESTS and mid not in TRADE_REQUESTS
+        from native946_farm import SCENE as FARM_SCENE, REQUESTS as FARM_REQUESTS
+        if game.character['map_id']==FARM_SCENE:
+            if mid in REQUESTS or mid in TRADE_REQUESTS|GIVE_REQUESTS or mid in (SPARRING_REQUEST,):
+                return notice('请先离开农场再组队、交易或切磋。')
+        view_requests = (2179,2180,2186)
+        if (not getattr(game,'_war_view',None) and mid not in view_requests and mid!=570 and mid not in FARM_REQUESTS and mid not in REQUESTS and mid not in FRIEND_REQUESTS and mid not in MAIL_REQUESTS and mid not in TRADE_REQUESTS
                 and mid not in GIVE_REQUESTS and mid not in PLATFORM_REQUESTS and mid not in LOTTERY_REQUESTS
                 and mid not in STALL_REQUESTS and mid not in AUCTION_REQUESTS
                 and mid not in FLAG_TRAVEL
                 and mid != SPARRING_REQUEST
-                and mid not in (SEND_FIREWORK,1032,1034,1643,1644,1645,1751,1764,1765,2299,5259,5438)
+                and mid not in (SEND_FIREWORK,4172,4177,2204,2358,2359,1032,1034,1643,1644,1645,1649,1751,1764,1765,2299,3858,3859,3860,5259,5438)
                 and game.character['id'] not in self.battles and game.character['id'] not in getattr(self,'trades',{})):
             return local(mid,reader)
         with self.lock:
@@ -896,7 +933,7 @@ class PartyService:
                 # in the client's battle scene. The world path ended at entry.
                 game.last_event = None
                 return self.drain(game) or None
-            cid=game.character['id'];team=self.team(cid) if mid in (1643,1644,1645,1764,1765,1032) or mid in FLAG_TRAVEL else None
+            cid=game.character['id'];team=self.team(cid) if mid in (1643,1644,1645,1764,1765,1032,2204,2358,2359) or mid in FLAG_TRAVEL else None
             if mid==1643:
                 from native946_player_market import stall_open
                 if stall_open(game):
@@ -908,14 +945,57 @@ class PartyService:
                     return (notice('正在跟随队长，请先暂离队伍再单独行动。'),packet(1606,['number','word','word'],[cid,game.character['x'],game.character['y']]))
             try:
                 scene_inbox_boundary = None
-                if mid in REQUESTS:result=self.receive(game,mid,reader)
+                if mid in view_requests:
+                    from native946_war_view import start,stop,replay_step
+                    args=(reader.integer(),reader.integer()) if mid==2186 else ()
+                    reader.finish()
+                    if mid==2186:result=start(game,*args)
+                    elif mid==2180:result=stop(game)
+                    else:result=replay_step(game)
+                elif getattr(game,'_war_view',None) and mid not in (742,2174,2175):
+                    if mid==2184:
+                        reader.finish();result=()
+                    else:result=notice('请先退出观战再进行该操作。')
+                elif mid == 1649:
+                    direction = reader.take(1)[0]
+                    reader.finish()
+                    if direction > 7:
+                        raise ValueError('站立朝向超出范围。')
+                    game.last_event = None
+                    if not game.battle and game.character['map_id'] not in INSTANCE_SCENES:
+                        game._standing_direction = direction
+                        update = packet(1619, ['number', 'byte'], [cid, direction])
+                        for other in tuple(self.games.values()):
+                            if other is not game and not other.battle and in_team_range(other, game, 96):
+                                self.enqueue(other, update)
+                    result = None
+                elif mid in REQUESTS:result=self.receive(game,mid,reader)
                 elif mid in MAIL_REQUESTS:result=Mail(self,game).receive(mid,reader)
                 elif mid in TRADE_REQUESTS:result=Trade(self,game).receive(mid,reader)
                 elif mid in GIVE_REQUESTS:result=give(self,game,mid,reader)
-                elif mid in PLATFORM_REQUESTS:result=Platform(self).receive(game,reader)
+                elif mid in PLATFORM_REQUESTS:
+                    if mid==4422:result=Platform(self).receive(game,reader)
+                    elif mid==4423:
+                        from native946_team_history import report
+                        result=report(game,reader)
+                    else:
+                        from native946_legacy_team_platform import receive as old_platform
+                        result=old_platform(self,game,mid,reader)
+                elif mid==4177:
+                    from native946_tianpeng_roll import reveal
+                    result=reveal(game,reader)
                 elif mid in LOTTERY_REQUESTS:result=lottery(mid,reader)
                 elif mid in STALL_REQUESTS:result=Stalls(game).receive(mid,reader)
                 elif mid in AUCTION_REQUESTS:result=Auction(game).receive(mid,reader)
+                elif cid in self.battles and mid==3494:
+                    reader.finish()
+                    result=self.battles[cid].force_pve_exit(game)
+                elif mid in (4017,4018) and cid in self.battles:
+                    from native946_multi_guardian import WAR_TYPE
+                    battle=self.battles[cid]
+                    if battle.zone.get('war_type')!=WAR_TYPE:
+                        raise ValueError('当前战局未开启多守护指挥。')
+                    result=battle.receive(game,mid,reader)
                 elif cid in self.battles and mid in (2175,2176,2177,2178,2181,2182,2183,2184,2185,2317,2757,3819,4891,5259):result=self.battles[cid].receive(game,mid,reader)
                 elif mid == SPARRING_REQUEST and game.battle is None:
                     from native946_sparring import start
@@ -928,7 +1008,11 @@ class PartyService:
                     result=local(mid,reader)
                     after=(game.character['map_id'],game.character['x'],game.character['y'])
                     flag_updates=vars(game).pop('_flight_follow_updates', None)
-                    if before!=after:
+                    if before!=after or (mid==2359 and flag_updates):
+                        if getattr(game,'league_ready',None):
+                            from native946_guild_war_league import nearby_admin
+                            if not nearby_admin(game):game.league_ready=None
+                        game._standing_direction = None
                         transition=getattr(game,'_last_transition',None)
                         relocate=before[0]!=after[0] or (transition is not None and transition!=previous_transition)
                         if relocate:

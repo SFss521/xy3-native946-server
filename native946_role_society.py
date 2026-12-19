@@ -125,11 +125,37 @@ def baby_list(db,cid,selected=0,item_type=0,*,choose_child=False):
     rows=children(db,cid)
     selected_index = next((i for i,r in enumerate(rows,1) if r['id']==selected), 0 if choose_child else int(bool(rows)))
     return wire(3054,[r['icon'] for r in rows],[r['id'] for r in rows],selected_index,item_type,[int(bool(fashions(db,cid,r))) for r in rows])
-def baby_property(db,cid,b):
+def baby_property(db,cid,b,*,shared=False):
+    from native946_child_fashion import worn_model
+    from native946_role_baby_tools import pages,skill_rows
     from native946_role_battle import child_values
-    b=dict(b,**child_values(b))
-    skills=[dict(skill_id=int(k),name=DATA['baby_skill'].get(k,{}).get('name','孩子技能'),desc=DATA['baby_skill'].get(k,{}).get('desc',''),grade=lv) for k,lv in b['skills'].items()]
-    return wire(3057,b['id'],b['name'],b['icon'],str(b['grade'])+'岁',character(db,cid)['name'],0,b['exp'],1000*(b['grade']+1),b['qinmi'],b['main'],str(b[['qizhi','neili','naili','moyi'][b['main']-1]]),b['wuxing'],(b['grade']+1)*1000,str(b['qizhi']),str(b['neili']),str(b['naili']),str(b['moyi']),skills,[1]*len(skills),'本机养育',b['title'],0,0,b.get('page',1000),0,0)
+    values=child_values(b)
+    names=('qizhi','neili','naili','moyi')
+    page=next(p for p,child_id in pages(db,cid).items() if child_id==b['id'])
+    skills=[]
+    statuses=[]
+    slots=skill_rows(b)
+    for slot in range(1,7):
+        key=str(slots.get(str(slot),0))
+        level=b['skills'].get(key,0)
+        info=DATA['baby_skill'].get(key,{})
+        description=info.get('desc','')
+        if level:
+            description+=f'#r当前等级：{level}'
+        skills.append(dict(stunt_id=int(key),cost='',desc=description))
+        statuses.append((3 if level>=10 else 2) if level else int(slot<=b['grade']+1))
+    titles=('','初学','勤学','博识','才俊','名士','贤达')
+    common=[b['id'],b['name'],b['icon'],str(b['grade']),character(db,cid)['name'],0,b['exp'],
+            1000*(b['grade']+1),b['qinmi'],b['main'],str(values[names[b['main']-1]]),b['wuxing'],
+            (b['grade']+1)*1000,*(str(values[k]) for k in names),skills,statuses,titles[b['title']],b['title'],0,sum(values.values())]
+    fashion=worn_model(db,cid,b)
+    if shared:
+        gear=[dict(key=0,value=0) for _ in range(4)]
+        for item in db.execute('SELECT slot,type,id FROM inventory WHERE character_id=? AND page=?',(cid,page)):
+            if 1<=item['slot']<=4 and str(item['type']) in DATA['baby_equip']:
+                gear[item['slot']-1]=dict(key=item['type'],value=item['id'])
+        return wire(3058,*common,gear,fashion)
+    return wire(3057,*common,page,0,fashion)
 def baby_buttons(db,cid,b):
     from native946_child_fashion import worn_model
     from native946_child_halos import active_halo
@@ -217,7 +243,8 @@ def receive_baby(game,db,mid,a):
         from native946_fashion import Fashion
         return [baby_buttons(db,cid,b), halo_panel(db,cid,b), *Fashion(game).sync()]
     elif mid==3099:require(not b['travel'],'闯荡不能通过中止卖艺提前完成。')
-    elif mid in (3075,3076,3084,3086):
+    elif mid==3084:return [baby_property(db,cid,b,shared=True)]
+    elif mid in (3075,3076,3086):
         if mid==3086:return [wire(3059,b['id'],'随行时：每100气质增加8速度；每100内力增加250法力；每100耐力增加50攻击、162防御；每100墨意增加250气血。')]
         if mid==3076:
             button=number(a[1],1,11,'育儿按钮')
@@ -311,7 +338,7 @@ def effects(db,cid):
         for key,value in ({1:{'defense':100},2:{'mpmax':100},3:{'ReSeal':5},4:{'attack':20},5:{'hpmax':100},7:{'attack':20},9:{'ReFaint':5},10:{'ReDisorder':5},11:{'initiative':2},12:{'defense':100}}.get(sid,{})).items():result[key]=result.get(key,0)+lv*value
     for row in db.execute('SELECT value FROM native_babies WHERE character_id=?',(cid,)):
         b=json.loads(row[0])
-        if b['status'] and not b['travel']:
+        if b['status']==1 and not b['travel']:
             from native946_role_battle import child_values
             b=dict(b,**child_values(b))
             result['hpmax']=result.get('hpmax',0)+b['moyi']*250//100;result['mpmax']=result.get('mpmax',0)+b['neili']*250//100;result['attack']=result.get('attack',0)+b['naili']//2;result['defense']=result.get('defense',0)+b['naili']*162//100;result['initiative']=result.get('initiative',0)+b['qizhi']*8//100

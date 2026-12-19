@@ -7,7 +7,7 @@ import json
 from native946_codec import packet
 from native946_codec import text_notice
 
-REFERENCE_WIRE_VERSION=9
+REFERENCE_WIRE_VERSION=10
 DATA=json.loads(Path(__file__).with_name('native946_guardian_lottery_data.json').read_text('utf8'))
 INFO=DATA['native'];POLICY=DATA['local_policy'];CONFIG=dict(INFO['LotteryConfig']);SEASON=POLICY['season']
 CONFIG.update(OnePriceFirst=0,OnePrice=0,TenPrice=0)
@@ -89,60 +89,76 @@ def migrate_account_points(db):
 
 
 class GuardianLottery:
-    def __init__(self,game):self.g=game;self.p=game.progression;self.s=game.summons
+    season=SEASON
+    config=CONFIG
+    policy=POLICY
+    rarity=RARITY
+    scores=SCORES
+    draw_pools=DRAW_POOLS
+    shop_rules=SHOP
+    bag_panel='dlg_summon_lottery_bag'
+    card_use_id=3808
+    draw_id=3770
+    keep_flash_cards=False
+
+    def __init__(self,game):
+        self.g=game
+        self.p=game.progression
+        self.s=game.summons
+        self.session=game
 
     def _state(self,db):
         state = dict(pity=0,total=0,first_day='',score=0,flash_score=0)
         if has_table(db, 'native_guardian_lottery_state'):
             row = db.execute('SELECT pity,total,first_day FROM native_guardian_lottery_state '
-                             'WHERE character_id=? AND season=?', (self.p.cid,SEASON)).fetchone()
+                             'WHERE character_id=? AND season=?', (self.p.cid,self.season)).fetchone()
             if row:
                 state.update(dict(row))
         if has_table(db, 'native_guardian_lottery_account_points'):
             wallet = db.execute('SELECT score,flash_score FROM native_guardian_lottery_account_points '
-                                'WHERE owner=? AND season=?', (self.p.owner,SEASON)).fetchone()
+                                'WHERE owner=? AND season=?', (self.p.owner,self.season)).fetchone()
             if wallet:
                 state.update(dict(wallet))
         return state
 
     def _ensure(self,db):
         schema(db)
-        db.execute('INSERT OR IGNORE INTO native_guardian_lottery_state(character_id,season) VALUES(?,?)',(self.p.cid,SEASON))
+        db.execute('INSERT OR IGNORE INTO native_guardian_lottery_state(character_id,season) VALUES(?,?)',(self.p.cid,self.season))
         db.execute('INSERT OR IGNORE INTO native_guardian_lottery_account_points(owner,season) VALUES(?,?)',
-                   (self.p.owner,SEASON))
+                   (self.p.owner,self.season))
 
     def _cards(self,db):
         if not has_table(db,'native_guardian_lottery_cards'):return []
         return [dict(type=r['type'],amount=r['amount']) for r in db.execute(
-            'SELECT type,amount FROM native_guardian_lottery_cards WHERE character_id=? AND season=? AND amount>0 ORDER BY type',(self.p.cid,SEASON))]
+            'SELECT type,amount FROM native_guardian_lottery_cards WHERE character_id=? AND season=? AND amount>0 ORDER BY type',(self.p.cid,self.season))]
 
     def _stock(self,db):
         if not has_table(db,'native_guardian_lottery_stock'):return {}
-        return {r['type']:r['issued'] for r in db.execute('SELECT type,issued FROM native_guardian_lottery_stock WHERE season=?',(SEASON,))}
+        return {r['type']:r['issued'] for r in db.execute('SELECT type,issued FROM native_guardian_lottery_stock WHERE season=?',(self.season,))}
 
     def _receipt(self,db,operation,result):
         return db.execute('INSERT INTO native_guardian_lottery_orders(character_id,season,operation,result,created) VALUES(?,?,?,?,?)',
-            (self.p.cid,SEASON,operation,json.dumps(result,ensure_ascii=False),int(time()))).lastrowid
+            (self.p.cid,self.season,operation,json.dumps(result,ensure_ascii=False),int(time()))).lastrowid
 
     def entry_packets(self, *, include_icon=True):
-        if getattr(self.g,'guardian_lottery_icon_sent',False):return ()
-        self.g.guardian_lottery_icon_sent=True
+        if getattr(self.session,'guardian_lottery_icon_sent',False):return ()
+        self.session.guardian_lottery_icon_sent=True
         # The shared native icon panel is replaced by the combined growth list.
         replies=[]
         if include_icon:replies.append(packet(1206,[('array','number'),('array','number'),('array','string')],[[ICON],[0],['']]))
-        replies.append(packet(3809,['number'],[POLICY['end_time']]))
+        replies.append(packet(3809,['number'],[self.policy['end_time']]))
         return tuple(replies)
 
     def panel(self,*,announce=False):
         with self.p.transaction(write=False) as db:state=self._state(db);stock=self._stock(db)
         replies=(packet(3781,['number','number','string'],
-            [int(state['first_day']!=today()),state['pity'],lua({k:stock.get(k,0) for k in RARITY[1]})]),)
+            [int(state['first_day']!=today()),state['pity'],lua({k:stock.get(k,0) for k in self.rarity[1]})]),)
         if announce:
             from native946_cosmetics import Cosmetics
-            self.g.guardian_lottery_panel_until=monotonic()+900
+            self.session.guardian_lottery_panel_until=monotonic()+900
             # Updating the icon runs the client's refresh callback, which
             # queries 3810 again. Never announce an icon from a panel reply.
-            return (*Cosmetics(self.g).currency_packets(),notice(POLICY['note']),*replies)
+            return (*Cosmetics(self.g).currency_packets(),notice(self.policy['note']),*replies)
         return replies
 
     def _ready(self):
@@ -152,7 +168,7 @@ class GuardianLottery:
         from native946_mall_bags import pages
         item=db.execute('SELECT i.*,coalesce(e.expires,0) expires FROM inventory i '
             'LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.id=? AND i.character_id=?',(iid,self.p.cid)).fetchone()
-        if not item or item['type']!=kind or item['page'] not in pages(db,self.p.cid) or item['expires'] and item['expires']<=time():
+        if not item or item['type']!=kind or item['page'] not in pages(db,self.p.cid) or 0<item['expires']<=time():
             raise ValueError('背包中没有有效的'+ITEMS[str(kind)]['name']+'。')
         return item
 
@@ -164,7 +180,7 @@ class GuardianLottery:
             self._ensure(db)
             updated=db.execute('UPDATE native_guardian_lottery_account_points SET score=score+? '
                 'WHERE owner=? AND season=? AND score<=?',
-                (SCORE_VOUCHER_POINTS,self.p.owner,SEASON,MAX_SCORE-SCORE_VOUCHER_POINTS))
+                (SCORE_VOUCHER_POINTS,self.p.owner,self.season,MAX_SCORE-SCORE_VOUCHER_POINTS))
             if updated.rowcount!=1:raise ValueError('天缘积分已达上限，道具未消耗。')
             consume(db,item)
             balance=self._state(db)['score']
@@ -192,84 +208,87 @@ class GuardianLottery:
             GuardianAcquisition(self.g)._receipt(db,item,dict(op='guardian_lottery_xp',summon_id=sid,experience=500000000))
         return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.s.info_packets(sid),*self.s.sync(),notice('百年元婴丹已使用，守护获得500000000经验。')))
 
+    def grant_draw_items(self,db,amount):
+        from native946_guardian_acquisition import GuardianAcquisition
+        acquisition=GuardianAcquisition(self.g)
+        return [acquisition._give_item(db,self.policy['guaranteed_item']) for _ in range(amount)]
+
     def _after_draw(self,result):
         from native946_cosmetics import Cosmetics
         return (*Cosmetics(self.g).currency_packets(),*self.p.item_packets(),*self.panel(),
-            packet(3770,['number','string','number'],[0,lua(result['cards']),0]))
+            packet(self.draw_id,['number','string','number'],[0,lua(result['cards']),0]))
 
     def draw(self,amount,pool_index,first):
         self._ready()
         if amount not in (1,10) or first not in (0,1):raise ValueError('守护天缘抽奖参数无效。')
-        selected=DRAW_POOLS.get(pool_index)
+        selected=self.draw_pools.get(pool_index)
         if selected is None:raise ValueError('守护天缘卡池已调整，请完全关闭并重开客户端后再抽取。')
         index,pool=selected
-        if getattr(self.g,'guardian_lottery_panel_until',0)<monotonic():return (*self.panel(announce=True),notice('请在原生界面确认当前价格后再次抽取。'))
-        signature=(amount,pool_index,first);last=getattr(self.g,'guardian_lottery_last_draw',None)
+        if getattr(self.session,'guardian_lottery_panel_until',0)<monotonic():return (*self.panel(announce=True),notice('请在原生界面确认当前价格后再次抽取。'))
+        signature=(amount,pool_index,first);last=getattr(self.session,'guardian_lottery_last_draw',None)
         with self.p.transaction() as db:
             self._ensure(db)
             if last and last['signature']==signature and last['until']>monotonic():
                 row=db.execute('SELECT result FROM native_guardian_lottery_orders WHERE id=? AND character_id=? AND season=? AND operation=?',
-                    (last['receipt'],self.p.cid,SEASON,'draw')).fetchone()
+                    (last['receipt'],self.p.cid,self.season,'draw')).fetchone()
                 if row:
                     result=json.loads(row[0]);return self.g.defer_packets(lambda:self._after_draw(result))
             state=self._state(db);discount=int(amount==1 and state['first_day']!=today())
             if first!=discount:return (*self.panel(announce=True),notice('首抽优惠状态已更新，未扣除玉帛，请重新确认。'))
-            cost=CONFIG['OnePriceFirst'] if discount else CONFIG['OnePrice'] if amount==1 else CONFIG['TenPrice']
+            cost=self.config['OnePriceFirst'] if discount else self.config['OnePrice'] if amount==1 else self.config['TenPrice']
             from native946_cosmetics import spend_currency
             owned={r['type']:r['amount'] for r in self._cards(db)};stock=self._stock(db)
             # The native preview and server use the same four per-pool lists.
             # Keep the original shared tiers as a legacy-data fallback.
-            purple=pool.get('PurpleSummonTbl',RARITY[3]);green=pool.get('GreenSummonTbl',RARITY[4])
+            purple=pool.get('PurpleSummonTbl',self.rarity[3]);green=pool.get('GreenSummonTbl',self.rarity[4])
             possible=set(pool['SummonTbl'])|set(purple)|set(green)|{
-                k for k in pool['FlashSummonTbl'] if stock.get(k,0)<CONFIG['FlashCardMaxNum']}
-            if any(owned.get(k,0)+amount>CONFIG['MaxOverLap'] for k in possible):
+                k for k in pool['FlashSummonTbl'] if stock.get(k,0)<self.config['FlashCardMaxNum']}
+            if any(owned.get(k,0)+amount>self.config['MaxOverLap'] for k in possible):
                 raise ValueError('卡牌仓库有候选卡将超过99张，请先兑换或分解；未扣除玉帛。')
-            spend_currency(db, self.p.owner, 'yubo', cost)
-            from native946_guardian_acquisition import GuardianAcquisition
+            spend_currency(db, self.p.owner, 'yubo', cost, cid=self.p.cid)
             # Reserve every guaranteed reward before drawing, so a full bag
             # cannot roll back an unwanted outcome into a free reroll.
-            acquisition=GuardianAcquisition(self.g)
-            reward_ids=[acquisition._give_item(db,POLICY['guaranteed_item']) for _ in range(amount)]
+            reward_ids=self.grant_draw_items(db,amount)
             cards=[];pity=state['pity']
             for _ in range(amount):
-                roll=randbelow(POLICY['rarity_denominator'])
-                gold=pity+1>=POLICY['pity'] or roll<POLICY['rarity_weights']['gold']
+                roll=randbelow(self.policy['rarity_denominator'])
+                gold=pity+1>=self.policy['pity'] or roll<self.policy['rarity_weights']['gold']
                 if gold:
-                    flash=[k for k in pool['FlashSummonTbl'] if stock.get(k,0)<CONFIG['FlashCardMaxNum']]
-                    if flash and randbelow(POLICY['flash_conversion_denominator'])<POLICY['flash_conversion_weight']:
+                    flash=[k for k in pool['FlashSummonTbl'] if stock.get(k,0)<self.config['FlashCardMaxNum']]
+                    if flash and randbelow(self.policy['flash_conversion_denominator'])<self.policy['flash_conversion_weight']:
                         kind=choice(flash);stock[kind]=stock.get(kind,0)+1
-                        db.execute('INSERT INTO native_guardian_lottery_stock VALUES(?,?,1) ON CONFLICT(season,type) DO UPDATE SET issued=issued+1',(SEASON,kind))
+                        db.execute('INSERT INTO native_guardian_lottery_stock VALUES(?,?,1) ON CONFLICT(season,type) DO UPDATE SET issued=issued+1',(self.season,kind))
                     else:kind=choice(pool['SummonTbl'])
                     pity=0
                 else:
-                    kind=choice(purple if roll<POLICY['rarity_weights']['gold']+POLICY['rarity_weights']['purple'] else green);pity+=1
+                    kind=choice(purple if roll<self.policy['rarity_weights']['gold']+self.policy['rarity_weights']['purple'] else green);pity+=1
                 cards.append(dict(type=kind,amount=1))
                 db.execute('INSERT INTO native_guardian_lottery_cards VALUES(?,?,?,1) ON CONFLICT(character_id,season,type) DO UPDATE SET amount=amount+1',
-                    (self.p.cid,SEASON,kind))
+                    (self.p.cid,self.season,kind))
             db.execute('UPDATE native_guardian_lottery_state SET pity=?,total=total+?,first_day=? WHERE character_id=? AND season=?',
-                (pity,amount,today() if discount else state['first_day'],self.p.cid,SEASON))
+                (pity,amount,today() if discount else state['first_day'],self.p.cid,self.season))
             result=dict(cards=cards,cost_yubo=cost,pool=index,draws=amount,pity_before=state['pity'],pity_after=pity,
-                guaranteed_item=POLICY['guaranteed_item'],guaranteed_item_ids=reward_ids)
+                guaranteed_item=self.policy['guaranteed_item'],guaranteed_item_ids=reward_ids)
             receipt=self._receipt(db,'draw',result)
-            self.g.guardian_lottery_last_draw=dict(signature=signature,receipt=receipt,until=monotonic()+1)
-            self.g.guardian_lottery_panel_until=monotonic()+900
+            self.session.guardian_lottery_last_draw=dict(signature=signature,receipt=receipt,until=monotonic()+1)
+            self.session.guardian_lottery_panel_until=monotonic()+900
         return self.g.defer_packets(lambda:self._after_draw(result))
 
     def bag(self):
         self._ready()
         with self.p.transaction(write=False) as db:cards=self._cards(db);state=self._state(db)
-        self.g.guardian_lottery_bag=dict(types=tuple(v['type'] for v in cards),until=monotonic()+300,used=False)
+        self.session.guardian_lottery_bag=dict(types=tuple(v['type'] for v in cards),until=monotonic()+300,used=False)
         return packet(3772,['string','number','number'],[lua(cards),state['score'],state['flash_score']])
 
     def _bag_type(self,index):
-        session=getattr(self.g,'guardian_lottery_bag',None)
+        session=getattr(self.session,'guardian_lottery_bag',None)
         if not session or session['used'] or session['until']<monotonic() or type(index) is not int or not 1<=index<=len(session['types']):
             raise ValueError('卡牌仓库选择已失效，请重新打开“我的卡牌”。')
         return session['types'][index-1]
 
     def _take_cards(self,db,kind,amount):
         if db.execute('UPDATE native_guardian_lottery_cards SET amount=amount-? WHERE character_id=? AND season=? AND type=? AND amount>=?',
-            (amount,self.p.cid,SEASON,kind,amount)).rowcount!=1:raise ValueError('所选卡牌数量不足；本次未消耗。')
+            (amount,self.p.cid,self.season,kind,amount)).rowcount!=1:raise ValueError('所选卡牌数量不足；本次未消耗。')
 
     def redeem(self,index):
         self._ready();kind=self._bag_type(index)
@@ -279,9 +298,9 @@ class GuardianLottery:
             sid=self.s.acquire(kind,'guardian-lottery:'+str(receipt))
             db.execute('UPDATE native_guardian_lottery_orders SET result=? WHERE id=?',
                 (json.dumps(dict(guardian_type=kind,summon_id=sid)),receipt))
-            self.g.guardian_lottery_bag['used']=True
+            self.session.guardian_lottery_bag['used']=True
         return self.g.defer_packets(lambda:(*self.s.sync(),*self.g.sync_summon_scene(),
-            packet(1183,['string'],['dlg_summon_lottery_bag']),packet(3808,['number'],[kind]),notice('卡牌已兑换为守护。')))
+            packet(1183,['string'],[self.bag_panel]),packet(self.card_use_id,['number'],[kind]),notice('卡牌已兑换为守护。')))
 
     def decompose(self,raw):
         self._ready()
@@ -292,34 +311,41 @@ class GuardianLottery:
         for row in data.values():
             if not isinstance(row,dict) or set(row)!={1,2}:raise ValueError('卡牌分解条目无效。')
             index,amount=row[1],row[2]
-            if type(index) is not int or type(amount) is not int or not 1<=amount<=CONFIG['MaxOverLap'] or index in seen:raise ValueError('卡牌分解数量或索引无效。')
-            kind=self._bag_type(index);seen.add(index);entries.append((kind,amount))
+            if type(index) is not int or type(amount) is not int or not 1<=amount<=self.config['MaxOverLap'] or index in seen:raise ValueError('卡牌分解数量或索引无效。')
+            kind=self._bag_type(index)
+            if self.keep_flash_cards and self.scores[kind]['Level']==1:raise ValueError('新服天缘的闪卡不能分解。')
+            seen.add(index);entries.append((kind,amount))
         with self.p.transaction() as db:
             self._ensure(db);state=self._state(db)
-            score=sum(SCORES[k]['Value']*n for k,n in entries);flash=sum(SCORES[k].get('FlashValue',0)*n for k,n in entries)
+            score=sum(self.scores[k]['Value']*n for k,n in entries);flash=sum(self.scores[k].get('FlashValue',0)*n for k,n in entries)
             if state['score']+score>MAX_SCORE or state['flash_score']+flash>MAX_SCORE:raise ValueError('守护天缘积分已达上限；卡牌未消耗。')
             for kind,amount in entries:self._take_cards(db,kind,amount)
             db.execute('UPDATE native_guardian_lottery_account_points SET score=score+?,flash_score=flash_score+? '
-                       'WHERE owner=? AND season=?', (score,flash,self.p.owner,SEASON))
-            self._receipt(db,'decompose',dict(cards=entries,score=score,flash_score=flash));self.g.guardian_lottery_bag['used']=True
+                       'WHERE owner=? AND season=?', (score,flash,self.p.owner,self.season))
+            self._receipt(db,'decompose',dict(cards=entries,score=score,flash_score=flash));self.session.guardian_lottery_bag['used']=True
         # The original confirmation callback immediately requests 3778 again.
         return notice('卡牌分解完成，获得'+str(score)+'天缘积分、'+str(flash)+'闪卡积分。')
 
     def _shop_counts(self,db,cid):
         if not has_table(db,'native_guardian_lottery_shop_counts'):return {}
-        return {r['type']:r['amount'] for r in db.execute('SELECT type,amount FROM native_guardian_lottery_shop_counts WHERE season=? AND character_id=?',(SEASON,cid))}
+        return {r['type']:r['amount'] for r in db.execute('SELECT type,amount FROM native_guardian_lottery_shop_counts WHERE season=? AND character_id=?',(self.season,cid))}
 
     def shop(self):
         self._ready()
         with self.p.transaction(write=False) as db:state=self._state(db);personal=self._shop_counts(db,self.p.cid);shared=self._shop_counts(db,0)
-        self.g.guardian_lottery_shop_until=monotonic()+300
+        self.session.guardian_lottery_shop_until=monotonic()+300
         return packet(3771,['number','number','string','string'],[state['score'],state['flash_score'],lua(personal),lua(shared)])
 
+    def grant_shop_items(self,db,kind,amount):
+        from native946_guardian_acquisition import GuardianAcquisition
+        acquisition=GuardianAcquisition(self.g)
+        return [acquisition._give_item(db,kind) for _ in range(amount)]
+
     def buy(self,kind,amount):
-        self._ready();rule=SHOP.get(kind)
+        self._ready();rule=self.shop_rules.get(kind)
         if not rule or type(amount) is not int or not 1<=amount<=99:raise ValueError('天缘积分商店物品或数量无效。')
-        if getattr(self.g,'guardian_lottery_shop_until',0)<monotonic():raise ValueError('请先打开原生天缘积分商店。')
-        signature=(kind,amount);last=getattr(self.g,'guardian_lottery_last_buy',None)
+        if getattr(self.session,'guardian_lottery_shop_until',0)<monotonic():raise ValueError('请先打开原生天缘积分商店。')
+        signature=(kind,amount);last=getattr(self.session,'guardian_lottery_last_buy',None)
         with self.p.transaction() as db:
             self._ensure(db)
             if last and last['signature']==signature and last['until']>monotonic():
@@ -329,14 +355,13 @@ class GuardianLottery:
             if 'AllServerLimit' in rule and shared.get(kind,0)+amount>rule['AllServerLimit']:raise ValueError('本期全服兑换数量已满。')
             score=rule.get('Value',0)*amount;flash=rule.get('FlashValue',0)*amount
             if db.execute('UPDATE native_guardian_lottery_account_points SET score=score-?,flash_score=flash_score-? '
-                'WHERE owner=? AND season=? AND score>=? AND flash_score>=?',(score,flash,self.p.owner,SEASON,score,flash)).rowcount!=1:
+                'WHERE owner=? AND season=? AND score>=? AND flash_score>=?',(score,flash,self.p.owner,self.season,score,flash)).rowcount!=1:
                 raise ValueError('天缘积分或闪卡积分不足；本次未扣除。')
-            from native946_guardian_acquisition import GuardianAcquisition
-            acquisition=GuardianAcquisition(self.g);ids=[acquisition._give_item(db,kind) for _ in range(amount)]
+            ids=self.grant_shop_items(db,kind,amount)
             for cid in (self.p.cid,0):db.execute('INSERT INTO native_guardian_lottery_shop_counts VALUES(?,?,?,?) '
-                'ON CONFLICT(season,character_id,type) DO UPDATE SET amount=amount+excluded.amount',(SEASON,cid,kind,amount))
+                'ON CONFLICT(season,character_id,type) DO UPDATE SET amount=amount+excluded.amount',(self.season,cid,kind,amount))
             self._receipt(db,'shop',dict(item_type=kind,amount=amount,item_ids=ids,score=score,flash_score=flash))
-            self.g.guardian_lottery_last_buy=dict(signature=signature,until=monotonic()+1)
+            self.session.guardian_lottery_last_buy=dict(signature=signature,until=monotonic()+1)
         return self.g.defer_packets(lambda:(*self.p.item_packets(),self.shop(),notice('天缘积分兑换成功。')))
 
     def receive(self,mid,reader):
@@ -349,7 +374,7 @@ class GuardianLottery:
             # panel here creates an icon-query/open/refresh loop and makes
             # the original close button immediately reopen the same panel.
             reader.finish()
-            return packet(3809,['number'],[POLICY['end_time']])
+            return packet(3809,['number'],[self.policy['end_time']])
         if mid==3773:
             amount,pool,first=reader.integer(),reader.integer(),reader.integer();reader.finish();return self.draw(amount,pool,first)
         if mid==3774:

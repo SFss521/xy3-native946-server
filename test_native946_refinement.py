@@ -246,10 +246,157 @@ class RefinementTests(unittest.TestCase):
                 for mid in (287,288):
                     reply=self.request(mid,expected,1,2)
                     self.assertIn(98,ids(reply))
-                    self.assertIn('暂未开放结算',MessageReader(reply[1:]).string().decode('gb18030'))
+                    self.assertTrue(MessageReader(reply[1:]).string())
         after=self.p.snapshot()
         self.assertEqual((after['gold'],after['items'],after['equipment']),
                          (before['gold'],before['items'],before['equipment']))
+
+    def test_fairy_vessel_charge_merge_native_material_shop_and_upgrades(self):
+        from native946_fairy_catalog import creation
+        from native946_fairy_spirit import content
+        from native946_equipment import records
+        from test_native946_observed_requests import fields
+        def open_page(name):
+            self.visit(2039,1141)
+            self.choose(1141,name)
+        def op(n,a,b):
+            quote=self.request(287,n,a,b)
+            self.assertEqual(ids(quote),{229})
+            regular,cost=fields(quote,229,['number','number'])
+            self.assertEqual(regular,n)
+            reply=self.request(288,n,a,b)
+            self.assertGreater(len(ids(reply)),1)
+            self.assertEqual(ids(self.request(288,n,a,b)),{98})
+            return cost
+        def source(kind):
+            with self.p.transaction() as db:
+                iid=Cosmetics(self.game)._add(db,kind,backpack=True)
+                profile,props=creation(kind)
+                persist(db,self.p.cid,iid,profile,props)
+                return iid
+        self.cash(500000)
+        open_page('fairy_fill')
+        supplier,_,items=fields(self.request(4456,6122,0),1697,['number','number',('array','seller_item')])
+        self.assertEqual([(i['type'],i['price']) for i in items],[(6122,5000)])
+        self.assertEqual(ids(self.request(1716,supplier,6106,1)),{98})
+        self.assertGreater(len(ids(self.request(1716,supplier,6122,2))),1)
+        with self.p.transaction(write=False) as db:
+            jars=[v[0] for v in db.execute('SELECT id FROM inventory WHERE character_id=? AND type=6122 ORDER BY id',(self.p.cid,))]
+        for n in range(8):
+            self.assertEqual(op(1,source(7570),jars[n%2]),0)
+        open_page('fairy_merge')
+        self.assertEqual(op(2,*jars),0)
+        jar=jars[1]
+        with self.p.transaction(write=False) as db:
+            self.assertEqual(content(db,jar),(1,8))
+            self.assertEqual(content(db,jars[0]),(0,0))
+            self.assertEqual(db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(jar,)).fetchone()[0],-1)
+        open_page('fairy_compose')
+        supplier,_,items=fields(self.request(4456,0,jar),1697,['number','number',('array','seller_item')])
+        self.assertEqual([(i['type'],i['price']) for i in items],[(6106,800)])
+        self.assertGreater(len(ids(self.request(1716,supplier,6106,1))),1)
+        with self.p.transaction(write=False) as db:
+            jewel=db.execute('SELECT id FROM inventory WHERE character_id=? AND type=6106 ORDER BY id DESC',(self.p.cid,)).fetchone()[0]
+        self.assertEqual(op(3,jar,jewel),40000)
+        with self.p.transaction(write=False) as db:
+            self.assertEqual(records(db,self.p.cid)[jar]['grade'],2)
+            self.assertEqual(content(db,jar),(0,0))
+            self.assertEqual(db.execute('SELECT gold FROM characters WHERE id=?',(self.p.cid,)).fetchone()[0],449200)
+            self.assertEqual(db.execute('SELECT count(*) FROM native_shop_orders WHERE character_id=?',(self.p.cid,)).fetchone()[0],2)
+
+    def test_fairy_all_vessel_tiers_refuse_short_energy_and_preserve_on_failed_charge(self):
+        from native946_equipment import records
+        from native946_shops import Shops
+        from native946_fairy_spirit import FEES,GEMS,MAXIMUM,content,put
+        def material(kind):
+            with self.p.transaction() as db:
+                Shops(self.game).grant(db,kind,1)
+                return db.execute('SELECT id FROM inventory WHERE character_id=? AND type=? ORDER BY id DESC',(self.p.cid,kind)).fetchone()[0]
+        self.cash(0)
+        for grade in MAXIMUM:
+            vessel=material(6122)
+            gem=material(GEMS[grade])
+            self.visit(2039,1141)
+            self.choose(1141,'fairy_compose')
+            with self.p.transaction() as db:
+                put(db,vessel,grade,MAXIMUM[grade]-1)
+            self.assertEqual(ids(self.request(287,3,gem,vessel)),{98})
+            with self.p.transaction() as db:
+                put(db,vessel,grade,MAXIMUM[grade])
+            self.assertEqual(ids(self.request(287,3,gem,vessel)),{229})
+            self.assertEqual(ids(self.request(288,3,gem,vessel)),{98})
+            with self.p.transaction(write=False) as db:
+                self.assertEqual(content(db,vessel),(grade,MAXIMUM[grade]))
+            self.cash(FEES[grade])
+            self.assertGreater(len(ids(self.request(288,3,gem,vessel))),1)
+            with self.p.transaction(write=False) as db:
+                self.assertEqual(records(db,self.p.cid)[vessel]['grade'],grade+1)
+                self.assertEqual(db.execute('SELECT gold FROM characters WHERE id=?',(self.p.cid,)).fetchone()[0],0)
+                self.assertEqual(content(db,vessel),(0,0))
+
+    def test_fairy_six_and_same_tier_recast_use_owned_items_and_atlas(self):
+        from native946_equipment import records,FAIRY_PROFILES
+        from native946_fairy_catalog import creation,ITEMS
+        from native946_refinement import save
+        from native946_equipment_atlas import fairy
+        def make(kind):
+            profile,props=creation(kind)
+            with self.p.transaction() as db:
+                iid=Cosmetics(self.game)._add(db,kind,backpack=True)
+                persist(db,self.p.cid,iid,profile,props)
+                return iid
+        def six(first,second,essence,stone):
+            return self.request(3037,5,first,b'\x03',second,essence,stone)
+        fifth=next(int(k) for k,v in ITEMS.items() if v['grade']==5 and any(w['grade']==6 and w['role']==v['role'] and
+                   w['meta']['name']==v['meta']['name'] and w['slot']==v['slot'] for w in ITEMS.values()))
+        first,second=make(fifth),make(fifth)
+        essence=self.add(46544,2)
+        self.cash(1000000)
+        self.visit(2039,1141)
+        self.choose(1141,'fairy_crystal')
+        with self.p.transaction() as db:
+            stone=db.execute('SELECT id FROM inventory WHERE character_id=? AND type=46844',(self.p.cid,)).fetchone()[0]
+            save(db,self.p.cid,first,dict(traits=[['Str',2,1]],expires=0,lucky=0,attempts=1,pending={}))
+        self.visit(2039,1141)
+        self.choose(1141,'fairy_six')
+        self.assertEqual(ids(six(first,first,essence,stone)),{98})
+        self.assertEqual(ids(six(first,second,stone,essence)),{98})
+        self.cash(499999)
+        self.assertEqual(ids(six(first,second,essence,stone)),{98})
+        self.cash(500000)
+        ok=six(first,second,essence,stone)
+        self.assertGreater(len(ids(ok)),1)
+        self.assertEqual(ids(six(first,second,essence,stone)),{98})
+        with self.p.transaction(write=False) as db:
+            eq=records(db,self.p.cid)[first]
+            new=db.execute('SELECT type FROM inventory WHERE id=?',(first,)).fetchone()[0]
+            self.assertEqual(eq['grade'],6)
+            self.assertEqual(eq['properties'],FAIRY_PROFILES[str(new)]['properties'])
+            self.assertTrue(fairy(ITEMS[str(new)]['meta']['name'],0,6)[0])
+            self.assertEqual(db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(first,)).fetchone()[0],-1)
+            self.assertEqual(db.execute('SELECT gold FROM characters WHERE id=?',(self.p.cid,)).fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT count(*) FROM inventory WHERE id IN (?,?)',(second,stone)).fetchone()[0],0)
+        self.assertEqual(self.saved(first)['traits'],[['Str',2,1]])
+        self.assertEqual(self.amount(46544),1)
+        self.cash(200000)
+        family=next(int(k) for k,v in ITEMS.items() if v['grade']==1 and sum(w['grade']==1 and w['role']==v['role'] and
+                    w['meta']['name']==v['meta']['name'] and w['slot']==v['slot'] for w in ITEMS.values())>1)
+        own=make(family)
+        with self.p.transaction() as db:
+            save(db,self.p.cid,own,dict(traits=[['Str',2,1]],expires=0,lucky=0,attempts=1,pending={}))
+        for stone_type in (45857,6700):
+            token=self.add(stone_type,2)
+            self.visit(2039,1141)
+            self.choose(1141,'fairy_recast')
+            self.assertEqual(ids(self.request(288,4,own,token)),{98})
+            self.assertEqual(ids(self.request(287,4,own,token)),{229})
+            self.assertGreater(len(ids(self.request(288,4,own,token))),1)
+            self.assertEqual(ids(self.request(288,4,own,token)),{98})
+            self.assertEqual(self.amount(stone_type),1)
+            self.assertEqual(self.saved(own)['traits'],[['Str',2,1]] if stone_type==45857 else [])
+        with self.p.transaction(write=False) as db:
+            self.assertEqual(db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(own,)).fetchone()[0],-1)
+            self.assertEqual(db.execute('SELECT gold FROM characters WHERE id=?',(self.p.cid,)).fetchone()[0],0)
 
     def test_jing_lucky_upgrade_and_pending_restore_packet_data(self):
         from native946_progression import DATA as PROGRESS

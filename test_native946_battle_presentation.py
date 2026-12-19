@@ -1102,6 +1102,15 @@ class BattlePresentationTests(unittest.TestCase):
                     self.g.battle = None
 
     def test_hunshi_plays_one_effect_per_hero_strike_and_stops_on_lethal(self):
+        from time import time
+        from native946_role_growth import gold, save
+
+        with self.p.transaction() as db:
+            db.execute('INSERT INTO cosmetic_skins VALUES(?,?,?,?,1)',
+                       (self.p.cid, 36, 1, int(time()) + 3600))
+            gold_state = gold(db, self.p.cid)
+            gold_state['colors']['36'] = 123
+            save(db, self.p.cid, 'goldbody', gold_state)
         for health, hits in ((40, [40]), (160, [100, 60]), (500, [100, 100, 100])):
             with self.subTest(health=health):
                 runtime, fighters = self.runtime()
@@ -1109,16 +1118,19 @@ class BattlePresentationTests(unittest.TestCase):
                 hero.update(mp=10000, role_talents={})
                 target.update(hp=health, hpmax=health, defense=0)
                 mana = hero['mp'] - mana_cost(hero, profile(36))
-                effect = packet(2157, ['number', 'number', ('array', 'number'), 'number'],
-                                [hero['id'], target['id'], [target['id']], 36])
                 start, end = nums(2126, 1), nums(2126, 2)
                 with patch.object(runtime, 'base_damage', return_value=100), \
-                     patch.object(runtime.rng, 'randrange', return_value=0):
+                     patch.object(runtime.rng, 'randrange', return_value=0), \
+                     patch.object(runtime, 'end', wraps=runtime.end) as settle:
                     runtime.cast(hero, 36, target['id'])
+                settle.assert_called_once_with()
                 expected = []
-                for hit in hits:
-                    expected.extend((start, effect, nums(2164, target['id'], -hit, 1, 0), end))
-                self.assertEqual([p for p in runtime.out if p in (start, effect, end)
+                for playback_id, hit in zip((36, 3602, 3603), hits):
+                    effect = packet(2157, ['number', 'number', ('array', 'number'), 'number'],
+                                    [hero['id'], target['id'], [target['id']], playback_id])
+                    expected.extend((start, effect, nums(3167, 123), nums(4825, playback_id, 56313),
+                                     nums(2164, target['id'], -hit, 1, 0), end))
+                self.assertEqual([p for p in runtime.out if actions.mid(p) in (2126, 2157, 3167, 4825)
                                   or p.startswith(nums(2164, target['id']))], expected)
                 self.assertEqual(target['hp'], health - sum(hits))
                 self.assertEqual(hero['mp'], mana)

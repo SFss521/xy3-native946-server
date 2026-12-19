@@ -14,9 +14,10 @@ class NativeGameLogin:
     lease_version=2
     character_store_version=1
 
-    def __init__(self, source_port, tickets, number, configure, characters=None):
+    def __init__(self, source_port, tickets, number, configure, characters=None, *, return_tickets=None):
         self.source_port = source_port
         self.tickets = tickets
+        self.return_tickets = return_tickets
         self.number = number
         self.configure = configure
         self.checked = False
@@ -41,8 +42,21 @@ class NativeGameLogin:
         scene = catalog.scene(sid)
         day_effect = catalog.scene_day_effect(sid)
         speed = character.get('run_speed', DEFAULT_RUN_SPEED)
+        client_scene=sid
+        if self.gameplay is not None:
+            from native946_mount_spaces import space_kind
+            self.gameplay._garden_scene=None
+            if space_kind(sid)=='interior':
+                from native946_house_furniture import ROOM
+                client_scene=ROOM
+            if space_kind(sid)=='home':
+                from native946_garden import property_owner,YARD
+                with self.gameplay.progression.transaction(write=False) as db:
+                    if property_owner(db,sid):
+                        client_scene=YARD
+                        self.gameplay._garden_scene=sid
         packets = (
-            message_id(1597) + pack("<HHH", character["map_id"], character["x"], character["y"])
+            message_id(1597) + pack("<HHH", client_scene, character["x"], character["y"])
             + string_field(scene['scene_name']) + pack("<H", scene['map_id'])
             + self.number(0) + b"\x00" + self.number(day_effect),
             scene_actor_packet(character),
@@ -119,12 +133,26 @@ class NativeGameLogin:
             market_notices=market_session(self.characters.database,cid,login=True)
             game.party_service.refresh_run_speeds(game)
             game.auto_level()
-            result=self.world_packets(character)
+            from native946_fashion_selection import on_login as daily_fashion_selection
+            daily_fashion_selection(game)
+            from native946_server_benefits import on_login as record_benefit_attendance
+            record_benefit_attendance(game)
+            from native946_realm_membership import on_login as renew_membership
+            renew_membership(game)
+            from native946_gathering import login as complete_gathering
+            gathering_notices=complete_gathering(game)
+            result=(*self.world_packets(character),*gathering_notices)
             result=(*result,*game.party_service.reconnect_packets(game))
             from native946_friends import Friends, presence_changed
             from native946_mail import initial_packets as mail_packets
             from native946_give import saved_settings
-            result=(*result,*Friends(game).initial_packets(),*mail_packets(game),*saved_settings(game),*market_notices)
+            from native946_panel_settings import saved_packets as panel_settings
+            result=(*result,*Friends(game).initial_packets(),*mail_packets(game),*saved_settings(game),*panel_settings(game),*market_notices)
+            from native946_guild_war_teams import pending_invites
+            with game.progression.transaction(write=False) as db:
+                result=(*result,*pending_invites(db,game.progression.cid,int(time())))
+            from native946_guild_redpacks import on_login as guild_redpacks
+            result=(*result,*guild_redpacks(game))
             from native946_newbie_rewards import begin as begin_newbie_rewards
             result=(*result,*begin_newbie_rewards(game))
             if not character['last_entered_at'] and not game.battle:
@@ -137,6 +165,8 @@ class NativeGameLogin:
                         and character['map_id'] == newbie['nodes'][0]['target']['scene']
                         and snapshot['task_preferences'].get(newbie['qid'], 1)):
                     result = (*result, *play(game, NEW_CHARACTER_INTRO, resume={'kind': 'new_character'}))
+            from native946_daily_login_rewards import on_login as record_daily_login
+            record_daily_login(game)
             self._pending_enter=None
             presence_changed(game)
             return result
@@ -186,9 +216,30 @@ class NativeGameLogin:
             reader.take(1)  # Ticket kind.
             reader.finish()
             self.username = self.tickets.redeem(signed_ticket, self.public_pem)
+            self.authenticated_pem = self.public_pem
             return self.account_packets()
         if self.username is None:
             return None
+        if mid == 1019:
+            step = reader.integer()
+            reader.finish()
+            if step != 1 or self.gameplay is not None:
+                return None
+            self.username = None
+            self.authenticated_pem = None
+            self.public_pem = None
+            return message_id(1014) + self.number(step)
+        if mid == 1018:
+            from native946_codec import text_notice
+            public_key = reader.string()
+            reader.finish()
+            authority = getattr(self, 'return_tickets', None)
+            bound_key = getattr(self, 'authenticated_pem', None)
+            if authority is None:
+                return text_notice('当前监听器尚未启用返回登录的票据服务。')
+            if public_key != bound_key:
+                return text_notice('返回登录使用的客户端公钥与本次认证不符。')
+            return message_id(1013) + string_field(authority.issue(self.username, bound_key))
         if mid == 913 and self.characters is not None:
             name = reader.string().decode("gb18030")
             role = reader.integer()

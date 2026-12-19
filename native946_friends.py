@@ -9,11 +9,17 @@ BLOCKED = 2
 TEMPORARY = 32
 SYSTEM_GROUPS = {NORMAL, BLOCKED, TEMPORARY, 33, 34, 35, 36}
 CUSTOM_GROUPS = range(3, TEMPORARY)
-REQUESTS = frozenset({596, 597, 598, 599, 600, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611})
-WRITES = frozenset({599, 600, 603, 604, 605, 606, 607, 608, 610})
+REQUESTS = frozenset({596, 597, 598, 599, 600, 601, 4946, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 730, 731, 735})
+WRITES = frozenset({4946, 599, 600, 603, 604, 605, 606, 607, 608, 610, 612})
 
 
 def schema(db):
+    from native946_friend_directory import schema as directory_schema
+    directory_schema(db)
+    db.execute('''CREATE TABLE IF NOT EXISTS native_sworn_members (
+        character_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
+        oath_id INTEGER NOT NULL, seat INTEGER NOT NULL CHECK(seat BETWEEN 1 AND 5),
+        UNIQUE(oath_id,seat))''')
     db.execute('''CREATE TABLE IF NOT EXISTS native_contacts (
         character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
         target_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
@@ -29,6 +35,13 @@ def schema(db):
         PRIMARY KEY(character_id, group_id))''')
 
 
+def sworn_peers(db, cid):
+    return db.execute('''SELECT c.* FROM native_sworn_members me
+        JOIN native_sworn_members peer ON peer.oath_id=me.oath_id AND peer.character_id<>me.character_id
+        JOIN characters c ON c.id=peer.character_id WHERE me.character_id=? ORDER BY peer.seat''',
+                      (cid,)).fetchall()
+
+
 def fields(mid, *values):
     return packet(mid, ['number'] * len(values), values)
 
@@ -39,6 +52,31 @@ def clean_text(raw, limit, *, allow_empty=False):
             or any(not char.isprintable() or char == '#' for char in text)):
         raise ValueError('名称或备注格式不正确。')
     return text
+
+
+def save_signature(game, reader):
+    from native946_guild_announcements import CLOSE
+    from native946_role_systems import save
+    from time import monotonic
+
+    count = reader.take(1)[0]
+    if count > 1:
+        raise ValueError('签名输入格式无效。')
+    value = clean_text(reader.string(),128,allow_empty=True) if count else ''
+    token = reader.integer()
+    reader.finish()
+    session = getattr(game,'_friend_signature_session',None)
+    if not session or token!=session['token'] or monotonic()>=session['until']:
+        raise ValueError('签名编辑窗口已过期。')
+    if count:
+        with game.progression.transaction() as db:
+            save(db,game.progression.cid,'friend_signature',dict(text=value))
+    result = (CLOSE,text_notice('个人签名已保存。')) if count else (CLOSE,)
+    def finish():
+        if getattr(game,'_friend_signature_session',None) is session:
+            game._friend_signature_session = None
+        return result
+    return game.defer_packets(finish,fallback=result)
 
 
 def visible(game):
@@ -89,7 +127,9 @@ class Friends:
 
         cid = row['id']
         stage = training(db, cid)
-        return dict(id=cid, name=row['name'], shape=row['role_id'],
+        from native946_role_systems import state
+        sign = state(db,cid,'friend_signature').get('text','')
+        return dict(id=cid, name=row['name'], shape=row['role_id'], signature=sign,
                     icon=portrait(db, cid) or row['role_id'], race=row['race'], sex=row['sex'],
                     school=base_school(school(db, cid)), level=row['level'],
                     rei=stage['rebirth'], fly=stage['ascension'], feng=stage['sanctification'],
@@ -145,6 +185,21 @@ class Friends:
             reader.finish()
             return text_notice('按条件查找需要扣除体力，当前请用角色 ID 或名字查找。未扣除资源。')
         with self.progression.transaction(write=mid in WRITES) as db:
+            if mid == 601:
+                from secrets import randbelow
+                from time import monotonic
+                reader.finish()
+                token = randbelow(1 << 28) + (1 << 28)
+                self.game._friend_signature_session = dict(token=token,until=monotonic()+180)
+                old = self.record(db,self.target(db,self.cid))['signature']
+                return packet(1023,[('array','npc_chat'),('array','string'),('array','number'),'number','number'],
+                              [[dict(chat_msg='当前签名：'+(old or '未设置'),speaker=0)],['个人签名'],[0],token,0])
+            if mid in (731,735):
+                from native946_friend_directory import history
+                return history(self,db,mid,reader)
+            if mid in (612,613,730):
+                from native946_friend_directory import receive
+                return receive(self,db,mid,reader)
             if mid in (597, 598):
                 return self.search(mid, reader, db)
             if mid == 602:
@@ -168,7 +223,9 @@ class Friends:
 
     def update_contact(self, mid, reader, db):
         cid = reader.integer()
-        if mid == 599:
+        if mid in (599,4946):
+            if mid==4946 and reader.integer()!=0:
+                raise ValueError('这位玩家来自其他服务器，本服通讯录无法投递到该服。')
             group = reader.integer()
             reader.integer()  # Native entry-point tag (why).
             reader.finish()

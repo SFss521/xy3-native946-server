@@ -103,7 +103,8 @@ class RecommendationTests(unittest.TestCase):
 
     def test_lists_only_implemented_flows_and_marks_unmet_requirements(self):
         rows={r['name']:r for r in TaskRecommendations(self.g).rows()}
-        self.assertEqual(set(rows),{'捉鬼任务','鬼王任务','天庭任务','三界令','任务链','师门任务','普通藏宝图','莲花洞差事'})
+        self.assertEqual(set(rows),{'捉鬼任务','鬼王任务','天庭任务','三界令','任务链','师门任务',
+                                    '普通藏宝图','莲花洞差事','宫廷任务','大理寺每日答题','跑商任务','保镖','西梁赏金'})
         self.assertEqual(rows['捉鬼任务']['type'],'条件不足')
         self.assertEqual(rows['鬼王任务']['type'],'条件不足')
         self.assertEqual(rows['三界令']['type'],'条件不足')
@@ -132,7 +133,7 @@ class RecommendationTests(unittest.TestCase):
             db.execute('UPDATE native_npc_quest_wallet SET sanjie=10 WHERE character_id=?',(self.p.cid,))
         self.assertEqual(lotus()['type'],'日常任务')
         self.assertIn('每环需10枚三界令',lotus()['desc'])
-        with patch.object(self.g.party_service,'team',return_value={}):
+        with patch.object(self.g.party_service,'team',return_value={'leader_id':self.p.cid,'members':[]}):
             self.assertEqual(lotus()['type'],'条件不足')
 
     def test_counts_are_owned_and_reset_with_the_existing_daily_period(self):

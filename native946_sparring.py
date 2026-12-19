@@ -20,7 +20,8 @@ def start(service, game, target_id):
         return ()
     if cid == target_id:
         raise ValueError('不能与自己切磋。')
-    if service.online(cid) is not game or game.battle or other.battle:
+    if (service.online(cid) is not game or game.battle or other.battle
+            or getattr(game,'_war_view',None) or getattr(other,'_war_view',None)):
         raise ValueError('双方都须在场景中且未进入战斗。')
     origin, target = game.character, other.character
     if (origin['map_id'] in INSTANCE_SCENES or origin['map_id'] != target['map_id']
@@ -64,6 +65,10 @@ class SparringBattle(WildBattle):
     def broadcast(self, *replies):
         for cid, game in self.games.items():
             self.service.enqueue(game, *(self.translate_fighter_entry(cid,payload) for payload in replies))
+
+        if hasattr(self, 'guild_fixture_id'):
+            from native946_war_view import round_sent
+            round_sent(self, replies)
 
     def translate_fighter_entry(self, cid, payload):
         if payload[:3] != ADD_FIGHTER_HEADER:
@@ -120,11 +125,19 @@ class SparringBattle(WildBattle):
     def finish(self, victory):
         if self.state['phase'] == 'finished':
             return
+        if hasattr(self,'guild_fixture_id'):
+            from native946_guild_war_duels import settle
+            settle(self)
+            from native946_war_view import finish as end_watch
+            end_watch(self)
         self.close_battle(0)
         winning_camp = self.state.get('winning_camp')
         for cid, game in self.games.items():
             won = winning_camp == self.state['fighters'][cid]['camp']
             result = '切磋结束，双方平局。' if winning_camp is None else '切磋胜利。' if won else '切磋结束。'
             self.service.refresh_battle_scene(game)
+            if hasattr(self,'guild_fixture_id'):
+                game._pioneer_ring=None
+                self.service.enqueue(game,numbers(2361))
             self.service.enqueue(game,notice(result))
             game.last_event = dict(action='sparring_finished',battle_id=self.id,victory=won)

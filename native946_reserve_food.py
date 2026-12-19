@@ -155,7 +155,7 @@ def open_selection(game, reader):
                               'WHERE i.character_id=? AND i.amount>0 ORDER BY i.page,i.slot', (cid,)):
             food = FOODS.get(row['type'])
             if (food and food[2] == resource and food[3] <= level and row['page'] in open_pages
-                    and row['id'] not in locked and (not row['expires'] or row['expires'] > time())):
+                    and row['id'] not in locked and (not (0 < (row['expires'] or 0) <= time()))):
                 available.setdefault(row['type'], row['id'])
     if not available:
         return text_notice(f'背包中没有可用的{RESOURCES[resource]}储备食品。')

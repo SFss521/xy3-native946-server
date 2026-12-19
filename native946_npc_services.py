@@ -8,7 +8,7 @@ from itertools import islice
 from random import SystemRandom
 from time import monotonic, time
 import json
-REFERENCE_WIRE_VERSION=25
+REFERENCE_WIRE_VERSION=34
 from native946_codec import packet
 from native946_codec import text_notice
 from native946_double_time import NPC as DOUBLE_TIME_NPC
@@ -58,6 +58,12 @@ def schema(db):
       character_id INTEGER PRIMARY KEY REFERENCES characters(id),
       balance INTEGER NOT NULL DEFAULT 0 CHECK(balance>=0));''')
     pawnshop_schema(db)
+    from native946_mentorship import schema as mentorship_schema
+    mentorship_schema(db)
+    from native946_community import schema as housing_schema
+    housing_schema(db)
+    from native946_old_rankings import schema as old_ranking_schema
+    old_ranking_schema(db)
     from native946_workshops import schema as workshop_schema
     workshop_schema(db)
     from native946_npc_quests import schema as quest_schema
@@ -66,6 +72,8 @@ def schema(db):
     chain_schema(db)
     from native946_nice_ids import schema as nice_id_schema
     nice_id_schema(db)
+    from native946_daily_login_rewards import schema as daily_login_reward_schema
+    daily_login_reward_schema(db)
 
 
 def service_kind(npc):
@@ -110,6 +118,31 @@ class NpcServices:
         return npc
 
     def menu(self,npc):
+        from native946_guardian_xp_forge import NPC as XP_FORGE_NPC, SESSION as XP_FORGE_SESSION
+        if (npc['scene_id'], npc['npc_id']) == XP_FORGE_NPC:
+            return self._menu(npc['npc_id'], '本服可将两至六枚守护经验丹合为一枚神兽丹，保留原有经验总量。',
+                              [('守护经验丹合成', dict(kind=XP_FORGE_SESSION))], speaker=npc['npc_id'])
+        from native946_daily_quiz import NPC as QUIZ_NPC, menu as quiz_menu
+        if (npc['scene_id'], npc['npc_id']) == QUIZ_NPC:
+            return quiz_menu(self,npc['npc_id'])
+        from native946_escort_daily import look as escort_look
+        from native946_xiliang_bounty import GIVER as bounty_giver, look as bounty_look
+        if (npc['scene_id'],npc['npc_id'])==bounty_giver:
+            return bounty_look(self.g,npc['npc_id'])
+        escort=escort_look(self.g,npc)
+        if escort is not None:
+            return escort
+        from native946_palace_errand import menu as palace_menu
+        palace = palace_menu(self,npc)
+        if palace is not None:
+            return palace
+        from native946_trade_run import menu as trade_run_menu
+        trade_run = trade_run_menu(self,npc)
+        if trade_run is not None:
+            return trade_run
+        from native946_community import housing_menu
+        housing=housing_menu(self.g,npc)
+        if housing is not None:return housing
         from native946_wilderness import ARENA_PRACTICE_NPC
         from native946_liangyi import NPC as LIANGYI_NPC, Liangyi
 
@@ -123,7 +156,8 @@ class NpcServices:
         if (npc['scene_id'], npc['npc_id']) == ARENA_PRACTICE_NPC:
             return self._menu(npc['npc_id'], '该NPC为伤害测试',
                               [('测试伤害', dict(kind='arena_practice', op='start')),
-                               ('离开', dict(kind='arena_practice', op='leave'))])
+                               ('离开', dict(kind='arena_practice', op='leave')),
+                               ('本服多守护演练', dict(kind='arena_practice', op='guardians'))])
         from native946_ordinary_gems import NPC as ORDINARY_GEM_NPC, menu as ordinary_gem_menu
         if (npc['scene_id'], npc['npc_id']) == ORDINARY_GEM_NPC:
             return ordinary_gem_menu(self)
@@ -159,12 +193,17 @@ class NpcServices:
         if (npc['scene_id'],npc['npc_id']) in WAR_NPCS:
             return self._menu(npc['npc_id'],'帮派竞赛',
                               [('查看帮战赛程',dict(kind='guild_war',op='panel')),
-                               ('帮派锻体',dict(kind='guild_war',op='training'))])
+                               ('本服帮战报到',dict(kind='guild_war',op='entry')),
+                               ('帮派锻体',dict(kind='guild_war',op='training')),
+                               ('查看先锋胜场奖励',dict(kind='guild_war',op='milestones')),
+                               ('领取本服坐骑碎片',dict(kind='mount_fragments')),
+                               ('观看本服先锋赛或回放',dict(kind='public_war'))])
         from native946_guilds import FOUNDING_CASH, MIN_LEVEL as GUILD_LEVEL, RECRUITER
         if (npc['scene_id'], npc['npc_id']) == RECRUITER:
             return self._menu(npc['npc_id'],f'达到{GUILD_LEVEL}级后可申请加入或建立帮派。缴纳{FOUNDING_CASH}现金后帮派立即成立。',
                               [(label,dict(kind='guild_intro',op=operation)) for label,operation in
-                               [('建立帮派','create'),('查看可加入的帮派','list')]])
+                               [('建立帮派','create'),('查看可加入的帮派','list'),('本帮留言板','messages'),('发帮派红包','redpack'),
+                                ('向帮派金库捐资','deposit'),('购买帮派物资','buy_goods'),('出售帮派物资','sell_goods')]])
         from native946_race_fabao import MENTOR
         if (npc['scene_id'],npc['npc_id'])==MENTOR:
             from native946_race_fabao import QUEST
@@ -196,6 +235,7 @@ class NpcServices:
         kind=service_kind(npc);nid=npc['npc_id']
         if kind=='laoqiu':
             return self._menu(nid, npc['desc'], [('我来领取老邱的礼物', dict(kind=kind)),
+                                                 ('连续登录领奖', dict(kind='daily_login_reward')),
                                                  ('离开', dict(kind='close_dialogue'))], speaker=nid)
         if kind=='school':
             from native946_school import School
@@ -231,8 +271,9 @@ class NpcServices:
             if gear!='jing':choices.append(('分解装备',dict(kind=kind,op='disassemble')))
             if gear=='xianqi':
                 choices.extend((label,dict(kind=kind,op=op)) for label,op in (
-                    ('本机仙器升阶','fairy_list'),('仙器合成（查看材料）','fairy_compose'),
-                    ('重洗仙器（查看材料）','fairy_recast')))
+                    ('本机仙器升阶','fairy_list'),('灌输灵气','fairy_fill'),('合并灵气','fairy_merge'),('仙器合成','fairy_compose'),
+                    ('重洗仙器（十万两）','fairy_recast'),('合成六阶仙器（五十万两）','fairy_six'),
+                     ('购买绑定旷世晶石（五十万两）','fairy_crystal')))
             if gear=='shenbing':
                 choices.extend((label,dict(kind=kind,op='transition',branch=branch)) for label,branch in
                                (('本机神兵兑换与升阶','shenbing'),('本机铸造圣武','holy')))
@@ -246,6 +287,7 @@ class NpcServices:
             if merchant(npc):
                 if merchant(npc)['goods']:choices.append(('购买商品',dict(kind='merchant',op='open')))
                 choices.append(('查看售卖目录',dict(kind='merchant',op='catalog')))
+            if gear=='xianqi':choices.append(('查看仙器图鉴',dict(kind=kind,op='fairy_atlas')))
             return self._menu(nid,'炼化会消耗精魂、炼化图鉴、血玲珑、现金和炼化活力。',choices)
         if kind=='cosmetic':
             from native946_cosmetics import Cosmetics
@@ -264,8 +306,12 @@ class NpcServices:
                               [('治疗人物',{'kind':'medical','op':'hero'}),('治疗守护',{'kind':'medical','op':'summons'}),
                                ('治疗人物和守护',{'kind':'medical','op':'all'})])
         if kind=='storage':
-            return self._menu(nid,'暂时不用的东西，可以存放在这里。',
-                              [('打开仓库',{'kind':'storage','op':'open'})])
+            options=[('打开仓库',{'kind':'storage','op':'open'}),('守护仓库',{'kind':'storage','op':'guardians'})]
+            message='暂时不用的东西，可以存放在这里。'
+            if (npc['scene_id'],nid)==(2001,3439):
+                options.append(('取回误丢的本服药品和材料',{'kind':'inventory_recovery'}))
+                message+='#r本服药品和材料取回记录保留七天，最多四十八笔。'
+            return self._menu(nid,message,options)
         if kind=='medicine':
             return self._menu(nid,npc['title'] + ' ' + npc['name'],
                               [('购买药品',{'kind':'medicine','op':'open'})],speaker=nid)
@@ -278,6 +324,53 @@ class NpcServices:
         return self.g.menu(text,[label for label,value in choices],nid,speaker=speaker)
 
     def execute(self,nid,action):
+        from native946_palace_errand import KEY as PALACE_KEY, execute as palace_errand
+        if action['kind']==PALACE_KEY:
+            return palace_errand(self,nid,action)
+        from native946_daily_quiz import NPC as QUIZ_NPC, KEY as QUIZ_KEY, open_quiz
+        if action['kind']==QUIZ_KEY:
+            if (self.validate(nid)['scene_id'],nid)!=QUIZ_NPC:
+                raise ValueError('请向大理寺李洛封办理。')
+            return packet(1183,['string'],['dlg_npc_chat']),open_quiz(self.g)
+        if action['kind']=='treasure_exchange':
+            from native946_ordinary_treasure import exchange as treasure_exchange
+            return treasure_exchange(self,nid,action['recipe'])
+        from native946_guardian_xp_forge import SESSION as XP_FORGE_SESSION, open_panel as xp_forge_panel
+        if action['kind']==XP_FORGE_SESSION:
+            return xp_forge_panel(self,nid)
+        if action['kind']=='public_war':
+            from native946_war_view import at_npc
+            return at_npc(self,nid,action)
+        if action['kind']=='gardening':
+            from native946_garden import npc_action
+            return npc_action(self.g,nid,action['op'],action.get('item'))
+        if action['kind']=='housing':
+            from native946_community import action as housing_action
+            return housing_action(self.g,nid,action['op'],action.get('land'),action.get('previous'))
+        if action['kind']=='dating':
+            from native946_dating import npc as dating_npc
+            return dating_npc(self.g,nid,action['op'])
+        if action['kind']=='legacy_billboard':
+            from native946_old_rankings import menu as rank_menu
+            return rank_menu(self.g,nid)
+        if action['kind']=='classic_recordings':
+            from native946_replays import classic_home
+            return classic_home(self.g,nid)
+        if action['kind']=='mentorship':
+            from native946_mentorship import at_registrar
+            return at_registrar(self.g,nid,action)
+        if action['kind']=='canjun_tower':
+            from native946_canjun_tower import at_npc
+            return at_npc(self.g,nid,action['target'])
+        if action['kind']=='liunian_tower':
+            from native946_liunian_tower import menu as tower_menu
+            return tower_menu(self.g,action['op'])
+        if action['kind']=='gather_school':
+            from native946_gathering import teach
+            return teach(self.g,nid,action)
+        if action['kind']=='merit_recognition':
+            from native946_guardian_merit import open_shop
+            return open_shop(self.g,nid)
         from native946_liangyi import ACTION as LIANGYI_ACTION, Liangyi
         if action['kind'] == LIANGYI_ACTION:
             return Liangyi(self.g).execute_dialogue(nid, action)
@@ -303,6 +396,10 @@ class NpcServices:
             return ordinary_gem_execute(self, nid, action)
         if action['kind']=='laoqiu':
             return self.open_laoqiu(nid)
+        if action['kind']=='daily_login_reward':
+            from native946_daily_login_rewards import open_panel
+            self.validate(nid, 'laoqiu')
+            return open_panel(self.g)
         if action['kind']=='field_trial':
             from native946_field_trials import execute, is_mob
             if action['op']!='close' and not is_mob(nid):self.validate(nid)
@@ -319,6 +416,11 @@ class NpcServices:
             games = self.g.party_service.participants(self.g)
             if not games:
                 raise ValueError('请由队长发起伤害测试。')
+            if action['op']=='guardians':
+                from native946_multi_guardian import MultiGuardianTraining
+                if len(games)!=1:
+                    raise ValueError('本服多守护演练需单人参加。')
+                return enter_quest_battle(self.g,games,lambda:MultiGuardianTraining(self.g,npc))
             return enter_quest_battle(self.g, games, lambda: ArenaPracticeBattle(self.g, games, npc))
         if action['kind'] == 'double_time':
             from native946_double_time import execute as double_time
@@ -343,6 +445,18 @@ class NpcServices:
         if action['kind']=='afei_shop':
             from native946_afei_society import Chamber
             return Chamber(self.g).execute(nid,action)
+        if action['kind']=='zodiac_idiom':
+            from native946_zodiac_idioms import action as zodiac_action
+            return zodiac_action(self.g,nid,action)
+        if action['kind']=='refer_friend':
+            from native946_friend_recommendation import action as referral_action
+            return referral_action(self.g,action['op'])
+        if action['kind']=='banquet':
+            from native946_wedding_banquet import action as banquet_action
+            return banquet_action(self.g,action['op'],action.get('room'))
+        if action['kind']=='wedding':
+            from native946_wedding import npc_action
+            return npc_action(self.g,nid,action['op'])
         if action['kind']=='afei_marriage':
             from native946_afei_society import Marriage
             return Marriage(self.g).execute(nid,action['op'])
@@ -355,6 +469,9 @@ class NpcServices:
         if action['kind']=='advanced_treasure':
             from native946_activities import unavailable_npc_notice
             return unavailable_npc_notice(self.g,'兑换暂未开放。')
+        if action['kind']=='mount_fragments':
+            from native946_mall_mounts import pioneer_fragments
+            return pioneer_fragments(self,nid,action)
         if action['kind']=='guild_war':
             from native946_guild_war import open_at_npc
             return open_at_npc(self.g,nid,action['op'])
@@ -414,6 +531,11 @@ class NpcServices:
             scene=self.g.character['map_id']
             gear=GEAR_NPCS[scene,nid]
             service=Refinement(self.g)
+            if action['op']=='fairy_atlas' and gear=='xianqi':
+                return packet(1183,['string'],['dlg_npc_chat']),packet(5500,[],[])
+            if action['op']=='fairy_crystal' and gear=='xianqi':
+                from native946_fairy_forge import supply
+                return supply(service)
             if action['op']=='fairy_list' and gear=='xianqi':return service.fairy_upgrade_menu(nid,action.get('page',0))
             if action['op']=='fairy_upgrade' and gear=='xianqi':return service.upgrade_fairy(action['item'])
             if action['op']=='supplies':return service.supplies(gear)
@@ -460,6 +582,9 @@ class NpcServices:
             from native946_shops import Shops
             return Shops(self.g).open_medicine(nid)
         if kind=='storage':
+            if action['op']=='guardians':
+                from native946_guardian_storage import open_at
+                return open_at(self.g,nid)
             if action['op']=='open':
                 self.g.npc_service_session=dict(kind=kind,npc=nid,scene=self.g.character['map_id'],expires=monotonic()+600)
                 return (packet(1183,['string'],['dlg_npc_chat']),*self.storage_view(nid))
@@ -531,7 +656,9 @@ class NpcServices:
                     raise ValueError('随身仓库的坐骑技能已失效。')
             return s
         from native946_daily_content import SESSION_KIND
-        service = {'school_supply':'school','guardian_shop_window':None,SESSION_KIND:None}.get(kind,kind)
+        from native946_guardian_xp_forge import SESSION as XP_FORGE_SESSION
+        service = {'school_supply':'school','guardian_shop_window':None,'guardian_storage':'storage',
+                   SESSION_KIND:None,XP_FORGE_SESSION:None}.get(kind,kind)
         self.validate(s['npc'],service)
         return s
 
@@ -544,7 +671,7 @@ class NpcServices:
         from native946_guardian_acquisition import GuardianAcquisition
         with self.p.transaction() as db:
             rows=db.execute('SELECT i.* FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
-                'WHERE i.character_id=? AND i.type=? AND (coalesce(e.expires,0)=0 OR e.expires>?) ORDER BY i.id',
+                'WHERE i.character_id=? AND i.type=? AND (coalesce(e.expires,0)<=0 OR e.expires>?) ORDER BY i.id',
                 (self.p.cid,WHITE_TIGER_PEARL,int(time()))).fetchall()
             allowed_pages=pages(db,self.p.cid)
             available=[]
@@ -593,6 +720,10 @@ class NpcServices:
 
     def buy(self,nid,kind,amount):
         from native946_shops import Shops
+        shelf=getattr(self.g,'fairy_material_shelf',None)
+        if shelf and shelf['supplier']==nid:
+            from native946_fairy_spirit import buy_material,parent_key
+            if shelf['parent']==parent_key(self.g):return buy_material(self.g,shelf,kind,amount)
         return Shops(self.g).buy_medicine(nid,kind,amount)
 
     def storage_view(self,nid):

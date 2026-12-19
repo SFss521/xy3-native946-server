@@ -18,6 +18,60 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 
 class NativeStringTests(unittest.TestCase):
+    def test_return_from_server_picker_and_character_list(self):
+        num=native_channel_integer
+        login=NativeLocalLogin(100,None,num,None,lambda:b'local')
+        self.assertIsNone(login.receive(bytes([9])+num(1)))
+        login.checked=login.key_ready=login.authenticated=True
+        login.username='player'
+        self.assertIsNone(login.receive(bytes([9])+num(2)))
+        self.assertEqual(login.receive(bytes([9])+num(1)),bytes([6])+num(1))
+        self.assertIsNone(login.username)
+        self.assertIsNone(login.receive(bytes([15])+num(0)))
+        self.assertFalse(login.authenticated)
+        game=NativeGameLogin(100,None,num,None)
+        req=message_id(1019)+num(1)
+        self.assertIsNone(game.receive(req))
+        game.checked=True
+        game.username='player'
+        game.authenticated_pem=game.public_pem=b'old-character-list-session'
+        self.assertEqual(game.receive(req),message_id(1014)+num(1))
+        self.assertIsNone(game.username)
+        self.assertIsNone(game.public_pem)
+        self.assertIsNone(game.receive(message_id(1018)+string_field('old-character-list-session')))
+
+    def test_login_reports_are_one_way_and_gm_registration_has_no_player_authority(self):
+        from hashlib import sha256
+        events=[]
+        login=NativeLocalLogin(100,None,native_channel_integer,None,None,report=lambda event,**detail:events.append((event,detail)))
+        trace=bytes([40])+string_field('扫码检查')+string_field('test fixture')
+        login.receive(trace)
+        self.assertEqual(events,[])
+        login.checked=True
+        self.assertIsNone(login.receive(trace))
+        self.assertEqual(events[-1][1],dict(source_port=100,name_bytes=8,content_bytes=12,content_sha256=sha256(b'test fixture').hexdigest()))
+        self.assertIsNone(login.receive(bytes([42])+string_field('127.0.0.1')+string_field('::1')))
+        self.assertEqual(events[-1][1],dict(source_port=100,ipv4_present=True,ipv6_present=True))
+        with self.assertRaises(ValueError):login.receive(bytes([42])+string_field('bad')+string_field(''))
+        for mid,parts in ((30,native_channel_integer(1)+string_field('test')),(31,string_field('owner')+string_field('test')+native_channel_integer(0)*2)):
+            self.assertIsNone(login.receive(bytes([mid])+parts))
+            self.assertIsNone(login.username)
+            self.assertFalse(login.authenticated)
+        self.assertEqual(len(events),2)
+
+    def test_server_picker_refresh_uses_the_authenticated_local_directory(self):
+        version=946
+        expected=native_user_server_list(version)
+        login=NativeLocalLogin(100,None,native_channel_integer,lambda *a,**kw: None,lambda: expected)
+        def refresh(flag): return login.receive(bytes([15])+native_channel_integer(flag))
+        self.assertIsNone(refresh(0))
+        login.authenticated=True
+        self.assertEqual(refresh(0),expected)
+        self.assertEqual(refresh(1),expected)
+        self.assertIsNone(refresh(2))
+        with self.assertRaises(ValueError):
+            login.receive(bytes([15])+native_channel_integer(0)*2)
+
     def test_native_public_key_request_keeps_following_mode(self):
         # Live request: 278 bytes, id 08, length marker 00 11 01,
         # 272-byte PEM public key, and integer mode 02 00.
@@ -202,6 +256,50 @@ class NativeTicketTests(unittest.TestCase):
             with self.subTest(length=len(signed)):
                 with self.assertRaises(ValueError):
                     store.redeem(signed, self.pem)
+
+    def test_game_return_ticket_reconnects_only_to_its_login_authority(self):
+        from unittest.mock import patch
+        from native946_codec import number
+        forward, reverse = NativeTickets(), NativeTickets()
+        def client_response(ciphertext):
+            token = self.key.decrypt(ciphertext, padding.PKCS1v15())
+            private = self.key.private_numbers()
+            width = self.key.key_size // 8
+            block = b'\x00\x01' + b'\xff' * (width - len(token) - 3) + b'\x00' + token
+            return pow(int.from_bytes(block, 'big'), private.d, private.public_numbers.n).to_bytes(width, 'big')
+        g = NativeGameLogin(0, forward, number, lambda *a, **kw: None, return_tickets=reverse)
+        ask = message_id(1018) + string_field(self.pem)
+        self.assertIsNone(g.receive(ask))
+        g.receive(message_id(1015) + number(946) + string_field('') + string_field('test'))
+        g.receive(message_id(1017) + string_field(self.pem))
+        proof = client_response(forward.issue('return946', self.pem))
+        g.receive(message_id(1016) + string_field(proof) + b'\x00')
+        self.assertEqual(g.receive(message_id(1018)+string_field('different'))[0],98)
+        def issue():
+            r=MessageReader(g.receive(ask));self.assertEqual(r.take(3),message_id(1013))
+            signed=client_response(r.string());r.finish()
+            return signed
+        def login_channel():
+            l=NativeLocalLogin(1,None,number,lambda *a,**kw:None,lambda:native_user_server_list(946),
+                               return_tickets=reverse)
+            version=bytes([3])+number(3)+number(0)+number(946)
+            l.receive(b'\x01'+version*2+number(1)+string_field('test')+string_field('')+string_field('')+number(1))
+            l.receive(b'\x08'+string_field(self.pem)+number(1))
+            return l
+        signed=issue()
+        with self.assertRaises(ValueError):
+            forward.redeem(signed,self.pem)
+        trial=login_channel()
+        self.assertEqual(trial.receive(bytes([18])+string_field(signed)+number(1))[0],4)
+        self.assertFalse(trial.authenticated)
+        req=bytes([18])+string_field(signed)+number(2)
+        self.assertEqual(trial.receive(req),native_user_server_list(946))
+        self.assertEqual(trial.username,'return946')
+        self.assertEqual(login_channel().receive(req)[0],4)
+        with patch('native946_tickets.monotonic', return_value=1000):
+            expired=issue()
+        with patch('native946_tickets.monotonic', return_value=1121):
+            self.assertEqual(login_channel().receive(bytes([18])+string_field(expired)+number(2))[0],4)
 
 
 if __name__ == "__main__":

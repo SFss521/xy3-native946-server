@@ -89,6 +89,28 @@ def auto_medical_time(game, reader):
     return _auto_medical_ttl(max(0, expiry - now))
 
 
+def blessing_description(game,reader):
+    from native946_battle_plans import BATTLE_PLAN_POSITION, active_blessing
+    from native946_experience_charm import BLESSING, POSITION, expires
+
+    effect, position = reader.integer(), reader.integer()
+    reader.finish()
+    description = ''
+    p = game.progression
+    now = int(time())
+    with p.transaction(write=False) as db:
+        if (effect, position) == (BLESSING, POSITION) and expires(db, p.cid) > now:
+            description = '#r本服经验符正在生效，适用任务和战斗的人物经验增加50%。'
+        elif ((effect, position) == (AUTO_MEDICAL_BLESSING, AUTO_MEDICAL_POSITION)
+              and license_validity(db, p.cid, now, key=AUTO_MEDICAL_KEY)):
+            description = '#r战斗结束后自动治疗。'+PREMIUM_MEDICAL_TERMS
+        elif position == BATTLE_PLAN_POSITION:
+            active_id, plan_name = active_blessing(db, p.cid)
+            if effect == active_id:
+                description = '#r当前战斗预设为'+plan_name+'。' if plan_name else '#r可在战斗预设中选择并应用方案。'
+    return packet(4207,['number','number','string'],[effect,position,description])
+
+
 def _team_views(game):
     service = getattr(game, 'party_service', None)
     if service is None:
