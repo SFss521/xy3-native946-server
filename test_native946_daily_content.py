@@ -1200,6 +1200,14 @@ class DailyContentTests(unittest.TestCase):
         guard=relic_npc_id(1)
         self.open_npc(2384,guard)
         self.assertIn('本周尚未击杀',self.open_npc(2384,guard)[1])
+        from native946_field_trials import execute
+        x=self.a.character['x']
+        try:
+            self.a.character['x']+=30
+            with self.assertRaisesRegex(ValueError,'走近'):
+                execute(self.a,guard,self.a.dialog_actions[0])
+        finally:
+            self.a.character['x']=x
         self.choose(guard,1)
         battle=self.a._wild_battle
         self.assertEqual(len(battle.games),3)
@@ -1270,6 +1278,22 @@ class DailyContentTests(unittest.TestCase):
             self.assertEqual(value['relic_high'],18)
             self.assertEqual(value['runs']['relic']['stage'],3)
             self.assertIn('2:简单',value['relic_week_kills'])
+        for stage in range(3,11):
+            guard=relic_npc_id(stage)
+            for game in self.games:
+                self.position(game,2384,*RELIC_STAGES[stage-1]['cell'])
+            self.open_npc(2384,guard)
+            self.choose(guard,1)
+            battle=self.a._wild_battle
+            self.assertEqual(len(battle.enemies()),len(RELIC_STAGES[stage-1]['enemies']))
+            for enemy in battle.enemies():
+                enemy.update(hp=1,hpmax=1,initiative=-10,attack=0,mp=0)
+            self.fight(battle)
+        for game in self.games:
+            value=_progress(game)
+            self.assertTrue(value['runs']['relic']['completed'])
+            self.assertEqual(value['relic_stars'],10)
+            self.assertNotIn(970010,game.progression.task_records()[1]['其他'])
         for game in self.games:
             self.position(game,2001,627,31)
             self.svc.drain(game)
@@ -1314,6 +1338,12 @@ class DailyContentTests(unittest.TestCase):
         self.assertIn('流浪汉', rows[0]['txt'])
         self.assertEqual((rows[0]['scene'], rows[0]['x'], rows[0]['y']), (2433, 278, 66))
 
+        from native946_field_trials import SYSTEM, save, _visitor_final_claim_settle, execute
+        last=self.games[-1].progression.cid
+        exhausted=_progress(self.games[-1])
+        exhausted['visitor_high']=0
+        with self.a.progression.transaction() as db:
+            save(db,last,SYSTEM,exhausted)
         for index, stage in enumerate(VISITOR_STAGES):
             npc_id, x, y = stage['npc'], *stage['cell']
             if npc_id >= 8_780_000:
@@ -1327,7 +1357,27 @@ class DailyContentTests(unittest.TestCase):
             self.assertEqual(labels[1:], ['<我找你有其他事>', '离开'])
             self.assertEqual(self.a.dialog_actions[0]['op'],
                              'visitor_dialog' if stage['kind'] == 'dialog' else 'visitor_fight')
+            if npc_id >= 8_780_000:
+                oldx=self.a.character['x']
+                try:
+                    self.a.character['x']+=40
+                    with self.assertRaisesRegex(ValueError,'走近'):
+                        execute(self.a,npc_id,self.a.dialog_actions[0])
+                finally:
+                    self.a.character['x']=oldx
+            levels={g.progression.cid:g.progression.snapshot()['level'] for g in self.games}
             self.choose(npc_id, 1)
+            if stage['kind']=='dialog':
+                with self.a.progression.transaction(write=False) as db:
+                    for g in self.games:
+                        cid=g.progression.cid
+                        event='visitor-dialog:%s:%s:%s' % (exhausted['runs']['visitor']['id'],cid,index)
+                        row=db.execute('SELECT experience,gold FROM battle_results WHERE battle_id=? AND character_id=?',
+                                       (event,cid)).fetchone()
+                        self.assertIsNotNone(row)
+                        self.assertEqual(row['gold'],levels[cid]*3)
+                        if index==0:
+                            self.assertEqual(row['experience'],levels[cid]**2 * 3 * (1 if cid==last else 2))
             if stage['kind'] == 'battle':
                 for game in self.games:  # 连续战斗前回满，避免前场残血导致战败
                     snapshot = game.progression.snapshot()
@@ -1350,9 +1400,22 @@ class DailyContentTests(unittest.TestCase):
         labels = self.open_npc(2433, 7518)
         self.assertEqual(labels, ['任务:[百年后的来客（简单）]',
                                   '<我找你有其他事>', '离开'])
+        final_state=_progress(self.games[-1])
+        lagging=_progress(self.games[-1])
+        lagging['runs']['visitor']['stage']=13
+        with self.a.progression.transaction() as db:
+            save(db,last,SYSTEM,lagging)
+        with self.assertRaisesRegex(ValueError,'不同步'):
+            _visitor_final_claim_settle(self.a,7518)
+        with self.a.progression.transaction() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM battle_results WHERE battle_id LIKE 'visitor-final:%'").fetchone()[0],0)
+            save(db,last,SYSTEM,final_state)
         self.choose(7518, 1)
+        with self.assertRaises(ValueError):
+            _visitor_final_claim_settle(self.a,7518)
         for game in self.games:
             self.assertEqual(_progress(game)['runs']['visitor']['stage'], 15)
+            self.assertEqual(_progress(game)['visitor_rewards'],1)
         labels = self.open_npc(2433, 7518)
         self.assertEqual(labels, ['返回长安', '离开'])
         self.choose(7518, 1)

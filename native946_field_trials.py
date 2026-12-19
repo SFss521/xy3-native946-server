@@ -707,6 +707,8 @@ def menu(game, npc):
     nid = npc['npc_id']
     if key not in (VISITOR_GIVER, RELIC_GIVER, *VISITOR_TARGETS, *VISITOR_AVATARS):
         return None
+    if is_visitor_dynamic_npc(nid):
+        _validate_dynamic_target(game, nid)
     if key == VISITOR_GIVER:
         actions = [dict(kind='field_trial', op='visitor_accept'),
                    dict(kind='field_trial', op='visitor_rules'),
@@ -787,12 +789,27 @@ def _difficulty_menu(game, trial, nid):
                                  difficulty=pair[1])) for pair in pairs])
 
 
+def _validate_dynamic_target(game, nid):
+    if is_relic_npc(nid):
+        spawn = _relic_spawn(game)
+    elif is_visitor_dynamic_npc(nid):
+        spawn = _visitor_spawn(game)
+    else:
+        return
+    if not spawn or spawn['id'] != nid:
+        raise ValueError('请与当前阶段的任务人物交谈。')
+    c = game.character
+    if max(abs(spawn['x'] - c['x']), abs(spawn['y'] - c['y'])) > 12:
+        raise ValueError('请走近一些再交谈。')
+
+
 def execute(game, nid, action):
     trial = _giver(game, nid)
     op = action['op']
     if op == 'close':
         return game.close_npc_dialogue()
     if game.battle:raise ValueError('请先结束当前战斗。')
+    _validate_dynamic_target(game, nid)
     if op == 'back':
         # 任务副本没有稳定地面传送门（尤其潼关的化身没有传送线），
         # 在任务点对话里保留一条回长安的退路，避免被困。
@@ -951,7 +968,7 @@ def _visitor_final_claim_settle(game, nid):
 
     run = _visitor_run(game) or {}
     stage = int(run.get('stage', 0))
-    if stage != len(VISITOR_STAGES):
+    if (game.character['map_id'], nid) not in VISITOR_AVATARS or stage != len(VISITOR_STAGES):
         raise ValueError('请先完成潼关的全部任务。')
     if not _team_counts_ready(game):
         raise ValueError('队伍至少需要3人。')
@@ -963,7 +980,9 @@ def _visitor_final_claim_settle(game, nid):
             cid = member.progression.cid
             value = _fresh(state(db, cid, SYSTEM, DEFAULTS))
             member_run = value['runs'].get('visitor') or {}
-            if not member_run.get('id') or member_run.get('id') != run.get('id'):
+            if (not member_run.get('id') or member_run.get('id') != run.get('id')
+                    or member_run.get('stage') != run.get('stage')
+                    or member_run.get('difficulty') != run.get('difficulty')):
                 raise ValueError('队员任务不同步，请回发布使处重新领取。')
             level = member.progression.snapshot()['level']
             exp = int(level * level * 8 * power)
@@ -976,12 +995,15 @@ def _visitor_final_claim_settle(game, nid):
                                             'visitor-final:%s:%s' % (run.get('id'), cid), True,
                                             experience=exp, gold=gold, advance_quest=False)
             member.auto_level()
+            if cid == game.progression.cid:
+                leader_reward = amounts, exp, gold
             member_run['stage'] = stage + 1
             member_run['dead'] = []
             value['runs']['visitor'] = member_run
             value['visitor_rewards'] = int(value.get('visitor_rewards', 0)) + 1
             save(db, cid, SYSTEM, value)
         game.progression._cached_snapshot = None
+    amounts, exp, gold = leader_reward
     text = ('百年因果已了结！获得' + '、'.join(
         PROGRESSION_DATA['items'].get(str(kind), {}).get('name', str(kind))
         + ' ×#G' + str(amount) + '#n' for kind, amount in amounts.items())
@@ -1009,42 +1031,42 @@ def _visitor_dialog_reward(game, nid, index):
         raise ValueError('队伍至少需要3人。')
 
     games = _games(game, VISITOR, run.get('difficulty') or '简单')
-    high = False
     with game.progression.transaction() as db:
         for member in games:
             cid = member.progression.cid
             value = _fresh(state(db, cid, SYSTEM, DEFAULTS))
             member_run = value['runs'].get('visitor') or {}
-            if not member_run.get('id') or member_run.get('id') != run.get('id'):
+            if (not member_run.get('id') or member_run.get('id') != run.get('id')
+                    or member_run.get('stage') != run.get('stage')
+                    or member_run.get('difficulty') != run.get('difficulty')):
                 raise ValueError('队员任务不同步，请回发布使处重新领取。')
             left = int(value.get('visitor_high', 0) or 0)
-            if left > 0:
+            high = left > 0
+            if high:
                 value['visitor_high'] = left - 1
-                high = True
             level = member.progression.snapshot()['level']
             power = VISITOR_REWARD_MULTIPLIER.get(run.get('difficulty') or '简单', 1.0)
             exp = int(level * level * 3 * power) * (2 if high else 1)
             gold = int(level * 3 * power)
-            # 物品按次数决定数量：高额翻倍，普通减半但至少 1 个。
+            # 高额奖励翻倍，普通奖励按基础数量发放。
             amounts = {kind: max(1, amount * (2 if high else 1))
                        for kind, amount in (data.get('reward') or {}).items()}
-            rng = Random('%s:%s:%s' % (run.get('id'), cid, index))
-            loot = award(db, member.progression,
-                         'visitor-dialog:%s:%s:%s' % (run.get('id'), cid, index), amounts)
-            member.characters.settle_battle(member.character['owner'], cid,
-                                            'visitor-dialog:%s:%s' % (run.get('id'), cid), True,
+            event = 'visitor-dialog:%s:%s:%s' % (run['id'], cid, index)
+            award(db, member.progression, event, amounts)
+            member.characters.settle_battle(member.character['owner'], cid, event, True,
                                             experience=exp, gold=gold, advance_quest=False)
             member.auto_level()
             member_run['stage'] = index + 1
             member_run['dead'] = []
             value['runs']['visitor'] = member_run
-            if index + 1 >= len(VISITOR_STAGES):
-                value['visitor_rewards'] = int(value.get('visitor_rewards', 0)) + 1
+            if cid == game.progression.cid:
+                leader_reward = amounts, exp, gold, high
             save(db, cid, SYSTEM, value)
         game.progression._cached_snapshot = None
     # 阶段推进后立刻重发当前动态 NPC（老太监/宫女/流氓头子），不让玩家等 tick。
     for member in games:
         member._field_mob_visible = set()
+    amounts, exp, gold, high = leader_reward
     goods = '、'.join(
         PROGRESSION_DATA['items'].get(str(kind), {}).get('name', str(kind))
         + ' ×#G' + str(amount) + '#n' for kind, amount in amounts.items())
@@ -1426,8 +1448,6 @@ class FieldTrialBattle(WildBattle):
                     run['stage'] = int(run.get('stage', 0)) + 1
                     run['dead'] = []
                     g._field_mob_visible = set()  # 立即刷新下一阶段动态 NPC
-                    if run['stage'] >= len(VISITOR_STAGES):
-                        value['visitor_rewards'] = int(value.get('visitor_rewards', 0)) + 1
                 else:
                     value['relic_rewards'] = int(value.get('relic_rewards', 0)) + 1
                     stage = self.stage + 1
