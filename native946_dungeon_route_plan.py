@@ -116,7 +116,9 @@ def apply_overrides(routes=None):
         doc = json.loads(OVERRIDES.read_text('utf8'))
     except (OSError, ValueError):
         return routes
-    patches = (doc or {}).get('routes') or {}
+    if not isinstance(doc, dict):
+        return routes
+    patches = doc.get('routes') or {}
     if not isinstance(patches, dict):
         return routes
     for raw_key, waves in patches.items():
@@ -125,7 +127,9 @@ def apply_overrides(routes=None):
         except (KeyError, TypeError, ValueError):
             continue
         current = list(route['waves'])
-        for raw_index, patch in (waves or {}).items():
+        if not isinstance(waves, dict):
+            continue
+        for raw_index, patch in waves.items():
             try:
                 position = int(raw_index)
             except (TypeError, ValueError):
@@ -133,7 +137,8 @@ def apply_overrides(routes=None):
             if not 0 <= position < len(current) or not isinstance(patch, dict):
                 continue
             scene, label, lineup, interval = current[position]
-            if isinstance(patch.get('scene'), int):
+            if isinstance(patch.get('scene'), int) and patch['scene'] in SCENES and not any(
+                    w[0] == patch['scene'] for other in routes.values() if other is not route for w in other['waves']):
                 scene = patch['scene']
             if isinstance(patch.get('label'), str) and patch['label']:
                 label = patch['label']
@@ -142,8 +147,10 @@ def apply_overrides(routes=None):
             rows = patch.get('lineup')
             if isinstance(rows, list) and rows:
                 try:
-                    lineup = tuple(_unit(unit) for unit in rows)
-                except (TypeError, ValueError):
+                    units = tuple(_unit(unit) for unit in rows)
+                    if sum(u[5] if len(u)>5 else 1 for u in units) <= 10:
+                        lineup = units
+                except (TypeError, ValueError, OverflowError):
                     pass          # 手改坏的覆盖只丢这一场，不拖垮整个副本
             current[position] = (scene, label, lineup, interval)
         route['waves'] = tuple(current)

@@ -99,7 +99,7 @@ def timed_rows(db, cid, day, now):
 
 def dungeon_rows(db, cid, hero, grouped):
     from native946_activities import RECORDS as ACTIVITIES
-    from native946_dungeon_routes import ROUTES, read_run
+    from native946_dungeon_routes import ROUTES, read_run, route_waves
     from native946_dungeons import ENTRANCES, RECORDS, description
     from native946_world import world
 
@@ -130,10 +130,10 @@ def dungeon_rows(db, cid, hero, grouped):
         scene = world().scene(entrance['scene'])['scene_name']
         desc = (f"入口：{scene}（{entrance['x']},{entrance['y']}）{entrance['name']}。#r"
                 f"{route['grade']}可单人参加，每天可结算1次。"
-                f"共{len(route['waves'])}场本机战斗，通关奖励为经验{route['experience']}、现金{route['gold']}。#r"
+                f"共{len(route_waves(key,run))}场本机战斗，通关奖励为经验{route['experience']}、现金{route['gold']}。#r"
                 '前往原入口 NPC，选择「本机战斗流程」。')
         if run and not completed:
-            desc += f"#r本次已通过{run['stage']}/{len(route['waves'])}场战斗。"
+            desc += f"#r本次已通过{run['stage']}/{len(route_waves(key,run))}场战斗。"
         rows.append(activity_row(name, kind, '每日', desc, '1/1' if completed else '0/1', '0'))
     return rows
 

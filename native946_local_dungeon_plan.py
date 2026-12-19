@@ -64,7 +64,9 @@ def apply_overrides(dungeons=None):
         doc = json.loads(OVERRIDES.read_text('utf8'))
     except (OSError, ValueError):
         return dungeons
-    patches = (doc or {}).get('dungeons') or {}
+    if not isinstance(doc, dict):
+        return dungeons
+    patches = doc.get('dungeons') or {}
     if not isinstance(patches, dict):
         return dungeons
     for key, waves in patches.items():
@@ -72,7 +74,9 @@ def apply_overrides(dungeons=None):
         if not isinstance(design, dict):
             continue
         current = list(design['waves'])
-        for raw_index, patch in (waves or {}).items():
+        if not isinstance(waves, dict):
+            continue
+        for raw_index, patch in waves.items():
             try:
                 position = int(raw_index)
             except (TypeError, ValueError):
@@ -87,8 +91,10 @@ def apply_overrides(dungeons=None):
             rows = patch.get('roster')
             if isinstance(rows, list) and rows:
                 try:
-                    roster = tuple(_unit(unit) for unit in rows)
-                except (TypeError, ValueError):
+                    units = tuple(_unit(unit) for unit in rows)
+                    if sum(u[3] if len(u)>3 else 1 for u in units) <= 10:
+                        roster = units
+                except (TypeError, ValueError, OverflowError):
                     pass          # 手改坏的覆盖只丢这一场，不拖垮整个副本
             current[position] = (title, roster, interval)
         design['waves'] = tuple(current)

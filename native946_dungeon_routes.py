@@ -22,6 +22,17 @@ SCENE_KEYS = {wave[0]: key for key, route in ROUTES.items() for wave in route['w
 HK = timezone(timedelta(hours=8))
 
 
+def route_waves(key, run):
+    waves = ROUTES[key]['waves']
+    # Before seven encounters, the server issued token_hex(16) instance IDs.
+    # Keep the old three-win goal until daily expiry, including unclaimed wins.
+    if key == 26 and run:
+        instance = run['instance_id']
+        if len(instance) == 32 and all(ch in '0123456789abcdef' for ch in instance):
+            return waves[:3]
+    return waves
+
+
 def read_run(db, cid, key):
     row = db.execute('''SELECT r.*,p.stage FROM native_dungeon_runs r
         JOIN native_dungeon_route_progress p USING(instance_id,character_id)
@@ -101,12 +112,19 @@ class DungeonRoute:
                 raise ValueError('请先在副本领取人处领取天蓬问情。')
             stage=run['stage']
             puzzle=self.puzzle(db,run)
-        if stage < 0 or stage > len(ROUTES[26]['waves']):
+        waves=route_waves(26,run)
+        if stage < 0 or stage > len(waves):
             raise ValueError('副本进度异常，请重新查看。')
-        # 946 TaskConfig indices point at its illustrated story graph. Select
-        # milestones matching the local three encounters and report their actual names.
-        step=(1,13 if puzzle else 16,60,77)[stage]
-        name=('测隙','奇异点机关' if puzzle else '守界','合界','已领取奖励' if run['state']=='completed' else '通关待领奖')[stage]
+        # Keep the local puzzle after battle one. Follow 946 TaskConfig
+        # milestones for the remaining encounters and the ending.
+        steps=(1,16,60) if len(waves)==3 else (1,16,20,23,42,45,74)
+        if stage==len(waves):
+            step=77
+            name='已领取奖励' if run['state']=='completed' else '通关待领奖'
+        elif puzzle:
+            step,name=13,'奇异点机关'
+        else:
+            step,name=steps[stage],waves[stage][1]
         return packet(4161,['number'],[step]),text_notice('天蓬问情本服进度：'+name+'。')
 
     def show(self, key, nid):
@@ -134,7 +152,7 @@ class DungeonRoute:
                 choices.append(('天蓬问情通关掷点',dict(op='roll',**args)))
         else:
             stage = run['stage']
-            waves = design['waves']
+            waves = route_waves(key,run)
             args.update(instance=run['instance_id'],stage=stage)
             if stage == len(waves):
                 title += '#r已通关，可领取奖励。'
@@ -196,28 +214,29 @@ class DungeonRoute:
                     raise ValueError('本机流程为单人副本，请先退出队伍。')
                 now = datetime.now(HK)
                 tomorrow = (now+timedelta(days=1)).replace(hour=0,minute=0,second=0,microsecond=0)
-                instance = token_hex(16)
+                instance = 'tp7-'+token_hex(14) if key==26 else token_hex(16)
                 db.execute("INSERT INTO native_dungeon_runs VALUES(?,?,?,?,'entered',?)",
                            (instance,self.p.cid,key,now.date().isoformat(),int(tomorrow.timestamp())))
                 db.execute('INSERT INTO native_dungeon_route_progress VALUES(?,?,0)',(instance,self.p.cid))
             else:
                 run = self.require_run(db,action)
+                waves = route_waves(key,run)
                 puzzle = self.puzzle(db,run)
                 if op=='travel':
                     if self.g.party_service.team(self.p.cid,db) is not None:
                         raise ValueError('本机流程为单人副本，请先退出队伍。')
-                    if run['stage']>=len(design['waves']):
+                    if run['stage']>=len(waves):
                         raise ValueError('请领取已完成的奖励。')
                     if puzzle and inside:
                         raise ValueError('请先解开机关。')
-                    scene = puzzle['scene_id'] if puzzle else design['waves'][run['stage']][0]
+                    scene = puzzle['scene_id'] if puzzle else waves[run['stage']][0]
                     return self.transfer(scene,SCENES[scene]['arrival'])
                 if op=='puzzle' and inside:
                     owned = _puzzle(self.g,db)
                     if not puzzle or not owned or owned['instance_id']!=run['instance_id']:
                         raise ValueError('当前机关不可用。')
                     return packet(4164,['string'],[puzzle['clue']]),packet(4163,[],[])
-                if op!='claim' or run['stage']!=len(design['waves']):
+                if op!='claim' or run['stage']!=len(waves):
                     raise ValueError('当前阶段不能领取通关奖励。')
                 self.g.characters.settle_battle(self.g.character['owner'],self.p.cid,'dungeon:'+run['instance_id'],
                     True,experience=design['experience'],gold=design['gold'],advance_quest=False)
@@ -236,7 +255,7 @@ class DungeonRoute:
             raise ValueError('当前不能开始一场新的副本战斗。')
         with self.p.transaction(write=False) as db:
             run = self.require_run(db,action)
-            waves = ROUTES[key]['waves']
+            waves = route_waves(key,run)
             if (run['stage']>=len(waves) or waves[run['stage']][0]!=game.character['map_id']
                     or self.puzzle(db,run) or game.party_service.team(self.p.cid,db)):
                 raise ValueError('请先进入当前关卡。')
@@ -312,6 +331,6 @@ class DungeonRouteBattle(WildBattle):
     def finish_messages(self, cid, victory):
         if not self.state.get('route_advanced'):
             return (text_notice('当前进度已保留，可恢复后重试。'),)
-        if self.run['stage']+1==len(ROUTES[self.run['dungeon_id']]['waves']):
+        if self.run['stage']+1==len(route_waves(self.run['dungeon_id'],self.run)):
             return (text_notice('已通关，请向副本执事领取奖励。'),)
         return (text_notice('本阶段已完成，请与副本执事交谈。'),)
