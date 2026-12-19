@@ -116,6 +116,7 @@ def reload_modules():
     reload(native946_campaign)
     import native946_archive_versions, native946_world, native946_timed_npcs, native946_npc_services
     import native946_dungeons, native946_dungeon_routes
+    import native946_dungeon_route_plan
     import native946_npc_quests
 
     reload(native946_archive_versions)
@@ -127,11 +128,14 @@ def reload_modules():
     import native946_daily_login_rewards
     reload(native946_daily_login_rewards)
     reload(native946_dungeons)
+    # 阵容定义在纯数据模块里，先重载它，routes 重新 import 时才拿到新阵容
+    reload(native946_dungeon_route_plan)
     reload(native946_dungeon_routes)
     reload(native946_gameplay)
     reload(native946_game_login)
     for name in ('native946_afei_expansion', 'native946_ordinary_treasure', 'native946_star_challenge',
-                 'native946_local_dungeons', 'native946_liangyi', 'native946_field_trials'):
+                 'native946_local_dungeon_plan', 'native946_local_dungeons',
+                 'native946_liangyi', 'native946_field_trials'):
         if name in modules:reload(modules[name])
     import native946_afei_society
     reload(native946_afei_society)
