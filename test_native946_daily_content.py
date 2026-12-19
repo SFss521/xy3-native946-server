@@ -1289,6 +1289,9 @@ class DailyContentTests(unittest.TestCase):
             for enemy in battle.enemies():
                 enemy.update(hp=1,hpmax=1,initiative=-10,attack=0,mp=0)
             self.fight(battle)
+            notice=battle.finish_messages(self.a.progression.cid,True)[-1].decode('gb18030','replace')
+            self.assertIn(f'第#G{stage}#n场试炼已取胜',notice)
+            self.assertEqual('十场试炼已全部完成' in notice,stage==10)
         for game in self.games:
             value=_progress(game)
             self.assertTrue(value['runs']['relic']['completed'])

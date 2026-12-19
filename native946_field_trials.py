@@ -1514,17 +1514,19 @@ class FieldTrialBattle(WildBattle):
                                    '受你相助，百年前的这场大难算是化解了。'
                                    '去问潼关的化身苍穹月吧。'))
             return tuple(packets)
-        stage = self.stage + 1 if self.replay else max(
-            1, min(int(((_progress(g).get('runs') or {}).get('relic') or {}).get('stage', 1)),
-                   RELIC_STAGE_COUNT))
+        # The persisted stage already points to the next guard after a win.
+        stage = self.stage + 1
         text = '第#G' + str(stage) + '#n场试炼已取胜。'
-        if stage < RELIC_STAGE_COUNT:
+        if self.replay:
+            text += '#r本次为重温，当前进度不变。'
+        elif stage < RELIC_STAGE_COUNT:
             text += '#r下一场的守卫正在前方等候，可继续挑战。'
         else:
             text += '#r十场试炼已全部完成，可回长安找罗炎领取嘉奖礼盒。'
         text += '#r（温馨提示：第1-9场已取胜的战斗可重复击杀）'
         packets.extend(g.progression.task_packets())
-        packets.append(_dialog(g, relic_npc_id(stage), text))
+        target = stage if self.replay else min(stage + 1, RELIC_STAGE_COUNT)
+        packets.append(_dialog(g, relic_npc_id(target), text))
         return tuple(packets)
 
 
