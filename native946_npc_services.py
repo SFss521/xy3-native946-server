@@ -401,8 +401,11 @@ class NpcServices:
             self.validate(nid, 'laoqiu')
             return open_panel(self.g)
         if action['kind']=='field_trial':
-            from native946_field_trials import execute, is_mob
-            if action['op']!='close' and not is_mob(nid):self.validate(nid)
+            from native946_field_trials import (execute, is_mob, is_relic_npc,
+                                                is_visitor_dynamic_npc)
+            if (action['op']!='close' and not is_mob(nid) and not is_relic_npc(nid)
+                    and not is_visitor_dynamic_npc(nid)):
+                self.validate(nid)
             return execute(self.g,nid,action)
         if action['kind'] == 'arena_practice':
             from native946_npc_quests import enter_quest_battle

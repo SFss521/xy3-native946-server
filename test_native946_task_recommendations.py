@@ -97,7 +97,7 @@ class RecommendationTests(unittest.TestCase):
         _, _, _, rows = read_panel(TaskRecommendations(self.g).panel(4, day))
         self.assertEqual((rows['朱紫秘辛']['type'], rows['朱紫秘辛']['done']), ('已结算', '1/1'))
         self.assertEqual((rows['天蓬问情']['type'], rows['天蓬问情']['done']), ('进行中', '0/1'))
-        self.assertIn('已通过1/3场战斗', rows['天蓬问情']['desc'])
+        self.assertIn('已通过1/7场战斗', rows['天蓬问情']['desc'])
         self.assertEqual(rows['白龙剑冢']['type'], '待接通')
         self.assertNotIn('三调芭蕉扇', rows)
 

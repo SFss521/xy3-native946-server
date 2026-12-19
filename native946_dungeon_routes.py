@@ -6,6 +6,7 @@ from secrets import randbelow, token_hex
 from time import time
 
 from native946_codec import packet, text_notice
+from native946_dungeon_route_plan import ROUTES
 from native946_dungeons import ENTRANCES, RECORDS, _puzzle
 from native946_map import load_map
 from native946_wilderness import WildBattle
@@ -14,25 +15,22 @@ from native946_world import INSTANCE_SCENES as SCENES
 
 GUIDE = {25: 980025, 26: 980026}
 
-# Locally authored encounters on preinstalled scenes. The battle roster entries
-# describe display shape, health in ordinary attacks, and bell credit.
-ROUTES = {
-    25: dict(level=180, cultivation='ascension', grade='飞升180级', experience=3800, gold=480,
-             waves=(
-                 (8716, '巡阵', (('寻隙阵灵', 2108, 2, 1), ('护阵阵灵', 2107, 2, 1)), 0),
-                 (8717, '破阵', (('回响阵灵', 2052, 3, 2), ('护阵阵灵', 2107, 2, 1)), 3),
-                 (8718, '镇阵', (('镇阵幻影', 2090, 6, 4), ('回响阵灵', 2108, 2, 2)), 2),
-             )),
-    26: dict(level=165, cultivation='sanctification', grade='封圣165级', experience=4200, gold=520,
-             waves=(
-                 (8627, '测隙', (('裂隙巡灵', 3196, 2, 0), ('回声巡灵', 2107, 2, 0)), 0),
-                 (8628, '守界', (('逐潮幻影', 2052, 4, 0), ('小潮幻影', 2108, 2, 0)), 3),
-                 (8634, '合界', (('凝潮幻影', 3327, 7, 0), ('回声巡灵', 3196, 2, 0)), 2),
-             )),
-}
+# 阵容定义在 native946_dungeon_route_plan（纯数据，工作台「任务管理」也读它），
+# 工作台改完写 native946_dungeon_route_overrides.json，热更后这里拿到新值。
 ENTRY_KEYS = {(ENTRANCES[key][0]['scene'], ENTRANCES[key][0]['npc']): key for key in ROUTES}
 SCENE_KEYS = {wave[0]: key for key, route in ROUTES.items() for wave in route['waves']}
 HK = timezone(timedelta(hours=8))
+
+
+def route_waves(key, run):
+    waves = ROUTES[key]['waves']
+    # Before seven encounters, the server issued token_hex(16) instance IDs.
+    # Keep the old three-win goal until daily expiry, including unclaimed wins.
+    if key == 26 and run:
+        instance = run['instance_id']
+        if len(instance) == 32 and all(ch in '0123456789abcdef' for ch in instance):
+            return waves[:3]
+    return waves
 
 
 def read_run(db, cid, key):
@@ -114,12 +112,19 @@ class DungeonRoute:
                 raise ValueError('请先在副本领取人处领取天蓬问情。')
             stage=run['stage']
             puzzle=self.puzzle(db,run)
-        if stage < 0 or stage > len(ROUTES[26]['waves']):
+        waves=route_waves(26,run)
+        if stage < 0 or stage > len(waves):
             raise ValueError('副本进度异常，请重新查看。')
-        # 946 TaskConfig indices point at its illustrated story graph. Select
-        # milestones matching the local three encounters and report their actual names.
-        step=(1,13 if puzzle else 16,60,77)[stage]
-        name=('测隙','奇异点机关' if puzzle else '守界','合界','已领取奖励' if run['state']=='completed' else '通关待领奖')[stage]
+        # Keep the local puzzle after battle one. Follow 946 TaskConfig
+        # milestones for the remaining encounters and the ending.
+        steps=(1,16,60) if len(waves)==3 else (1,16,20,23,42,45,74)
+        if stage==len(waves):
+            step=77
+            name='已领取奖励' if run['state']=='completed' else '通关待领奖'
+        elif puzzle:
+            step,name=13,'奇异点机关'
+        else:
+            step,name=steps[stage],waves[stage][1]
         return packet(4161,['number'],[step]),text_notice('天蓬问情本服进度：'+name+'。')
 
     def show(self, key, nid):
@@ -147,7 +152,7 @@ class DungeonRoute:
                 choices.append(('天蓬问情通关掷点',dict(op='roll',**args)))
         else:
             stage = run['stage']
-            waves = design['waves']
+            waves = route_waves(key,run)
             args.update(instance=run['instance_id'],stage=stage)
             if stage == len(waves):
                 title += '#r已通关，可领取奖励。'
@@ -209,28 +214,29 @@ class DungeonRoute:
                     raise ValueError('本机流程为单人副本，请先退出队伍。')
                 now = datetime.now(HK)
                 tomorrow = (now+timedelta(days=1)).replace(hour=0,minute=0,second=0,microsecond=0)
-                instance = token_hex(16)
+                instance = 'tp7-'+token_hex(14) if key==26 else token_hex(16)
                 db.execute("INSERT INTO native_dungeon_runs VALUES(?,?,?,?,'entered',?)",
                            (instance,self.p.cid,key,now.date().isoformat(),int(tomorrow.timestamp())))
                 db.execute('INSERT INTO native_dungeon_route_progress VALUES(?,?,0)',(instance,self.p.cid))
             else:
                 run = self.require_run(db,action)
+                waves = route_waves(key,run)
                 puzzle = self.puzzle(db,run)
                 if op=='travel':
                     if self.g.party_service.team(self.p.cid,db) is not None:
                         raise ValueError('本机流程为单人副本，请先退出队伍。')
-                    if run['stage']>=len(design['waves']):
+                    if run['stage']>=len(waves):
                         raise ValueError('请领取已完成的奖励。')
                     if puzzle and inside:
                         raise ValueError('请先解开机关。')
-                    scene = puzzle['scene_id'] if puzzle else design['waves'][run['stage']][0]
+                    scene = puzzle['scene_id'] if puzzle else waves[run['stage']][0]
                     return self.transfer(scene,SCENES[scene]['arrival'])
                 if op=='puzzle' and inside:
                     owned = _puzzle(self.g,db)
                     if not puzzle or not owned or owned['instance_id']!=run['instance_id']:
                         raise ValueError('当前机关不可用。')
                     return packet(4164,['string'],[puzzle['clue']]),packet(4163,[],[])
-                if op!='claim' or run['stage']!=len(design['waves']):
+                if op!='claim' or run['stage']!=len(waves):
                     raise ValueError('当前阶段不能领取通关奖励。')
                 self.g.characters.settle_battle(self.g.character['owner'],self.p.cid,'dungeon:'+run['instance_id'],
                     True,experience=design['experience'],gold=design['gold'],advance_quest=False)
@@ -249,7 +255,7 @@ class DungeonRoute:
             raise ValueError('当前不能开始一场新的副本战斗。')
         with self.p.transaction(write=False) as db:
             run = self.require_run(db,action)
-            waves = ROUTES[key]['waves']
+            waves = route_waves(key,run)
             if (run['stage']>=len(waves) or waves[run['stage']][0]!=game.character['map_id']
                     or self.puzzle(db,run) or game.party_service.team(self.p.cid,db)):
                 raise ValueError('请先进入当前关卡。')
@@ -276,14 +282,26 @@ class DungeonRouteBattle(WildBattle):
         key = run['dungeon_id']
         _,label,lineup,interval = ROUTES[key]['waves'][run['stage']]
         templates = []
-        for index,(name,shape,blows,credit) in enumerate(lineup):
+        for index,unit in enumerate(lineup):
+            name,shape,blows,credit = unit[:4]
+            skills = unit[4] if len(unit)>4 else ()
+            count = max(1,min(int(unit[5]),10)) if len(unit)>5 and unit[5] else 1
             attack = max(1,hero['hpmax']//(32 if index==0 else 48))
             stats = dict(hpmax=max(15,hero['attack']*blows),attack=attack,defense=0,mpmax=160,
                          initiative=max(1,hero['initiative']*2//3),bell_reward=credit)
-            if index==0 and interval:
+            if skills and index==0:
+                # 原版这 19 只怪带的是 4 位数法术（妖蛊缠身、为虎作伥、力大无穷、
+                # 回春术…），本机战斗没有对应的控制/召唤/治疗链，直接放会卡回合。
+                # 造型、名字、原版技能列表仍保留在 waves 里供图鉴和工作台查看，
+                # 战斗内主怪统一用五雷轰顶（63），小怪普通攻击。
+                stats.update(skills={63:1},enemy_spell_percent=60,
+                             enemy_spell_interval=interval or 2,local_spell_damage=attack*2)
+            elif index==0 and interval:
                 stats.update(skills={63:1},enemy_spell_percent=100,enemy_spell_interval=interval,
                              local_spell_damage=attack*2)
-            templates.append(dict(type=shape,name=name,guardian_type=0,combat_stats=stats))
+            for _ in range(count):     # 工作台可以把同一条阵容填成多只
+                templates.append(dict(type=shape,name=name,guardian_type=0,
+                                      combat_stats=dict(stats)))
         zone = dict(scene_name=RECORDS[key]['Name'],levels=[hero['level']]*2,enemies=templates,
                     fixed_roster=True,entry_notice=f'第{run["stage"]+1}场：{label}（本机战斗规则）。')
         if key==25:
@@ -313,6 +331,6 @@ class DungeonRouteBattle(WildBattle):
     def finish_messages(self, cid, victory):
         if not self.state.get('route_advanced'):
             return (text_notice('当前进度已保留，可恢复后重试。'),)
-        if self.run['stage']+1==len(ROUTES[self.run['dungeon_id']]['waves']):
+        if self.run['stage']+1==len(route_waves(self.run['dungeon_id'],self.run)):
             return (text_notice('已通关，请向副本执事领取奖励。'),)
         return (text_notice('本阶段已完成，请与副本执事交谈。'),)

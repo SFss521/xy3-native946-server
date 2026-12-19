@@ -33,6 +33,21 @@ def text(reply):
     return '#r'.join(result)
 
 
+class DungeonPlanTests(unittest.TestCase):
+    def test_overrides_reject_malformed_or_oversized_rosters(self):
+        import native946_dungeon_route_plan as route
+        import native946_local_dungeon_plan as local
+        for module,plans,group,key,field,unit in (
+                (route,route.ROUTES,'routes',26,'lineup',['a',2108,1,0,[],6]),
+                (local,local.DUNGEONS,'dungeons','pine_drill','roster',['a',2108,1,6])):
+            with patch.object(module,'OVERRIDES') as source:
+                for data in ([1],{group:{key:[1]}},{group:{key:{0:{field:[unit,unit]}}}}):
+                    source.read_text.return_value=json.dumps(data)
+                    self.assertEqual(module.apply_overrides(deepcopy(plans)),plans)
+                source.read_text.return_value=json.dumps({group:{key:{0:{field:[unit]}}}})
+                self.assertNotEqual(module.apply_overrides(deepcopy(plans)),plans)
+
+
 class DungeonCatalogTests(unittest.TestCase):
     def test_revision_945_daily_reentry_rule_supersedes_eight_stale_client_descriptions(self):
         daily={'勇闯狮驼岭','无底洞','逃离万妖国','白龙剑冢','连环灭佛','智破通天','封印千鬼域','无界孤城'}
@@ -143,7 +158,7 @@ class DungeonDispatchTests(unittest.TestCase):
         before=self.p.snapshot();dungeons=Dungeons(self.g)
         for key,row in RECORDS.items():
             self.assertIn(row['Desc'].split('#r')[0],text(dungeons.detail(key,CALLBACK)))
-            self.assertIn('待接通',text(dungeons.detail(key,CALLBACK)))
+            self.assertIn('7 场阶段战斗' if key==26 else '待接通',text(dungeons.detail(key,CALLBACK)))
             output=[];page=0
             while True:
                 output.append(text(dungeons.document(key,page,CALLBACK)))
@@ -353,7 +368,16 @@ class NativeEntranceDungeonTests(unittest.TestCase):
         self.assertTrue(any(action['op']=='travel' for action in self.g.dialog_actions))
         reply=packets(self.choose('travel'))
         self.assertIn(1597,[mid(value) for value in reply])
-        for index,(scene,_,_,_) in enumerate(ROUTES[key]['waves']):
+        waves=ROUTES[key]['waves']
+        if key==26:
+            self.assertEqual(len(waves),7)
+        for index,(scene,label,_,_) in enumerate(waves):
+            if key==26:
+                from native946_codec import text_notice
+                step=(1,16,20,23,42,45,74)[index]
+                progress=packets(self.login.receive(packet(4167,[],[])))
+                self.assertIn(packet(4161,['number'],[step]),progress)
+                self.assertIn(text_notice('天蓬问情本服进度：'+label+'。'),progress)
             self.assertEqual(self.g.character['map_id'],scene)
             self.send(1034,GUIDE[key])
             self.play_wave()
@@ -371,8 +395,11 @@ class NativeEntranceDungeonTests(unittest.TestCase):
                 solved=packets(self.login.receive(packet(4168,['string'],[answer])))
                 self.assertIn(4162,[mid(value) for value in solved])
                 self.send(1034,GUIDE[key])
-            if index<2:
+            if index+1<len(waves):
+                self.assertNotIn('claim',[a.get('op') for a in self.g.dialog_actions])
                 self.choose('travel')
+        if key==26:
+            self.assertIn(packet(4161,['number'],[77]),packets(self.login.receive(packet(4167,[],[]))))
         self.assertIn('可领取奖励',text(self.send(1034,GUIDE[key])))
         stale=next(a for a in self.g.dialog_actions if a['op']=='claim')
         self.choose('claim')
@@ -391,6 +418,24 @@ class NativeEntranceDungeonTests(unittest.TestCase):
         self.send(1034,GUIDE[key])
         self.choose('leave')
         self.assertEqual(self.g.character['map_id'],ENTRANCES[key][0]['scene'])
+
+    def test_tianpeng_legacy_third_win_remains_claimable_once(self):
+        from native946_dungeon_routes import DungeonRoute
+        from time import time
+        self.qualify()
+        self.open_entry(26)
+        instance='f'*32
+        with self.p.transaction() as db:
+            db.execute("INSERT INTO native_dungeon_runs VALUES(?,?,26,'today','entered',?)",
+                       (instance,self.p.cid,int(time())+600))
+            db.execute('INSERT INTO native_dungeon_route_progress VALUES(?,?,3)',(instance,self.p.cid))
+        npc=ENTRANCES[26][0]['npc']
+        self.assertIn('可领取奖励',text(self.send(1034,npc)))
+        stale=next(a for a in self.g.dialog_actions if a['op']=='claim')
+        self.choose('claim')
+        with self.assertRaises(ValueError):
+            DungeonRoute(self.g).execute(npc,stale)
+        self.assertIn(packet(4161,['number'],[77]),packets(self.login.receive(packet(4167,[],[]))))
 
     def test_zhuzi_original_npc_and_three_native_scene_transitions(self):
         self.play(25)
