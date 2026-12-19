@@ -42,8 +42,8 @@ def history(db, guild):
     return packet(4970, ['string'], ['{' + ','.join(rows) + '}'])
 
 
-def matches(game, reader):
-    session = getattr(game, '_guild_text_session', None)
+def matches(game, reader, attribute='_guild_text_session'):
+    session = getattr(game, attribute, None)
     if session is None:
         return False
     try:

@@ -1380,6 +1380,7 @@ class QuestBattle(WildBattle):
         from native946_role_battle import STATUS
         for target in targets:
             if target['hp']<=0 or target.get('removed'):continue
+            runtime.summary.control(None,target)
             target['controls']['faint']=max(target['controls'].get('faint',0),runtime.round+rounds-1)
             target.setdefault('role_control_info',{})['faint']=dict(source=0)
             runtime.out.append(nums(2130,target['id'],STATUS['faint'],0))
@@ -1477,6 +1478,7 @@ class QuestBattle(WildBattle):
             for target in targets:
                 if target['hp']<=0:continue
                 reduced=max(1,target['hp']//2)
+                runtime.summary.health(None,target,reduced-target['hp'])
                 runtime.out.append(nums(2164,target['id'],reduced-target['hp'],1,0))
                 target['hp']=reduced;runtime.bars(target)
             self.sanjie_notice(runtime,event.get('notice'))
@@ -1484,17 +1486,19 @@ class QuestBattle(WildBattle):
             source=next((f for f in runtime.fighters.values() if f['camp']==3),None)
             for target in targets:
                 if target['hp']<=0:continue
+                runtime.summary.health(source,target,-min(target['hp'],event['amount']))
                 runtime.out.append(nums(2164,target['id'],-event['amount'],1,0))
                 target['hp']=max(0,target['hp']-event['amount'])
                 runtime.bars(target)
                 if target['hp']<=0 and source is not None:runtime.kill(source,target)
             self.sanjie_notice(runtime,event.get('notice'))
         elif op=='aoe_damage':
-            source=self.sanjie_targets(runtime,dict(scope='unit',unit=event.get('unit'))) or \
-                   next((f for f in runtime.fighters.values() if f['camp']==3),None)
+            casters=self.sanjie_targets(runtime,dict(scope='unit',unit=event.get('unit')))
+            source=casters[0] if casters else next((f for f in runtime.fighters.values() if f['camp']==3),None)
             for target in targets:
                 if target['hp']<=0:continue
                 amount=max(1,target['hpmax']*event.get('pct',0)//100 or event.get('amount',1))
+                runtime.summary.health(source,target,-min(target['hp'],amount))
                 runtime.out.append(nums(2164,target['id'],-amount,1,0))
                 target['hp']=max(0,target['hp']-amount)
                 runtime.bars(target)
@@ -1623,6 +1627,7 @@ class QuestBattle(WildBattle):
                 for fighter in self.sanjie_enemies(runtime):fighter['sanjie_immune_until']=runtime.round+event.get('rounds',2)-1
             elif op=='dot':
                 for fighter in self.sanjie_players(runtime,'players'):
+                    runtime.summary.health(target,fighter,-(fighter['hp']//2))
                     runtime.out.append(nums(2164,fighter['id'],-fighter['hp']//2,1,0))
                     fighter['hp']-=fighter['hp']//2;runtime.bars(fighter)
             elif op=='heal_minions':
@@ -1634,6 +1639,7 @@ class QuestBattle(WildBattle):
             elif op=='hp_half_players':
                 for fighter in self.sanjie_players(runtime,'players'):
                     if fighter['hp']<=0:continue
+                    runtime.summary.health(target,fighter,max(1,fighter['hp']//2)-fighter['hp'])
                     fighter['hp']=max(1,fighter['hp']//2)
                     runtime.bars(fighter)
             self.sanjie_notice(runtime,event.get('notice'))

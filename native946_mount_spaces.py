@@ -5,9 +5,11 @@ from time import monotonic
 from native946_mall_mounts import LOCAL_RULES
 
 
-SPACES = LOCAL_RULES['spaces']
+from native946_house_furniture import ROOM,ENTRY as INTERIOR_ENTRY,EXIT as INTERIOR_EXIT
+SPACES = {**LOCAL_RULES['spaces'], 'interior': dict(scene_range=[39000,47999],template_scene=ROOM,
+          name='人间一级房屋室内',arrival=INTERIOR_ENTRY,exit=INTERIOR_EXIT)}
 SKILL_SPACES = {73: 'guild', 213: 'home'}
-REFERENCE_WIRE_VERSION = 1
+REFERENCE_WIRE_VERSION = 4
 
 
 def space_kind(scene):
@@ -34,6 +36,11 @@ def owner_for(db, kind, cid):
 
 def may_enter(db, scene, kind, cid):
     row = db.execute('SELECT owner FROM native_mount_spaces WHERE scene=? AND kind=?',(scene,kind)).fetchone()
+    if kind=='interior':
+        from native946_community import owned
+        from native946_garden import can_visit
+        from time import time
+        return bool(row and owned(db,row['owner']) and can_visit(db,cid,row['owner'],int(time())))
     return row is not None and row['owner'] == owner_for(db,kind,cid)
 
 
@@ -48,7 +55,7 @@ def return_route(db, cid):
     return fallback['scene'], fallback['arrival']
 
 
-def transfer(game, kind):
+def transfer(game, kind, *, visit_owner=None):
     from native946_world import INSTANCE_SCENES, world
 
     current = game.character['map_id']
@@ -63,6 +70,13 @@ def transfer(game, kind):
     with game.progression.transaction() as db:
         schema(db)
         owner = owner_for(db,kind,cid)
+        if visit_owner is not None:
+            from native946_community import owned
+            from native946_garden import can_visit
+            from time import time
+            if kind!='home' or not owned(db,visit_owner) or not can_visit(db,cid,visit_owner,int(time())):
+                raise ValueError('这座庭院当前未向你开放，请从可访问的社区门牌进入。')
+            owner=visit_owner
         if owner is None:
             raise ValueError('请先加入帮派。')
         rule = SPACES[kind]
@@ -90,6 +104,9 @@ def exit_portal(scene):
 
 
 def exit_space(game, request_key):
+    if space_kind(game.character['map_id'])=='interior':
+        from native946_house_furniture import leave
+        return leave(game)
     with game.progression.transaction(write=False) as db:
         target, point = return_route(db,game.progression.cid)
     return game.change_scene(dict(to=target,arrival=point,id='mount_space_exit'), request_key)
@@ -99,15 +116,16 @@ def check_guild_access(game):
     character = game.character
     scene = character['map_id']
     now = monotonic()
-    if space_kind(scene) != 'guild' or now < getattr(game,'_guild_visit_checked_at',0):
+    kind=space_kind(scene)
+    if kind not in ('guild','interior') or now < getattr(game,'_guild_visit_checked_at',0):
         return ()
     with game.progression.transaction(write=False) as db:
-        allowed = may_enter(db,scene,'guild',character['id'])
+        allowed = may_enter(db,scene,kind,character['id'])
     if allowed:
         game._guild_visit_checked_at = now + 3
         return ()
     before = (scene,character['x'],character['y'])
-    result = exit_space(game,(scene,'guild_membership','mount'))
+    result = exit_space(game,(scene,kind,'access_changed'))
     game.party_service.publish_relocation(game,before)
     return result
 

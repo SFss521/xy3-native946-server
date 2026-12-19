@@ -8,7 +8,7 @@ from time import monotonic
 
 from native946_codec import packet
 from native946_codec import text_notice
-REFERENCE_WIRE_VERSION=15
+REFERENCE_WIRE_VERSION=16
 HERO_ORDER_REQUESTS=frozenset({2176,2177,2178,2185})
 BATTLE_ORDER_REQUESTS=HERO_ORDER_REQUESTS | {2181,2182,2183}
 
@@ -19,17 +19,24 @@ def round_start_packets(round_number):
     # Queue the native round label before c_begin_bout consumes a processing credit.
     return (numbers(4552,round_number),numbers(2135,round_number))
 
-def input_command_packet(actor,order,*,extra=False):
-    kind=order['kind']
+def command_fields(order):
+    kind=order.get('kind', 'defend' if order.get('defend') else 'attack')
     skill=order.get('skill_id') or order.get('role_skill') or order.get('guardian_skill')
     if skill:
         command,icon=9,skill
     elif kind=='medicine':
         command,icon=8,order.get('display_item_type',0)
+    elif order.get('pet_withdraw'):
+        command,icon=2,0
     elif kind=='summon':
         command,icon=6,order.get('display_summon_type',0)
     else:
         command,icon={'defend':1,'attack':3,'protect':4,'capture':5,'dismiss':7}[kind],0
+    return command,icon
+
+
+def input_command_packet(actor,order,*,extra=False):
+    command,icon=command_fields(order)
     return numbers(4886 if extra else 3817,actor,command,icon)
 
 
@@ -163,7 +170,8 @@ class BattleActions:
         actor=solo_fighters(self)[actor_id]
         if not can_select_order(actor,battle['round']):
             raise ValueError('该战斗单位当前不能行动。')
-        if blocked(actor,battle['round']) and order['kind']!='defend':
+        from native946_artifact_combat import ignores_human_control
+        if blocked(actor,battle['round']) and order['kind']!='defend' and not ignores_human_control(actor,order.get('skill_id')):
             raise ValueError('该单位正处于人法控制状态，当前只能防御。')
         # Native input UI opens after the previous draw. A valid next-round
         # order can resynchronize a client that omitted its old confirmation.
@@ -199,7 +207,7 @@ class BattleActions:
                       summon_type=s['type'],summon_name=s['name']) for s in pets]
         # Native panel overlays can_fight by the parallel byte array, then
         # applies its own current/previous-participant restrictions.
-        flags=[int(s['hp']>0 and s['honesty']>=50 and s['id'] not in used and s['id'] not in fighting) for s in pets]
+        flags=[int(not s.get('canjun') and s['hp']>0 and s['honesty']>=50 and s['id'] not in used and s['id'] not in fighting) for s in pets]
         return packet(2274,[('array','zq_ctrl_summon'),('array','number'),'number',('array','byte')],
                       [records,fighting,0,flags])
 
@@ -214,6 +222,7 @@ class BattleActions:
             pet=self.summons.get(sid)
             if sid in self.battle.get('participants',{}) or (current and current['id']==sid):
                 raise ValueError('该守护本场战斗已经出战，不能再次召唤。')
+            if pet.get('canjun'):raise ValueError('正在担任参军的守护不能单独出战。')
             if pet['hp']<=0:raise ValueError('请先恢复守护气血。')
             if pet['honesty']<50:raise ValueError('守护健康度不足，不能出战。')
             order=dict(kind='summon',summon_id=sid,display_summon_type=pet['type'],defend=False)

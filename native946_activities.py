@@ -308,7 +308,8 @@ class Activities:
             ('副本与秘境目录',dict(op='dungeon_list',page=0)),
             ('客户端补充活动说明（'+str(len(EXTRA_NAMES))+'项）',dict(op='extra_list',page=0)),
             ('阿飞参考活动',dict(op='afei_list',page=0)),
-            ('查看已领取任务',dict(op='journal'))])
+            ('查看已领取任务',dict(op='journal')),
+            ('农场大作战（本服）',dict(op='realm_farm'))])
 
     def today(self):
         day=calendar_day();rows=calendar_records(day)
@@ -608,6 +609,9 @@ class Activities:
         if op in ('dungeon_list','dungeon_detail','dungeon_navigate','dungeon_rewards','dungeon_background','dungeon_puzzle'):
             from native946_dungeons import Dungeons
             return Dungeons(self.g).execute(nid,action)
+        if op=='realm_farm':
+            from native946_farm import open_menu
+            return open_menu(self.g)
         if op=='treasure_giver':
             from native946_ordinary_treasure import GIVER
             from native946_navigation import npc_auto_trace

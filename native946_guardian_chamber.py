@@ -1,21 +1,35 @@
 """Player-owned guardian counters using 946 dialogue and guardian records."""
+from secrets import token_hex
 from time import monotonic
 
 from native946_afei_society import CHAMBER, CLOSE, OPEN_CASH, OPEN_LEVEL, PRICE_STEPS, Chamber, spend_cash
 from native946_codec import packet, text_notice
+from native946_counter_pages import PROSPERITY,check,pages,stats,resize
 
 
 COUNTER_LIMIT = 10
 SELLER_PERCENT = 90
-WINDOW_REQUESTS = {1839,1841,1845,1849}
+OWNER_WRITES = {1837,1842,1843,1846,1852,1853,1854}
+from native946_counter_queries import REQUESTS as QUERY_REQUESTS
+WINDOW_REQUESTS = {1847,1839,1840,1841,1844,1845,1849,1851} | OWNER_WRITES | QUERY_REQUESTS
 WINDOW_BUY = 1839
 SUMMON_SHOP = 2
 SHOPS_PER_PAGE = 10
 NOT_RELEASED = 'NOT EXISTS (SELECT 1 FROM native_guardian_releases WHERE summon_id=summons.id)'
-AVAILABLE = NOT_RELEASED + ' AND NOT EXISTS (SELECT 1 FROM native_guardian_shop_stock WHERE summon_id=summons.id)'
+CARRIED = (NOT_RELEASED + ' AND NOT EXISTS (SELECT 1 FROM native_guardian_storage WHERE summon_id=summons.id)'
+           ' AND NOT EXISTS (SELECT 1 FROM native_canjun_slots a JOIN native_guardian_storage w ON w.summon_id=a.main WHERE a.helper=summons.id)')
+AVAILABLE = CARRIED + ' AND NOT EXISTS (SELECT 1 FROM native_guardian_shop_stock WHERE summon_id=summons.id)'
+
+
+def storage_schema(db):
+    from native946_canjun_roster import schema as canjun_schema
+    canjun_schema(db)
+    db.execute('''CREATE TABLE IF NOT EXISTS native_guardian_storage (
+        summon_id INTEGER PRIMARY KEY REFERENCES summons(id) ON DELETE CASCADE)''')
 
 
 def schema(db):
+    storage_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS native_guardian_shops (
         owner INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
         open INTEGER NOT NULL CHECK(open IN (0,1)),
@@ -25,6 +39,8 @@ def schema(db):
         owner INTEGER NOT NULL REFERENCES native_guardian_shops(owner) ON DELETE CASCADE,
         summon_id INTEGER NOT NULL UNIQUE REFERENCES summons(id) ON DELETE CASCADE,
         price INTEGER NOT NULL CHECK(price>0))''')
+    from native946_counter_pages import schema as page_schema
+    page_schema(db,2)
     db.execute('CREATE INDEX IF NOT EXISTS native_guardian_shop_owner ON native_guardian_shop_stock(owner,id)')
     db.execute('''CREATE TABLE IF NOT EXISTS native_guardian_shop_sales (
         listing INTEGER PRIMARY KEY, seller INTEGER NOT NULL REFERENCES characters(id),
@@ -43,6 +59,11 @@ def schema(db):
         released_at INTEGER NOT NULL)''')
 
 
+def shop_name(db,owner,owner_name):
+    from native946_role_systems import state
+    return state(db,owner,'guardian_shop_name').get('text') or owner_name+'的守护商铺'
+
+
 def has_sale(db, owner, grant_key):
     return db.execute('SELECT 1 FROM native_guardian_shop_sales WHERE seller=? AND grant_key=?',
                       (owner, grant_key)).fetchone() is not None
@@ -54,7 +75,7 @@ def has_transferred(db, owner, grant_key):
 
 
 def carried_count(db, cid):
-    return db.execute('SELECT count(*) FROM summons WHERE character_id=? AND ' + NOT_RELEASED, (cid,)).fetchone()[0]
+    return db.execute('SELECT count(*) FROM summons WHERE character_id=? AND ' + CARRIED, (cid,)).fetchone()[0]
 
 
 def validate_stock(db, owner, pet):
@@ -62,6 +83,8 @@ def validate_stock(db, owner, pet):
 
     from native946_player_market import HOLD_ERROR, is_held
 
+    from native946_canjun_roster import bound, UNBOUND
+    if bound(db,pet['id']):raise ValueError(UNBOUND)
     if pet['grant_key'] == 'starter' or pet['grant_key'].startswith(('auction-bound:','guardian-lottery:')):
         raise ValueError('此绑定守护不可在守护商铺上架。')
     if is_held(db,2,pet['id']):
@@ -86,6 +109,14 @@ def attachment_rows(db, sid):
         ORDER BY i.id''',(sid,)))
 
 
+def reassign_attachments(db,owner,buyer,bundle):
+    from native946_chamber_market import DEPENDENTS
+    for item in bundle:
+        db.execute('UPDATE inventory SET character_id=? WHERE id=? AND character_id=?',(buyer,item['id'],owner))
+        for table in DEPENDENTS:
+            db.execute(f'UPDATE {table} SET character_id=? WHERE item_id=? AND character_id=?',(buyer,item['id'],owner))
+
+
 class GuardianChamber(Chamber):
     def menu(self, message, choices):
         self.g.dialog_actions = [dict(kind='guardian_shop', **action) for _, action in choices]
@@ -107,6 +138,7 @@ class GuardianChamber(Chamber):
         else:
             text += f"#r{'营业' if shop['open'] else '歇业'}。待提取{shop['proceeds']}现金。"
             choices.extend([
+                ('管理商铺名称、说明、柜台与资金',dict(op='native_description')),
                 ('选择守护上架', dict(op='pets', page=0)), ('查看或撤回守护', dict(op='own', page=0)),
                 ('暂停营业' if shop['open'] else '恢复营业', dict(op='toggle')),
                 ('取出守护商铺收入', dict(op='withdraw')),
@@ -155,7 +187,7 @@ class GuardianChamber(Chamber):
                 f"#r成长{pet['growth_base']/1000:g}，气血{pet['hpmax']}，法力{pet['mpmax']}，"
                 f"攻击{pet['attack']}，速度{pet['initiative']}。#r本机随售装备共{attached}件。")
         label = '取回该守护' if own else f"确认购买（{row['price']}现金）"
-        return self.menu(text, [(label, dict(op='unlist' if own else 'buy', listing=row['listing'], price=row['price'])),
+        return self.menu(text, [(label, dict(op='unlist' if own else 'buy', listing=row['listing'], price=row['price'],seller=row['owner'])),
                                 ('返回守护商铺', dict(op='root'))])
 
     def execute(self, nid, action):
@@ -165,6 +197,22 @@ class GuardianChamber(Chamber):
             return Chamber(self.g).root()
         if op == 'root':
             return self.root()
+        if op == 'native_description':
+            with self.p.transaction(write=False) as db:
+                row=db.execute('SELECT proceeds FROM native_guardian_shops WHERE owner=?',(self.p.cid,)).fetchone()
+                if row is None:
+                    raise ValueError('请先开设守护商铺。')
+                description=self.description(db,self.p.cid)
+                name=shop_name(db,self.p.cid,self.g.character['name'])
+                page_ids=pages(db,self.p.cid,SUMMON_SHOP)
+                from native946_shop_transfers import listed
+                on_sale=int(bool(listed(db,self.p.cid,2)))
+            self.g.npc_service_session=dict(kind='guardian_shop_window',scene=CHAMBER[0],npc=CHAMBER[1],
+                                            expires=monotonic()+300,shop=self.p.cid,quotes={},edit_description=True,
+                                            transfer_window=token_hex(12),shown_counters=page_ids)
+            header=dict(id=self.p.cid,type=SUMMON_SHOP,name=name,
+                        money=row['proceeds'],point=PROSPERITY,desc=description,on_sale=on_sale)
+            return CLOSE,packet(1818,['shop_setting',('array','counter_stat')],[header,stats(page_ids)])
         if op == 'native_browse':
             remote = self.is_remote()
             self.g.npc_service_session = dict(kind='guardian_shop_window',scene=self.g.character['map_id'],npc=CHAMBER[1],
@@ -183,6 +231,9 @@ class GuardianChamber(Chamber):
         with self.p.transaction() as db:
             cid = self.p.cid
             shop = db.execute('SELECT * FROM native_guardian_shops WHERE owner=?', (cid,)).fetchone()
+            if op in ('unlist','post','toggle','withdraw'):
+                from native946_shop_transfers import editable
+                editable(db,cid,2)
             if op == 'open':
                 if shop or self.p._snapshot(db)['level'] < OPEN_LEVEL:
                     raise ValueError(f'须满{OPEN_LEVEL}级，且每个角色只能开一间守护商铺。')
@@ -191,7 +242,7 @@ class GuardianChamber(Chamber):
                 message = '已开设守护商铺。'
             elif op in ('unlist','buy'):
                 row = self.stock(db, action['listing'])
-                if not row or row['price'] != action['price']:
+                if not row or row['price'] != action['price'] or row['owner']!=action.get('seller',row['owner']):
                     raise ValueError('守护已售出、撤回或价格有变化。')
                 if op == 'buy':
                     self.buy(db, row)
@@ -212,7 +263,7 @@ class GuardianChamber(Chamber):
                 validate_stock(db, cid, pet)
                 if action['price'] not in PRICE_STEPS:
                     raise ValueError('请选择有效售价。')
-                if db.execute('SELECT count(*) FROM native_guardian_shop_stock WHERE owner=?', (cid,)).fetchone()[0] >= COUNTER_LIMIT:
+                if db.execute('SELECT count(*) FROM native_guardian_shop_stock WHERE owner=? AND counter=1', (cid,)).fetchone()[0] >= COUNTER_LIMIT:
                     raise ValueError('柜台已满。')
                 db.execute('INSERT INTO native_guardian_shop_stock(owner,summon_id,price) VALUES(?,?,?)',
                            (cid, pet['id'], action['price']))
@@ -240,44 +291,180 @@ class GuardianChamber(Chamber):
                                   'JOIN characters c ON c.id=s.owner WHERE s.open=1 AND s.owner<>? '
                                   'AND EXISTS(SELECT 1 FROM native_guardian_shop_stock l WHERE l.owner=s.owner) '
                                   'ORDER BY s.owner',(self.p.cid,)).fetchall()
-        maximum = max(1,(len(rows)+SHOPS_PER_PAGE-1)//SHOPS_PER_PAGE)
-        page = min(page,maximum)
-        records = [dict(id=r['owner'],type=SUMMON_SHOP,name=r['name']+'的守护商铺',valid_count=1,
-                        total_count=1,owner_name=r['name'],date=0)
-                   for r in rows[(page-1)*SHOPS_PER_PAGE:page*SHOPS_PER_PAGE]]
-        return packet(1812,['number']*5+[('array','shop_info')],[CHAMBER[1],0,shop_type,page,maximum,records])
+            maximum = max(1,(len(rows)+SHOPS_PER_PAGE-1)//SHOPS_PER_PAGE)
+            page = min(page,maximum)
+            rows = rows[(page-1)*SHOPS_PER_PAGE:page*SHOPS_PER_PAGE]
+            names={r['owner']:shop_name(db,r['owner'],r['name']) for r in rows}
+            capacity={r['owner']:len(pages(db,r['owner'],SUMMON_SHOP)) for r in rows}
+        records = [dict(id=r['owner'],type=SUMMON_SHOP,name=names[r['owner']],valid_count=capacity[r['owner']],
+                        total_count=capacity[r['owner']],owner_name=r['name'],date=0)
+                   for r in rows]
+        return packet(1812,['number']*5+[('array','shop_info')],[PROSPERITY,0,shop_type,page,maximum,records])
 
-    def native_stock(self, shop):
+    def native_stock(self, shop,page=1):
         rows = []
         with self.p.transaction(write=False) as db:
             seller = db.execute('SELECT c.name FROM native_guardian_shops s JOIN characters c ON c.id=s.owner '
                                 'WHERE s.owner=? AND s.open=1 AND s.owner<>?',(shop,self.p.cid)).fetchone()
             if seller:
+                check(db,shop,SUMMON_SHOP,page)
+                seller=dict(seller,shop_name=shop_name(db,shop,seller['name']),pages=pages(db,shop,SUMMON_SHOP))
                 rows = db.execute('SELECT p.id,p.name,l.price,l.id AS listing FROM native_guardian_shop_stock l '
                                   'JOIN summons p ON p.id=l.summon_id AND p.character_id=l.owner '
-                                  'WHERE l.owner=? ORDER BY l.id',(shop,)).fetchall()
+                                  'WHERE l.owner=? AND l.counter=? ORDER BY l.id',(shop,page)).fetchall()
         return seller,rows
 
-    def native_counter(self, session, shop, *, open_panel=False):
-        seller,rows = self.native_stock(shop)
+    def native_counter(self, session, shop, *, open_panel=False,page=1):
+        seller,rows = self.native_stock(shop,page)
         if not seller:
             raise ValueError('这间守护商铺已歇业或不可访问。')
-        session.update(shop=shop,quotes={r['id']:(r['listing'],r['price']) for r in rows})
+        session.update(shop=shop,counter_page=page,quotes={r['id']:(r['listing'],r['price']) for r in rows})
         stock = packet(1819,['number','number',('array','price_summon')],
-                       [shop,1,[dict(id=r['id'],name=r['name'],price=r['price']) for r in rows]])
+                       [shop,page,[dict(id=r['id'],name=r['name'],price=r['price']) for r in rows]])
         if not open_panel:
             return stock
-        header = dict(id=shop,type=SUMMON_SHOP,name=seller['name']+'的守护商铺',date=0,
+        header = dict(id=shop,type=SUMMON_SHOP,name=seller['shop_name'],date=0,
                       owner_name=seller['name'],owner_id=shop,showid=shop)
-        return (packet(1810,['shop_buy',('array','number')],[header,[1]]),stock)
+        return (packet(1810,['shop_buy',('array','number')],[header,seller['pages']]),stock)
+
+    def description(self,db,owner):
+        from native946_role_systems import state
+        return state(db,owner,'guardian_shop_description').get('text','')
+
+    def owner_request(self,session,mid,reader):
+        from native946_friends import clean_text
+        from native946_role_systems import save, state
+
+        owner=reader.integer()
+        if (self.g.battle or owner!=self.p.cid or not session.get('edit_description') or
+                session.get('remote_chamber') or session.get('shop')!=owner):
+            raise ValueError('请在章嘉处管理自己的守护商铺。')
+        if mid==1846:
+            name=clean_text(reader.string(),24)
+        elif mid in (1842,1854):
+            amount=reader.integer()
+            if not 1<=amount<=1_000_000_000 or (mid==1854 and reader.integer()!=0):
+                raise ValueError('商铺存取款金额或账期无效。')
+        else:
+            counter,sid,value=reader.integer(),reader.integer(),reader.integer()
+            if (mid==1843 and value!=0) or (mid==1853 and not 1<=value<=1_000_000_000):
+                raise ValueError('守护柜台、标价或账期无效。')
+        reader.finish()
+        with self.p.transaction() as db:
+            row=db.execute('SELECT proceeds FROM native_guardian_shops WHERE owner=?',(owner,)).fetchone()
+            if not row:
+                raise ValueError('本人还未开设守护商铺。')
+            funds=row[0]
+            if mid in (1843,1853):check(db,owner,SUMMON_SHOP,counter)
+            if mid==1846:
+                save(db,owner,'guardian_shop_name',dict(text=name))
+                return packet(1813,['number','string'],[owner,name])
+            if mid in (1842,1854):
+                prev=state(db,owner,'guardian_shop_transfer')
+                window=session.get('transfer_window')
+                if window is None:
+                    raise ValueError('请重新打开商铺管理窗口。')
+                if not (prev.get('op')==mid and prev.get('amount')==amount and prev.get('balance')==funds
+                        and prev.get('window')==window):
+                    if mid==1842:
+                        spend_cash(db,owner,amount)
+                        funds+=amount
+                    elif funds>=amount:
+                        db.execute('UPDATE characters SET gold=gold+? WHERE id=?',(amount,owner))
+                        funds-=amount
+                    else:
+                        raise ValueError('商铺运营资金不足。')
+                    db.execute('UPDATE native_guardian_shops SET proceeds=? WHERE owner=?',(funds,owner))
+                    save(db,owner,'guardian_shop_transfer',dict(op=mid,amount=amount,balance=funds,window=window))
+                result=(packet(1803,['number','number'],[owner,funds]),)
+            elif mid==1853:
+                pet=self.g.summons._owned(db,sid)
+                validate_stock(db,owner,pet)
+                if db.execute('SELECT count(*) FROM native_guardian_shop_stock WHERE owner=? AND counter=?',(owner,counter)).fetchone()[0]>=COUNTER_LIMIT:
+                    raise ValueError('守护柜台已满。')
+                # The realm's existing guardian counters charge commission on sale only.
+                db.execute('INSERT INTO native_guardian_shop_stock(owner,summon_id,price,counter) VALUES(?,?,?,?)',(owner,sid,value,counter))
+                result=(packet(1820,['number','number','price_summon'],[owner,counter,dict(id=sid,name=pet['name'],price=value)]),)
+            else:
+                row=db.execute('SELECT s.* FROM native_guardian_shop_stock l JOIN summons s ON s.id=l.summon_id '
+                               'AND s.character_id=l.owner WHERE l.owner=? AND l.summon_id=? AND l.counter=?',(owner,sid,counter)).fetchone()
+                if not row:
+                    raise ValueError('此守护已撤下或已售出。')
+                db.execute('DELETE FROM native_guardian_shop_stock WHERE owner=? AND summon_id=?',(owner,sid))
+                from native946_summons import guardian_stage_level_cap
+                cap=guardian_stage_level_cap(row)
+                if row['level']>cap:
+                    self.g.summons._restore_stage_cap(db,row,cap)
+                result=(packet(1808,['number','number'],[owner,sid]),)
+        self.p._cached_snapshot=None
+        if mid in (1842,1854):
+            return self.g.defer_packets(lambda:(*result,*self.p.attribute_packets()))
+        return self.g.defer_packets(lambda:(*result,*self.g.summons.sync()))
 
     def native_request(self, mid, reader):
         from native946_npc_services import NpcServices
 
         session = NpcServices(self.g)._session('guardian_shop_window',CHAMBER[1])
+        if mid==1840 or session.get('item_window')=='business':
+            from native946_shop_transfers import receive
+            return receive(self.g,mid,reader,session)
+        if mid in OWNER_WRITES or mid==1851:
+            from native946_shop_transfers import editable
+            with self.p.transaction(write=False) as db:
+                editable(db,self.p.cid,1 if session.get('item_window')=='owner' else 2)
+        if mid in (1837,1852):return resize(self.g,mid,reader,session)
+        if mid in QUERY_REQUESTS:
+            from native946_counter_queries import receive
+            return receive(self.g,mid,reader,session)
+        if mid==1839 and session.get('counter_search_quotes'):
+            from native946_counter_queries import select_offer
+            select_offer(self.g,session,reader)
+        if session.get('item_window'):
+            from native946_item_chamber import receive
+            return receive(self.g,mid,reader,session)
+        if mid==1847:raise ValueError('请先打开商会开店窗口。')
+        if mid in OWNER_WRITES:
+            return self.owner_request(session,mid,reader)
+        if mid in (1844,1851):
+            shop=reader.integer()
+            if mid==1851:
+                from native946_friends import clean_text
+                from native946_role_systems import save
+                value=clean_text(reader.string(),512,allow_empty=True)
+                reader.finish()
+                if not session.get('edit_description') or shop!=self.p.cid or session.get('remote_chamber'):
+                    raise ValueError('请在章嘉处编辑自己的守护商铺说明。')
+                with self.p.transaction() as db:
+                    if db.execute('SELECT 1 FROM native_guardian_shops WHERE owner=?',(shop,)).fetchone() is None:
+                        raise ValueError('没有找到本人的守护商铺。')
+                    save(db,shop,'guardian_shop_description',dict(text=value))
+            else:
+                reader.finish()
+                with self.p.transaction(write=False) as db:
+                    if not db.execute('SELECT 1 FROM native_guardian_shops WHERE owner=? AND (open=1 OR owner=?)',
+                                      (shop,self.p.cid)).fetchone():
+                        raise ValueError('没有可查看的守护商铺。')
+                    value=self.description(db,shop)
+            return packet(1807,['number','string'],[shop,value])
+        if mid==1841 and session.get('edit_description'):
+            shop,page=reader.integer(),reader.integer()
+            reader.finish()
+            if shop!=self.p.cid:
+                raise ValueError('请查看本人的守护柜台。')
+            with self.p.transaction(write=False) as db:
+                check(db,shop,SUMMON_SHOP,page)
+                session['shown_counters']=pages(db,shop,SUMMON_SHOP)
+                stock=[dict(r) for r in db.execute('SELECT s.id,s.name,l.price FROM native_guardian_shop_stock l '
+                      'JOIN summons s ON s.id=l.summon_id AND s.character_id=l.owner WHERE l.owner=? AND l.counter=? ORDER BY l.id',(shop,page))]
+            return packet(1819,['number','number',('array','price_summon')],[shop,page,stock])
         if mid == 1849:
             shop_type,page = reader.integer(),reader.integer()
             reader.finish()
+            if shop_type==1:
+                from native946_item_chamber import catalog,new_session
+                with self.p.transaction(write=False) as db:result=catalog(db,self.p.cid,page)
+                new_session(self.g,'browse')
+                return result
             return self.native_catalog(shop_type,page)
         shop,value = reader.integer(),reader.integer()
         if mid == 1845:
@@ -289,16 +476,14 @@ class GuardianChamber(Chamber):
             raise ValueError('请先打开此守护商铺。')
         if mid == 1841:
             reader.finish()
-            if value != 1:
-                raise ValueError('此守护商铺只有一个柜台。')
-            return self.native_counter(session,shop)
+            return self.native_counter(session,shop,page=value)
         count,price = reader.integer(),reader.integer()
         reader.finish()
         quote = session['quotes'].get(value)
         if count != 1 or quote is None or quote[1] != price:
             raise ValueError('售价或柜台记录已变化，请重新打开货架。')
-        response = self.execute(CHAMBER[1],dict(op='buy', listing=quote[0],price=price))
-        return (response,self.native_counter(session,shop))
+        response = self.execute(CHAMBER[1],dict(op='buy', listing=quote[0],price=price,seller=shop))
+        return (response,self.native_counter(session,shop,page=session.get('counter_page',1)))
 
     def buy(self, db, row):
         from native946_summons import guardian_level_cap
@@ -323,16 +508,13 @@ class GuardianChamber(Chamber):
                 raise ValueError('买家的守护装备格冲突，本次没有扣款。')
         spend_cash(db, cid, row['price'])
         proceeds = row['price'] * SELLER_PERCENT // 100
+        from native946_counter_queries import record_sale
+        record_sale(db,owner,2,row['type'],1,cid,proceeds)
         db.execute('INSERT INTO native_guardian_shop_sales VALUES(?,?,?,?,?,?,?)',
                    (row['listing'], owner, cid, row['id'], row['grant_key'], row['price'], proceeds))
         db.execute('UPDATE summons SET character_id=?,grant_key=? WHERE id=? AND character_id=?',
                    (cid, f"guardian-shop:{row['listing']}", row['id'], owner))
-        for item in bundle:
-            for table in ('inventory','native_equipment','cosmetic_item_carvings','native_glyph_item_levels',
-                          'native_temporary_glyphs','native_refinement','native_fashion_strength',
-                          'native_equipment_attribute_sets','native_equipment_active_attributes'):
-                key = 'id' if table == 'inventory' else 'item_id'
-                db.execute(f'UPDATE {table} SET character_id=? WHERE {key}=? AND character_id=?',(cid,item['id'],owner))
+        reassign_attachments(db,owner,cid,bundle)
         db.execute('UPDATE cosmetic_guardian_appearance SET character_id=? WHERE summon_id=? AND character_id=?',
                    (cid, row['id'], owner))
         db.execute('UPDATE native_guardian_shops SET proceeds=proceeds+? WHERE owner=?', (proceeds, owner))

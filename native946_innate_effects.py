@@ -1,4 +1,5 @@
 from native946_codec import packet
+from native946_mount_synergy import SPELL_DAMAGE, bonus as mount_bonus
 from native946_guardian_innate import CANSHENG_YIJIU, ZHONGLING_YUXIU
 from native946_guardian_rules import DATA as GUARDIAN_RULES
 
@@ -431,6 +432,8 @@ def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage
             if target['hp'] <= 0:
                 continue
             amount = elemental_base(attacker,skill,multiplier) if base_damage is None else base_damage
+            if skill in SPELL_DAMAGE:
+                amount += mount_bonus(attacker, skill)
             if skill==4539:
                 amount=water_fire_damage(attacker)[int(element=='fire')]
                 amount=amount*(1000+attacker.get('guardian_4539_bonus',0))//1000
@@ -553,7 +556,7 @@ def cast(runtime, game, attacker, target_id, skill):
     mana_transfer = None
     if rule.get('transfer_mana'):
         recipient = targets[0]
-        amount = min(100, attacker['mp'], recipient['mpmax'] - recipient['mp'])
+        amount = min(100 + mount_bonus(attacker, skill), attacker['mp'], recipient['mpmax'] - recipient['mp'])
         if amount > 0 and recipient['controls'].get('no_mana', 0) < runtime.round:
             attacker['mp'] -= amount
             mana_transfer = (recipient, amount)
@@ -629,13 +632,15 @@ def cast(runtime, game, attacker, target_id, skill):
     if rule.get('team_buff'):
         kind = rule['team_buff']
         for ally in targets:
-            if kind == 'defense': runtime.buff(ally, 'defense', 200, 3, skill)
-            elif kind == 'mana_regen': runtime.buff(ally, 'role_mana_regen', 100, 3, skill)
+            if kind == 'defense': runtime.buff(ally, 'defense', 200 + mount_bonus(attacker, skill), 3, skill)
+            elif kind == 'mana_regen': runtime.buff(ally, 'role_mana_regen', 100 + mount_bonus(attacker, skill), 3, skill)
             elif kind == 'human_damage': runtime.buff(ally, 'role_damage_percent', 200, 2, skill)
             elif kind == 'immortal_damage': runtime.buff(ally, 'role_spell_stack', 200, 2, skill)
             elif kind == 'immortal_resist':
                 for key in ('ReThunder', 'ReFire', 'ReWind', 'ReWater'):
-                    runtime.buff(ally, key, 200, 3, skill)
+                    runtime.buff(ally, key, 200 + mount_bonus(attacker, skill), 3, skill)
+            if skill in (350,351) and (extra := mount_bonus(attacker, skill)):
+                runtime.buff(ally, 'mount_human_practice' if skill == 350 else 'mount_immortal_practice', extra, 2, skill)
     if rule.get('damage_share'):
         targets[0]['role_damage_share'] = dict(source=attacker['id'], percent=300, until=runtime.round + 2)
     if skill == JIUTIAN:
@@ -653,7 +658,7 @@ def cast(runtime, game, attacker, target_id, skill):
     if rule.get('remove_buff'):
         key = 'defense' if rule['remove_buff'] == 'defense' else 'initiative'
         for enemy in targets:
-            if runtime.rng.randrange(1000) >= 700:
+            if runtime.rng.randrange(1000) >= 700 + mount_bonus(attacker, skill, 10):
                 runtime.out.append(nums(2144, enemy['id']))
                 continue
             for buff in list(enemy.get('role_buffs', [])):
@@ -662,8 +667,9 @@ def cast(runtime, game, attacker, target_id, skill):
                     enemy['role_buffs'].remove(buff)
     if rule.get('seal_to_faint'):
         for enemy in targets:
-            if 'seal' in enemy.get('controls', {}) and runtime.rng.randrange(1000) < 600:
+            if 'seal' in enemy.get('controls', {}) and runtime.rng.randrange(1000) < 600 + mount_bonus(attacker, skill, 10):
                 enemy['controls'].pop('seal')
+                runtime.summary.control(attacker,enemy)
                 enemy['controls']['faint'] = runtime.round + 1
                 runtime.out.append(nums(2138, enemy['id'], 38))
                 runtime.out.append(nums(2130, enemy['id'], 36, 0))
@@ -737,9 +743,9 @@ def lethal_guard(runtime, defender, amount):
 def after_damage(runtime, attacker, defender, actual, family):
     if actual <= 0:
         return
-    if has(attacker, 310) and family == 'physical' and runtime.rng.randrange(1000) < 400:
+    if has(attacker, 310) and family == 'physical' and runtime.rng.randrange(1000) < 400 + mount_bonus(attacker, 310, 10):
         runtime.buff(defender, 'initiative', -100, 2, 310)
-    if has(attacker, 311) and family == 'physical' and runtime.rng.randrange(1000) < 400:
+    if has(attacker, 311) and family == 'physical' and runtime.rng.randrange(1000) < 400 + mount_bonus(attacker, 311, 10):
         runtime.buff(defender, 'defense', -200, 3, 311)
         runtime.buff(defender, 'PhyAbsorbDegree', -105, 3, 311)
     if family == 'physical':
@@ -747,16 +753,16 @@ def after_damage(runtime, attacker, defender, actual, family):
         if recovery_skill is not None:
             if recovery_skill.get('grade',0)>0:
                 scale=stunt_scale(attacker,312)
-                chance=756+5209*scale//10000
+                chance=756+5209*scale//10000+mount_bonus(attacker,312,100)
                 heal=880+3920*scale//10000
                 if runtime.rng.randrange(10000)<chance:
                     runtime.heal(attacker,attacker,attacker['hpmax']*heal//10000)
-            elif runtime.rng.randrange(1000) < 400:
+            elif runtime.rng.randrange(1000) < 400 + mount_bonus(attacker,312,10):
                 runtime.heal(attacker, attacker, actual // 4)
-    if has(attacker, 314) and family == 'physical' and runtime.rng.randrange(1000) < 400:
+    if has(attacker, 314) and family == 'physical' and runtime.rng.randrange(1000) < 400 + mount_bonus(attacker, 314, 10):
         for key in ('ReSeal', 'ReDisorder', 'ReFaint'):
             runtime.buff(defender, key, -100, 3, 314)
-    if has(attacker, 4635) and family == 'physical' and runtime.rng.randrange(1000) < 596:
+    if has(attacker, 4635) and family == 'physical' and runtime.rng.randrange(1000) < 596 + mount_bonus(attacker, 4635, 10):
         runtime.buff(defender, 'defense', -693, 5, 4635)
         runtime.buff(defender, 'PhyAbsorbDegree', -105, 5, 4635)
     if has(attacker, 4548) and family == 'physical' and runtime.rng.randrange(1000) < 400:
@@ -866,7 +872,7 @@ def end_round(runtime, fighter):
 def death_effect(runtime, attacker, victim, skill):
     if skill==4001:
         from native946_guardian_reactions import RULES, chance
-        if victim.get('role_last_damage_family') in ('poison','pure_poison') or not chance(runtime,skill):return False
+        if victim.get('role_last_damage_family') in ('poison','pure_poison') or not chance(runtime,skill,extra=mount_bonus(victim,skill,10)):return False
         restored=runtime.revive(victim,victim,victim['hpmax']*RULES[skill]['recovery_percent']//100)
         if restored:victim.setdefault('innate_death_used',[]).append(skill)
         return restored
@@ -887,11 +893,11 @@ def death_effect(runtime, attacker, victim, skill):
         entry=next((row for row in victim.get('innate_skills',()) if row['stunt_id']==334),{})
         if entry.get('grade',0)>0:
             scale=stunt_scale(victim,334)
-            chance=1500+2041*scale//10000
+            chance=1500+2041*scale//10000+mount_bonus(victim,skill,100)
             recovery=2500+4401*scale//10000
             if runtime.rng.randrange(10000)<chance:
                 return runtime.revive(victim,victim,victim['hpmax']*recovery//10000)
-        elif runtime.rng.randrange(1000) < 400:
+        elif runtime.rng.randrange(1000) < 400 + mount_bonus(victim,skill,10):
             return runtime.revive(victim, victim, victim['hpmax'])
     if skill == 349:
         if runtime.rng.randrange(1000) < 400:

@@ -49,8 +49,12 @@ class GrowthBattleTests(unittest.TestCase):
 
     def test_native_icon_is_added_once_and_opens_growth_panel(self):
         header = packet(1206, [], [])
+        from native946_new_guardian_lottery import active
+        from native946_server_benefits import menu_icons
+        from time import time
+        icons=[95,17,72,83,125]+([97] if active() else [])+list(menu_icons(time()))
         expected = packet(1206, [("array", "number"), ("array", "number"), ("array", "string")],
-                          [[95, 17, 72, 83, 125], [0]*5, [""]*5])
+                          [icons, [0]*len(icons), [""]*len(icons)])
         self.assertEqual([reply for reply in self.entered if reply.startswith(header)], [expected])
         self.assertEqual(GrowthBattle(self.game.gameplay).entry_packets(), ())
         self.game.gameplay.growth_battle_icon_version = 2

@@ -25,6 +25,14 @@ def reload_modules():
     reload(native946_fashion_shop)
     import native946_gameplay, native946_progression, native946_codec, native946_summons,native946_game_login,native946_map
     reload(native946_codec)
+    import native946_client_reports, native946_guardian_flash
+    reload(native946_client_reports)
+    import native946_observed_requests
+    reload(native946_observed_requests)
+    import native946_local_queries, native946_fashion_compose
+    reload(native946_local_queries)
+    reload(native946_fashion_compose)
+    reload(native946_guardian_flash)
     import native946_classified_mall
     reload(native946_classified_mall)
     import native946_refinement, native946_stellar_refinement, native946_gear_enhancements, native946_fobao
@@ -116,6 +124,8 @@ def reload_modules():
     reload(native946_timed_npcs)
     reload(native946_npc_quests)
     reload(native946_npc_services)
+    import native946_daily_login_rewards
+    reload(native946_daily_login_rewards)
     reload(native946_dungeons)
     reload(native946_dungeon_routes)
     reload(native946_gameplay)
@@ -148,7 +158,25 @@ def reload_gameplay(database, logins):
         import native946_guardian_chamber, native946_mail, native946_player_market, native946_player_auction
         import native946_gear_enhancements, native946_flight_flags
 
+        from native946_guardian_assist_roster import schema as assist_schema
+        from native946_guild_preferences import schema as repair_limit_schema
+        from native946_achievements import follow_schema
+        from native946_story_comments import schema as story_comment_schema
+        from native946_daily_login_rewards import schema as daily_login_reward_schema
         with transaction(database, write=True) as db:
+            daily_login_reward_schema(db)
+            from native946_realm_membership import schema as membership_schema
+            membership_schema(db)
+            from native946_replays import schema as replay_schema
+            replay_schema(db)
+            from native946_guilds import message_schema
+            message_schema(db)
+            story_comment_schema(db)
+            assist_schema(db)
+            from native946_inventory_recovery import schema as recovery_schema
+            recovery_schema(db)
+            repair_limit_schema(db)
+            follow_schema(db)
             for module in (native946_afei_society, native946_constellations, native946_friends,
                            native946_guardian_chamber, native946_mail, native946_player_market, native946_player_auction,
                            native946_gear_enhancements, native946_flight_flags):

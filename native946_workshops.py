@@ -3,7 +3,7 @@ from pathlib import Path
 from time import monotonic
 import json
 
-REFERENCE_WIRE_VERSION=13
+REFERENCE_WIRE_VERSION=14
 
 from native946_codec import packet
 from native946_codec import text_notice
@@ -24,6 +24,8 @@ FLAG_VIM = 850
 
 
 def schema(db):
+    from native946_gathering import schema as gathering_schema
+    gathering_schema(db)
     db.executescript('''CREATE TABLE IF NOT EXISTS native_workshops (
       character_id INTEGER NOT NULL REFERENCES characters(id),
       workshop_id INTEGER NOT NULL CHECK(workshop_id BETWEEN 1 AND 7),
@@ -107,6 +109,7 @@ class Workshops:
             from native946_sanjie_workshop import available
             if available(self.g, wid):
                 choices.append(('仙族三界套装升级（本机）', dict(kind='workshop', op='sanjie_menu', wid=wid)))
+            choices.append(('查看作坊装备图鉴',dict(kind='workshop',op='atlas',wid=wid)))
             return self._menu(npc['npc_id'],row['description'],choices)
         giver=task_giver(npc)
         if giver:
@@ -156,6 +159,8 @@ class Workshops:
                 text+='#r#r当前任务链每环获得通宝，满300环才有额外物品奖励。额外物品品质与累计提交物品价值有关。'
             return self.tip(giver['name'],text+'#r#r当前暂不能领取，尚未开放任务结算。')
         wid=action['wid'];row=DATA['workshops'][str(wid)]
+        if action['op']=='atlas':
+            return packet(1183,['string'],['dlg_npc_chat']),packet(3993,['string'],['dlg_equip_tujian_panel'])
         if action['op'].startswith('sanjie_'):
             from native946_npc_services import NpcServices
             from native946_sanjie_workshop import workshop_menu

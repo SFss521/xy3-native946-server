@@ -68,7 +68,7 @@ def item_score(db, item_id, item_type):
     return score
 
 
-def total(db, pet):
+def equipment_score(db, pet):
     from native946_guardian_equipment import equipped_items
     from native946_guardian_jade import equipped_jades,stones
     sid=pet['id']
@@ -80,9 +80,12 @@ def total(db, pet):
     stone_score=(sum(rules['points_per_old_stone'] for kind in stones(db,sid,0).values() if kind)
                  +sum(rules['points_per_star_stone'] for kind in stones(db,sid,1).values() if kind)
                  if 'native_guardian_stones' in names else 0)
-    return (base_score(pet) + skill_score(db, pet)
-            + sum(item_score(db, row['id'], row['type'])
+    return (sum(item_score(db, row['id'], row['type'])
                   for row in equipped_items(db, pet['character_id'], sid)) + jade_score + stone_score)
+
+
+def total(db, pet):
+    return base_score(pet) + skill_score(db, pet) + equipment_score(db, pet)
 
 
 def highest_score(db, cid):

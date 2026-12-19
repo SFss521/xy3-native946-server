@@ -23,11 +23,19 @@ def schema(db):
         id INTEGER PRIMARY KEY AUTOINCREMENT, owner INTEGER NOT NULL REFERENCES native_afei_shops(owner) ON DELETE CASCADE,
         kind INTEGER NOT NULL, quantity INTEGER NOT NULL CHECK(quantity>0), price INTEGER NOT NULL CHECK(price>0))''')
     db.execute('CREATE INDEX IF NOT EXISTS native_afei_shop_goods_owner ON native_afei_shop_goods(owner,id)')
+    from native946_counter_pages import schema as page_schema
+    page_schema(db,1)
+    from native946_counter_queries import schema as counter_schema
+    counter_schema(db)
+    from native946_shop_transfers import schema as shop_transfer_schema
+    shop_transfer_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS native_afei_marriage (
         character_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
         partner INTEGER NOT NULL UNIQUE REFERENCES characters(id) ON DELETE CASCADE,
         title TEXT NOT NULL, since INTEGER NOT NULL,
         CHECK(character_id<>partner))''')
+    from native946_wedding import schema as wedding_schema
+    wedding_schema(db)
 
 
 def spend_cash(db, cid, amount):
@@ -99,7 +107,10 @@ class Chamber:
     def root(self):
         if self.is_remote():
             return self.menu('远程商会', [('查看在售物品', dict(op='browse', page=0)),
-                                           ('守护商铺', dict(op='guardian'))])
+                                           ('守护商铺', dict(op='guardian')),
+                                           ('打开物品柜台列表',dict(op='native_item_browse')),
+                                           ('搜索商会寄售货架',dict(op='newshop')),
+                                           ('分类搜索物品和守护商铺',dict(op='counter_search'))])
         with self.p.transaction(write=False) as db:
             shop = db.execute('SELECT * FROM native_afei_shops WHERE owner=?', (self.p.cid,)).fetchone()
         choices = [('查看在售物品', dict(op='browse', page=0))]
@@ -115,6 +126,13 @@ class Chamber:
                 ('提取商铺收入', dict(op='withdraw')),
             ])
         choices.append(('守护商铺', dict(op='guardian')))
+        choices.append(('打开物品柜台列表',dict(op='native_item_browse')))
+        choices.append(('原版商铺开设窗口',dict(op='native_item_open')))
+        if shop:
+            choices.append(('管理物品柜台、名称及运营资金',dict(op='native_item_owner')))
+        choices.append(('商会寄售与商品搜索',dict(op='newshop')))
+        choices.append(('分类搜索物品和守护商铺',dict(op='counter_search')))
+        choices.append(('整店转让与选购',dict(op='business_root')))
         return self.menu(text, choices)
 
     def paging(self, choices, op, page, total):
@@ -151,7 +169,7 @@ class Chamber:
                               'JOIN characters c ON c.id=g.owner WHERE '+filter_sql+' ORDER BY g.id DESC LIMIT ? OFFSET ?',
                               (self.p.cid, LIST_PAGE, page*LIST_PAGE)).fetchall()
         choices = [(f"{DATA['items'][str(r['kind'])]['name']}×{r['quantity']}，{r['price']}现金（{r['name']}）",
-                    dict(op='withdraw_good' if op=='own' else 'buy', listing=r['id'])) for r in rows]
+                    dict(op='withdraw_good' if op=='own' else 'buy', listing=r['id'],quantity=r['quantity'],price=r['price'])) for r in rows]
         headline = '点击撤回相应商品。' if op == 'own' else '点击购买整格商品，价格为总价。'
         return self.menu(headline if rows else '这一页暂无商品。',self.paging(choices,op,page,total))
 
@@ -165,7 +183,23 @@ class Chamber:
         from native946_trade import Trade
 
         op = action['op']
-        self.validate_access(nid, op, {'root','browse','buy','guardian'})
+        self.validate_access(nid, op, {'root','browse','buy','guardian','native_item_browse','newshop','counter_search'})
+        if op.startswith('business_'):
+            from native946_shop_transfers import dialogue
+            return dialogue(self,action)
+        if op=='counter_search':
+            from native946_item_chamber import new_session
+            new_session(self.g,'browse')
+            return CLOSE,packet(1804,[],[])
+        if op=='guardian_owner':
+            from native946_guardian_chamber import GuardianChamber
+            return GuardianChamber(self.g).execute(nid,dict(op='native_description'))
+        if op=='newshop':
+            from native946_chamber_market import open_window
+            return open_window(self.g,self.is_remote())
+        if op in ('native_item_open','native_item_owner','native_item_browse'):
+            from native946_item_chamber import enter
+            return enter(self.g,op)
         if op == 'guardian':
             from native946_guardian_chamber import GuardianChamber
             return GuardianChamber(self.g).root()
@@ -183,6 +217,9 @@ class Chamber:
         with self.p.transaction() as db:
             cid = self.p.cid
             shop = db.execute('SELECT * FROM native_afei_shops WHERE owner=?',(cid,)).fetchone()
+            if op in ('post','withdraw_good','withdraw','toggle'):
+                from native946_shop_transfers import editable
+                editable(db,cid,1)
             if op == 'open':
                 if shop:
                     raise ValueError('你已开设物品商铺。')
@@ -196,11 +233,15 @@ class Chamber:
                                  'JOIN native_afei_shops s ON s.owner=g.owner WHERE g.id=?',(action['listing'],)).fetchone()
                 if not row or not row['open'] or row['owner'] == cid:
                     raise ValueError('这件商品已下架、售出或属于自己。')
+                if row['price']!=action.get('price',row['price']) or row['quantity']!=action.get('quantity',row['quantity']):
+                    raise ValueError('商品数量或总价已经变化，请重新打开商会列表。')
                 spend_cash(db,cid,row['price'])
                 if place(db,self.p,row['kind'],row['quantity'],bag_capacity(db,cid)):
                     raise ValueError('背包位置不足。')
                 db.execute('DELETE FROM native_afei_shop_goods WHERE id=?',(row['id'],))
                 db.execute('UPDATE native_afei_shops SET proceeds=proceeds+? WHERE owner=?',(row['price'],row['owner']))
+                from native946_counter_queries import record_sale
+                record_sale(db,row['owner'],1,row['kind'],row['quantity'],cid,row['price'])
                 message = f"购入物品，支付{row['price']}现金。"
             else:
                 if not shop:
@@ -221,7 +262,7 @@ class Chamber:
                         raise ValueError('物品或价格已变化，请重新上架。')
                     if db.execute('SELECT 1 FROM native_equipment WHERE item_id=?',(item['id'],)).fetchone():
                         raise ValueError('带属性实例的装备暂不可上架。')
-                    if db.execute('SELECT count(*) FROM native_afei_shop_goods WHERE owner=?',(cid,)).fetchone()[0]>=12:
+                    if db.execute('SELECT count(*) FROM native_afei_shop_goods WHERE owner=? AND counter=1',(cid,)).fetchone()[0]>=12:
                         raise ValueError('商铺已上架12格，请先撤回或卖出商品。')
                     consume(db,cid,item['id'],item['amount'])
                     db.execute('INSERT INTO native_afei_shop_goods(owner,kind,quantity,price) VALUES(?,?,?,?)',
@@ -244,6 +285,19 @@ class Chamber:
 def spouse(db,cid):
     return db.execute('SELECT m.*,c.name FROM native_afei_marriage m JOIN characters c ON c.id=m.partner WHERE m.character_id=?',
                       (cid,)).fetchone()
+
+
+def marry_pair(db, first, second):
+    from native946_dating import celebrate
+    since=int(time())
+    for a,b in ((first,second),(second,first)):
+        role=a.character
+        peer=b.character
+        title=peer['name']+('的夫君' if role['sex']==1 else '的娘子')
+        db.execute('INSERT INTO native_afei_marriage VALUES(?,?,?,?)',(role['id'],peer['id'],title,since))
+        db.execute('INSERT OR IGNORE INTO native_hero_titles(character_id,name,description) VALUES(?,?,?)',
+                   (role['id'],title,'本机婚姻称谓，解除婚姻时收回。'))
+    celebrate(db,(first.progression.cid,second.progression.cid))
 
 
 class Marriage:
@@ -270,7 +324,26 @@ class Marriage:
             permit = ('确认对方请求','accept')
             text += '#r收到'+pending['name']+'的请求。'
         self.g.dialog_actions = [dict(kind='afei_marriage',op=permit[1])] if permit else []
-        return self.g.menu(text,[permit[0]] if permit else (),nid)
+        labels=[permit[0]] if permit else []
+        if service=='agree':
+            text+='#r本服每朵爱情花1玉帛，封圣每日有3朵免费花。收花人下次结婚，每朵可领100经验。每月男女收花榜首、送花榜首获本服一月称谓。'
+            for label,op in [('登记或修改交友资料','register'),('寻找翩翩公子','men'),('寻找窈窕淑女','women'),('一掷千金送花榜','rich'),('领取送花喜庆经验','claim')]:
+                self.g.dialog_actions.append(dict(kind='dating',op=op))
+                labels.append(label)
+        def offer(label,op):
+            labels.append(label)
+            self.g.dialog_actions.append(dict(kind='wedding',op=op))
+        if service=='marry' and not record:
+            text+=f'#r鱼雁传情须一转100级。双方接受婚约后，各带相思阁信物宣誓，男方支付{MARRY_CASH}现金。'
+            if self.g.character['sex']==1:offer('写鱼雁情书','write')
+            offer('举行或继续同心锁婚礼','rites')
+        if service=='marry' and record:
+            offer('查看新婚指南及婚宴去处','guide')
+            if self.g.character['sex']==2:offer('领取月老礼盒（每位新娘限一次）','gift')
+        if service=='agree' and record:
+            text+=f'#r解除同心锁需双方到场，先确认的一方支付{DIVORCE_CASH}现金。'
+            offer('双方协议解除同心锁','divorce')
+        return self.g.menu(text,labels,nid)
 
     def pair(self, other=None):
         g = self.g
@@ -321,12 +394,7 @@ class Marriage:
                 self.validate_pair(db,cid,other,service)
                 spend_cash(db,other,MARRY_CASH if service=='marry' else DIVORCE_CASH)
                 if service == 'marry':
-                    for a,b in [(g,partner),(partner,g)]:
-                        role=a.character;peer=b.character
-                        title=peer['name']+('的夫君' if role['sex']==1 else '的娘子')
-                        db.execute('INSERT INTO native_afei_marriage VALUES(?,?,?,?)',(role['id'],peer['id'],title,int(time())))
-                        db.execute('INSERT OR IGNORE INTO native_hero_titles(character_id,name,description) VALUES(?,?,?)',
-                                   (role['id'],title,'本机婚姻称谓，解除婚姻时收回。'))
+                    marry_pair(db,g,partner)
                     message='双方已结婚，称谓已发放。'
                 else:
                     self.clear(db,cid,other)

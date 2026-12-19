@@ -42,6 +42,16 @@ for _kind,_meta in CRAFT_ITEMS.items():
 for _kind,_meta in equipment.DATA['reward_metadata'].items():DATA['items'].setdefault(_kind,_meta)
 from native946_guardian_acquisition import ITEMS as GUARDIAN_ACQUISITION_ITEMS
 DATA['items'].update(GUARDIAN_ACQUISITION_ITEMS)
+from native946_guardian_merit import ITEMS as MERIT_ITEMS
+DATA['items'].update(MERIT_ITEMS)
+from native946_guardian_xp_forge import ITEMS as GUARDIAN_XP_PILL_ITEMS, schema as guardian_xp_pill_schema
+for _kind, _meta in GUARDIAN_XP_PILL_ITEMS.items():
+    DATA['items'].setdefault(_kind, _meta)
+for _kind,_meta in json.loads(Path(__file__).with_name('native946_liunian_tower_data.json').read_text('utf8'))['Items'].items():
+    DATA['items'].setdefault(_kind,_meta)
+from native946_gathering import ITEMS as GATHERED_MATERIALS
+for _kind,_meta in GATHERED_MATERIALS.items():
+    DATA['items'].setdefault(_kind,{k:_meta[k] for k in ('name','desc','icon','max_stack')})
 from native946_anniversary_cards import ITEMS as ANNIVERSARY_CARD_ITEMS
 DATA['items'].update(ANNIVERSARY_CARD_ITEMS)
 from native946_campaign import DATA as CAMPAIGN_DATA
@@ -55,6 +65,12 @@ from native946_shops import ITEMS as SHOP_ITEMS, DATA as SHOP_DATA
 for _kind,_meta in SHOP_ITEMS.items():DATA['items'].setdefault(_kind,_meta)
 from native946_flight_flags import ITEMS as FLIGHT_FLAG_ITEMS
 DATA['items'].update(FLIGHT_FLAG_ITEMS)
+from native946_fashion_compose import VOUCHER_ITEMS
+DATA['items'].update(VOUCHER_ITEMS)
+for _kind,_meta in json.loads(Path(__file__).with_name('native946_trial_gift_data.json').read_text('utf8'))['items'].items():DATA['items'].setdefault(_kind,_meta)
+for _kind,_meta in json.loads(Path(__file__).with_name('native946_battle_pass_data.json').read_text('utf8'))['items'].items():DATA['items'].setdefault(_kind,_meta)
+from native946_fashion_colors import DATA as _garment_color_data
+for _kind,_meta in _garment_color_data['materials'].items():DATA['items'].setdefault(_kind,_meta)
 from native946_reserve_food import FOODS as RESERVE_FOODS, RESOURCES as RESERVE_RESOURCES
 for _kind, (_name, _icon, _resource, _level, _points) in RESERVE_FOODS.items():
     DATA['items'].setdefault(str(_kind), dict(name=_name, icon=_icon, max_stack=30,
@@ -63,6 +79,8 @@ from native946_newbie_rewards import ITEMS as NEWBIE_AWARD_ITEMS
 DATA['items'].update(NEWBIE_AWARD_ITEMS)
 _growth_equipment = json.loads(Path(__file__).with_name('native946_growth_battle_data.json').read_text('utf8'))
 DATA['items'].update(_growth_equipment['first_charge']['equipment'])
+from native946_daily_contracts import ITEMS as DAILY_CONTRACT_ITEMS
+DATA['items'].update(DAILY_CONTRACT_ITEMS)
 QUEST_ID = 910001
 QUEST_NAME = '初试身手'
 # Base recovery values from the 946 item descriptions.
@@ -131,8 +149,9 @@ GEAR = {5000: (1, {'defense': 2}), 5003: (3, {'hpmax':20, 'defense':3}),
 SKILLS = {6100: {'level': 1, 'mana': 8, 'cast_id': DATA['skills']['6100']['cast_id']},
           6101: {'level': 2, 'mana': 12, 'cast_id': DATA['skills']['6101']['cast_id']}}
 from native946_role_battle import DATA as ROLE_COMBAT_DATA, LIULI_LAMP, NIUDAO_XIAOSHI
-from native946_role_artifacts import ACTIVE_PAGE as ACTIVE_ARTIFACT_PAGE, STORAGE_PAGE as ARTIFACT_STORAGE_PAGE, MODERN_ARTIFACTS
+from native946_role_artifacts import ACTIVE_PAGE as ACTIVE_ARTIFACT_PAGE, STORAGE_PAGE as ARTIFACT_STORAGE_PAGE, ALL_ARTIFACTS, MODERN_ARTIFACTS, LEGACY_ARTIFACTS
 DATA['items'].update({str(kind): row for kind, row in MODERN_ARTIFACTS.items()})
+for _kind,_meta in LEGACY_ARTIFACTS.items():DATA['items'].setdefault(str(_kind),_meta)
 for _sid,_profile in ROLE_COMBAT_DATA['profiles'].items():
     if _profile['source'] != 'starter':
         SKILLS.setdefault(int(_sid),_profile)
@@ -167,6 +186,11 @@ def lua_data(value):
     raise ValueError('Unsupported local task data')
 
 
+def cultivation_evaluation(levels):
+    # Classic 3.0.945 adds four evaluation points per battle-secret level.
+    return 4 * sum(levels)
+
+
 class Progression:
     def __init__(self, database, owner, character_id):
         self.database, self.owner, self.cid = database, owner, character_id
@@ -188,6 +212,7 @@ class Progression:
         with self.transaction(write=False) as db:
             ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN "
                              "('legacy_neidan','legacy_neidan_items','legacy_neidan_test_grants','cultivation_state','skill_shortcuts')").fetchone()[0]==5
+            if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='trigger' AND name IN ('chamber_escrow_DELETE','chamber_escrow_UPDATE')").fetchone()[0]==2
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='npc_bank_accounts'").fetchone())
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_pawn_tickets'").fetchone())
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_shop_orders'").fetchone())
@@ -203,16 +228,18 @@ class Progression:
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN "
                                      "('native_refinement','native_refinement_vigor','native_fashion_strength',"
                                      "'native_gear_sockets','native_jing_gem_levels','native_guardian_ornament_refinement',"
-                                     "'native_guardian_ornament_coins')").fetchone()[0]==7
+                                     "'native_guardian_ornament_coins','native_fairy_vessels')").fetchone()[0]==8
             if ready:ready='gem_level' in {r[1] for r in db.execute('PRAGMA table_info(native_gear_sockets)')}
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='native_gear_enhancements' AND type='table'").fetchone())
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_inventory_state'").fetchone())
             if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_flight_flags'").fetchone())
-            if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_temp_loot_expiry'").fetchone())
+            if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_guardian_xp_pills'").fetchone())
+            if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_temp_loot_expiry','native_discarded_supplies')").fetchone()[0]==2
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_object_locks','native_inventory_security')").fetchone()[0]==2
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_equipment_plans','native_equipment_plan_state','native_equipment_attribute_sets','native_equipment_active_attributes','native_transform_levels','native_transform_cards','native_transform_slots','native_transform_state','native_fish_state','native_fishing_casts','native_temporary_glyphs','native_glyph_item_levels')").fetchone()[0]==12
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_hero_page_state','native_point_plans','native_hero_resist_groups','native_hero_resist_levels','native_hero_resist_daily','native_hero_titles','native_hero_title_state','native_hero_extra_attributes','native_hero_food_uses')").fetchone()[0]==9
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_role_system_state','native_role_system_events','native_medals','native_match_follows','native_match_results','native_match_likes','native_coc_buildings','native_babies','native_official_posts','native_coc_knights','native_coc_alliances','native_coc_alliance_members','native_coc_alliance_invites')").fetchone()[0]==13
+            if ready:ready=bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='native_benefit_track_level'").fetchone())
             if ready:ready='result' in {r[1] for r in db.execute('PRAGMA table_info(native_craft_orders)')}
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN "
                                      "('native_npc_quests','native_school_supply_tasks','native_school_quest_details',"
@@ -259,7 +286,11 @@ class Progression:
                   character_id INTEGER NOT NULL, battle_id TEXT NOT NULL,
                   PRIMARY KEY(character_id,battle_id));
             ''')
+            from native946_chamber_market import schema as chamber_market_schema
+            chamber_market_schema(db)
             training.schema(db)
+            from native946_benefit_ranks import schema as benefit_rank_schema
+            benefit_rank_schema(db)
             legacy_neidan.schema(db)
             npc_services.schema(db)
             cosmetic_schema(db)
@@ -269,6 +300,7 @@ class Progression:
             inventory_controls.schema(db)
             from native946_flight_flags import schema as flag_schema
             flag_schema(db)
+            guardian_xp_pill_schema(db)
             from native946_tasks import schema as task_schema
             task_schema(db)
             from native946_npc_quests import schema as npc_quest_schema
@@ -387,9 +419,9 @@ class Progression:
         visible_pages=(*inventory_controls.EQUIP_PAGES,*bag_pages(db,self.cid,True),*guardian_pages,*range(25,30),*range(5800,5816),*range(7000,7004),*range(7100,7104),*baby_pages(db,self.cid))
         items=[dict(r) for r in db.execute(
             'SELECT * FROM inventory WHERE character_id=? AND (page IN ('+','.join('?' for _ in visible_pages)+
-            ') OR (page IN (?,?) AND type IN ('+','.join('?' for _ in MODERN_ARTIFACTS)+
+            ') OR (page IN (?,?) AND type IN ('+','.join('?' for _ in ALL_ARTIFACTS)+
             ')) OR (page=? AND type IN (?,?))) ORDER BY id',
-            (self.cid,*visible_pages,ACTIVE_ARTIFACT_PAGE,ARTIFACT_STORAGE_PAGE,*MODERN_ARTIFACTS,
+            (self.cid,*visible_pages,ACTIVE_ARTIFACT_PAGE,ARTIFACT_STORAGE_PAGE,*ALL_ARTIFACTS,
              TOKEN_PAGE,*TOKEN_ITEM_TYPES))]
         from native946_inventory_locks import records as item_locks
         locks=item_locks(db,self.cid)
@@ -460,6 +492,14 @@ class Progression:
         row['cultivation_state']=training.state(db,self.cid)
         from native946_task_chain import active as active_chain
         row['task_chain']=active_chain(db,self.cid)
+        from native946_palace_errand import progress as palace_progress
+        row['palace_errand']=palace_progress(db,self.cid).get('task')
+        from native946_trade_run import progress as trade_run_progress
+        row['trade_run']=trade_run_progress(db,self.cid)
+        from native946_escort_daily import progress as escort_progress
+        from native946_xiliang_bounty import current as bounty_task
+        row['escort_daily']=escort_progress(db,self.cid)
+        row['xiliang_bounty']=bounty_task(db,self.cid)
         for stage in ('rebirth','ascension','sanctification'):row[stage]=row['cultivation_state'][stage]
         row.update(hero_stats(row))
         base_hp=row['hpmax']
@@ -510,8 +550,11 @@ class Progression:
         from native946_role_battle import snapshot as battle_effects
         row.update(battle_effects(db,self.cid))
         for name,skill in (('绝情鞭',128),('金箍儿',131)):
-            if row['role_artifacts'].get(name):row['skills'].setdefault(skill,1)
-        if lamp_level:=row['role_artifacts']['琉璃灯']:row['skills'][LIULI_LAMP]=lamp_level
+            if row['role_artifacts'].get(name):row['skills'][skill]=row['role_artifacts'][name]
+        from native946_artifact_combat import ARTIFACTS, PASSIVES
+        for sid,artifact in ARTIFACTS.items():
+            level=row['role_artifacts'].get(artifact['name'])
+            if level and sid not in PASSIVES:row['skills'][sid]=level
         from native946_role_battle import current_vim
         row['vim']=current_vim(role_state(db,self.cid,'tianji',{}))
         from native946_role_battle import vim_limit
@@ -603,7 +646,10 @@ class Progression:
         with self.transaction() as db:
             if skill is None:db.execute('DELETE FROM skill_shortcuts WHERE character_id=? AND slot=?',(self.cid,slot))
             else:
-                if skill in FLIGHT_STUNTS.values():
+                from native946_battle_plans import ICONS,icon_slot
+                if skill in ICONS:
+                    learned=bool(icon_slot(db,self.cid,skill))
+                elif skill in FLIGHT_STUNTS.values():
                     learned = skill == flight_stunt_id(school(db, self.cid))
                 else:
                     learned = db.execute('SELECT 1 FROM learned_skills WHERE character_id=? AND skill_id=?',
@@ -654,7 +700,12 @@ class Progression:
                     page, slot = self._free_bag_slot(db, (page,), full_message='该物品栏已放满。')
             if {page, item['page']} & {ACTIVE_ARTIFACT_PAGE, ARTIFACT_STORAGE_PAGE}:
                 from native946_role_artifacts import move_artifact
-                return move_artifact(db,self.cid,item,page,slot,bag_destinations,bag_sources)
+                move_artifact(db,self.cid,item,page,slot,bag_destinations,bag_sources)
+                if ACTIVE_ARTIFACT_PAGE in (page,item['page']):
+                    after=self._snapshot(db)
+                    db.execute('UPDATE progression SET hp=min(hp,?),mp=min(mp,?) WHERE character_id=?',
+                               (after['hpmax'],after['mpmax'],self.cid))
+                return
             from native946_fishing import PAGES as FISH_PAGES,validate_position
             from native946_role_baby_tools import pages as baby_pages,validate_position as validate_baby_position
             children=baby_pages(db,self.cid)
@@ -847,19 +898,24 @@ class Progression:
             qicon=current_portrait(db,self.cid);fashion=fashion_score(db,self.cid);fish_bags=capacity(db,self.cid);visual=appearance(db,self.cid);shape=visual['shape'];frame=current_frame(db,self.cid);point_plan=active_plan(db,self.cid)
             zhenqi = talents(db, self.cid)['zhenqi']
             time_credit=liuguang_balance(db,self.cid)
+            from native946_guardian_merit import ledger as mentor_ledger
+            merit=mentor_ledger(db,self.cid)['points']
             equip_score=equipped_total(db,self.cid,s,GEAR)
             summon_score=highest_score(db,self.cid)
             guardian_capacity=summon_limit(db,self.cid)
+            from native946_legacy_transform import album, stamina
+            legacy_record=album(db,self.cid)
+            legacy_stamina={'Tili':stamina(legacy_record,int(time()))} if 'stamina' in legacy_record else {}
         # The classic 3.0.945 notice adds four evaluation points per battle-secret level.
         # The native Battle Secret tab sends 3420/3421 and stores these levels in cultivated_skills.
-        evaluate = 4 * sum(s['cultivation_levels'].values())
+        evaluate = cultivation_evaluation(s['cultivation_levels'].values())
         cost = level_up_cost(s['level'],s['level']+1,cultivation=s)
-        return {'Grade':s['level'],'Exp':s['experience'],'ExpNext':cost,'Cash':s['gold'],'Account':s['bank_balance'],'Point':s['points'],'Vim':s.get('vim',300),'VimMax':s.get('vim_max',300),'Energy':s['energy'],
+        return {**legacy_stamina,'Grade':s['level'],'Exp':s['experience'],'ExpNext':cost,'Cash':s['gold'],'Account':s['bank_balance'],'Point':s['points'],'Vim':s.get('vim',300),'VimMax':s.get('vim_max',300),'Energy':s['energy'],
                 'Cor':s['cor'],'Mag':s['mag'],'Str':s['strength'],'Spe':s['speed'],'Hp':s['hp'],'HpMin':s['hpmax'],
                 'HpMax':s['hpmax'],'Mp':s['mp'],'MpMin':s['mpmax'],'MpMax':s['mpmax'],'AttAll':s['attack'],
                 'DodAll':s['initiative'],'School':s.get('school',0),'FlyLevel':s.get('flight_level',0),'Jing':s.get('jing_stage',0),'Evaluate':evaluate,'EquipScore':equip_score,
                 'SummonScore':summon_score,
-                'AccumulationFund':s['cultivation_state']['tongbao'], 'ZhenQi':zhenqi, 'TimeCredit':time_credit,
+                'AccumulationFund':s['cultivation_state']['tongbao'], 'ZhenQi':zhenqi, 'TimeCredit':time_credit,'Gongde':merit,
                 'Rei':s['cultivation_state']['rebirth'],'Fly':s['cultivation_state']['ascension'],
                 'Feng':s['cultivation_state']['sanctification'],'ExpandSummonRoom':guardian_capacity,
                 'QIcon':qicon,'FashionScore':fashion,'Shape':shape,'IconFrame':frame,'ActPointScheme':point_plan,'TitleStyle':visual.get('title_style',0),
@@ -890,13 +946,15 @@ class Progression:
         from native946_temp_inventory import PAGE as TEMP_PAGE
 
         metadata = legacy_neidan.item_metadata_batch(db, self.cid) if any(i['type']==6052 for i in items) else {}
+        dated={row[0] for row in db.execute('SELECT e.item_id FROM cosmetic_expiry e JOIN inventory i ON i.id=e.item_id '
+                                             'WHERE i.character_id=? AND e.expires<>0',(self.cid,))} if items else set()
         records = []
         for i in items:
             meta = metadata.get(i['id']) or DATA['items'][str(i['type'])]
             wire_type,icon=SANJIE_KIT_WIRE_ITEMS.get(i['type'],(i['type'],meta['icon']))
             records.append(dict(id=i['id'], type=wire_type, page=i['page'], grid=i['slot'], amount=i['amount'],
                 name=meta['name'], icon=icon,
-                can_trade=int(i['page'] != TEMP_PAGE and (i['type'] in JING_TRADEABLE or i['type'] in PLAIN_TRADEABLE)),
+                can_trade=int(i['page'] != TEMP_PAGE and i['id'] not in dated and (i['type'] in JING_TRADEABLE or i['type'] in PLAIN_TRADEABLE)),
                 lock=i.get('lock',0), lock_block_time=i.get('lock_block_time',0)))
         return records
 
@@ -967,9 +1025,14 @@ class Progression:
             self._known_item_positions={**{iid:place for iid,place in previous.items() if iid not in item_ids},**positions}
         return tuple(messages)
 
-    def item_description(self,item_id,*,include_storage=False,include_pawn=False,carve_preview=None):
+    def item_description(self,item_id,*,include_storage=False,include_pawn=False,carve_preview=None,profile=False,rank_board=None,chat_record=None):
         snapshot=self.snapshot()
         item=next((i for i in snapshot['items'] if i['id']==item_id),None)
+        if profile:
+            from native946_cosmetics import WEAR_PAGE
+            visible=(snapshot['equipment_page'],) if rank_board is not None else (snapshot['equipment_page'],WEAR_PAGE)
+            if item is None or item['page'] not in visible:
+                raise ValueError('所选物品不在本人当前展示的装备栏。')
         if item is None:
             from native946_temp_inventory import PAGE
             from native946_pawnshop import PAGE as PAWN_PAGE
@@ -983,6 +1046,17 @@ class Progression:
         if item['type']==6052:
             with self.transaction(write=False) as db:meta=legacy_neidan.item_metadata(db,item_id) or meta
         desc=meta['desc']
+        from native946_guardian_xp_forge import PRODUCT as GUARDIAN_XP_PILL, product_experience
+        if item['type']==GUARDIAN_XP_PILL:
+            with self.transaction(write=False) as db:
+                experience=product_experience(db,item_id)
+            if experience is not None:
+                desc+=f'#r【守护经验】{experience}#r【不可交易】'
+        if item['type']==6122:
+            from native946_fairy_spirit import MAXIMUM,content
+            with self.transaction(write=False) as db:
+                grade,points=content(db,item_id)
+            desc+=f'#r{grade}阶仙器灵气　{points}/{MAXIMUM[grade]}' if grade else '#r尚未灌入仙器灵气。'
         from native946_flight_flags import FLAGS, label
         if item['type'] in FLAGS:
             with self.transaction(write=False) as db:
@@ -1029,6 +1103,10 @@ class Progression:
             strength=fashion_level(db,self.cid,item_id)
             gems=socket_properties(db,item_id)
             ornament=ornament_tooltip(db,item_id) if equipment.COMPLETION['guardians'].get(str(item['type']),{}).get('summon') else ''
+            from native946_guardian_furnace import eligible as trainable_guardian_gear,experience as guardian_dao,PER_RANK
+            if trainable_guardian_gear(item['type']):
+                dao=guardian_dao(db,item_id)
+                desc+=f'#r#Y守护法宝道行#n {dao}（{1+dao//PER_RANK}段），本服基础数值增幅{2*(dao//PER_RANK)}%。'
             guardian_score=guardian_item_score(db,item_id,item['type'])
             lvfeng_detail = lvfeng_item_detail(db, item)
             from native946_gear_enhancements import lines as enhancement_lines
@@ -1067,6 +1145,15 @@ class Progression:
         if not carve and (sanjie_gear or use_note or lvfeng_detail):carve={'ctype':-2}
         # 946 c_new_item_string carries item_record_id and equip_score in
         # positions three and four. Durability belongs in the item text.
+        if chat_record is not None:
+            return (packet(89,['item_info','string','number','number','number','carve_info'],[chat_record,desc,0,score,0,carve]),
+                    packet(92,['item_info','string','number','number','byte','string','number','carve_info'],[chat_record,desc,0,score,0,'',0,carve]))
+        if profile and rank_board is not None:
+            return packet(3731,['number']*4+['string']+['number']*3+['byte','string','carve_info'],
+                          [rank_board,0,self.cid,item_id,desc,0,score,0,0,'',carve])
+        if profile:
+            return packet(3827, ['number']*3+['string']+['number']*3+['byte','string','carve_info'],
+                          [self.cid, 0, item_id, desc, 0, score, 0, 0, '', carve])
         return packet(791,['number','string','number','number','number','number','byte','string','carve_info'],
                       [item_id,desc,0,score,0,0,0,'',carve])
 
@@ -1132,6 +1219,15 @@ class Progression:
         append_task_records(s,trace,listing)
         from native946_task_chain import append_records
         append_records(s.get('task_chain'),trace,listing)
+        from native946_palace_errand import append_records as append_palace
+        append_palace(s.get('palace_errand'),trace,listing)
+        from native946_trade_run import append_records as append_trade_run
+        append_trade_run(s.get('trade_run'),trace,listing)
+        from native946_daily_contracts import append as append_daily_contract
+        from native946_escort_daily import QID as escort_qid, details as escort_details
+        from native946_xiliang_bounty import QID as bounty_qid, details as bounty_details
+        append_daily_contract(escort_qid,escort_details(s.get('escort_daily')),trace,listing)
+        append_daily_contract(bounty_qid,bounty_details(s.get('xiliang_bounty')),trace,listing)
         from native946_campaign import append_records as append_campaign, newbie_trace
         from native946_school_daily import LIVENESS_GUIDE_ID, guide_details
         school_guide = guide_details(s)
@@ -1169,6 +1265,10 @@ class Progression:
         s=self.snapshot()
         from native946_equipment_plans import active_packet
         from native946_hero_page import point_plan_visibility
-        with self.transaction(write=False) as db:plan=active_packet(db,self.cid)
-        return (*self.attribute_packets(s),*self.item_packets(s),inventory_controls.page_packet(s['equipment_page']),
+        from native946_artifact_plans import status as artifact_plan_status
+        with self.transaction(write=False) as db:
+            plan=active_packet(db,self.cid)
+            initial=() if getattr(self,'_artifact_plans_reported',False) else (artifact_plan_status(db,self.cid),)
+        self._artifact_plans_reported=True
+        return (*initial,*self.attribute_packets(s),*self.item_packets(s),inventory_controls.page_packet(s['equipment_page']),
                 plan,point_plan_visibility(s['sanctification']),*self.skill_packets(s=s),*self.task_packets(s))

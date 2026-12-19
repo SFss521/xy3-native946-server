@@ -20,6 +20,8 @@ def take_field(reader, kind):
         return reader.string().decode('gb18030')
     if kind == 'byte':
         return reader.take(1)[0]
+    if kind == 'word':
+        return int.from_bytes(reader.take(2),'little')
     return {name: take_field(reader, field) for name, field in SCHEMAS[kind]}
 
 

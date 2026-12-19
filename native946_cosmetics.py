@@ -10,7 +10,7 @@ from native946_codec import packet
 from native946_codec import text_notice
 from native946_child_fashion import REQUESTS as CHILD_FASHION_REQUESTS
 from native946_classified_mall import DATA as CLASSIFIED_MALL_DATA, REQUESTS as CLASSIFIED_REQUESTS, WRITES as CLASSIFIED_WRITES
-REFERENCE_WIRE_VERSION=9
+REFERENCE_WIRE_VERSION=10
 LOCAL_UNLIMITED_YUBO_ACCOUNTS={'123123123'}
 LOCAL_UNLIMITED_YUBO_BALANCE=2000000000
 
@@ -41,13 +41,17 @@ for _kind,_meta in {**REFINEMENT_DATA['materials'],**REFINEMENT_DATA['fashion_it
 from native946_nice_ids import ITEMS as NICE_ID_ITEMS
 DATA['items'].update(NICE_ID_ITEMS)
 import native946_mall_mounts as _mounts
-if getattr(_mounts,'REFERENCE_WIRE_VERSION',0)<5:
+if getattr(_mounts,'REFERENCE_WIRE_VERSION',0)<7:
     from importlib import reload as _reload
     _reload(_mounts)
 DATA['items'].update(_mounts.ITEMS)
 DATA['goods'][str(_mounts.DYE_MATERIAL)] = {'yubo': _mounts.LOCAL_RULES['dye_yubo']}
 from native946_mall_event_boxes import ITEMS as EVENT_BOX_ITEMS
 for _kind,_meta in EVENT_BOX_ITEMS.items():DATA['items'].setdefault(_kind,_meta)
+import native946_fashion as _fashion
+if getattr(_fashion,'REFERENCE_WIRE_VERSION',0)<3:
+    from importlib import reload as _reload
+    _reload(_fashion)
 from native946_fashion import Fashion,REQUESTS as FASHION_REQUESTS,WRITES as FASHION_WRITES,ITEMS as FASHION_ITEMS,record_use
 DATA['items'].update(FASHION_ITEMS)
 from native946_fashion_shop import FashionShop,DATA as FASHION_SHOP,REQUESTS as SHOP_REQUESTS,WRITES as SHOP_WRITES
@@ -92,8 +96,8 @@ for _kind,_skin in sorted(DATA['skills'].items(),key=lambda v:int(v[0])):
     SKIN_TYPES.setdefault((_skin['SkillId'],_skin['SkinId']),int(_kind))
 PAGES=tuple(range(25,29))+tuple(range(5800,5816))
 WEAR_PAGE=29
-REQUESTS={825,826,827,830,831,833,835,837,838,3128,3663,3665,3667,3668,3669,3670,3671,3672,3679,3685,3689,4823,4824,1033}
-WRITES={826,827,830,835,838,3665,3671,3679,4823,1033}
+REQUESTS={825,826,827,830,831,833,834,835,836,837,838,3128,3663,3664,3665,3666,3667,3668,3669,3670,3671,3672,3679,3685,3689,4823,4824,1033}
+WRITES={826,827,830,835,836,838,3665,3666,3671,3679,4823,1033}
 REQUESTS.update(FASHION_REQUESTS)
 WRITES.update(FASHION_WRITES)
 REQUESTS.update(SHOP_REQUESTS)
@@ -130,7 +134,7 @@ def wallet_balance(db, owner):
     return (LOCAL_UNLIMITED_YUBO_BALANCE if unlimited_yubo(owner) else yubo), coupon
 
 
-def spend_currency(db, owner, currency, cost):
+def spend_currency(db, owner, currency, cost, *, cid=None):
     if currency not in ('yubo', 'coupon') or type(cost) is not int or cost < 0:
         raise ValueError('商城扣费参数无效。')
     if not cost or currency == 'yubo' and unlimited_yubo(owner) and cost <= LOCAL_UNLIMITED_YUBO_BALANCE:
@@ -140,6 +144,9 @@ def spend_currency(db, owner, currency, cost):
     if not db.execute(f'UPDATE mall_account_wallet SET {currency}={currency}-? '
                       f'WHERE owner=? AND {currency}>=?', (cost, owner, cost)).rowcount:
         raise ValueError('福豆不足。' if currency == 'coupon' else '玉帛不足。')
+    if currency=='yubo' and cid is not None:
+        from native946_benefit_ranks import record_spend
+        record_spend(db,cid,cost)
 
 
 def schema(db):
@@ -151,6 +158,8 @@ def schema(db):
         'CREATE TABLE IF NOT EXISTS cosmetic_skins (character_id INTEGER NOT NULL REFERENCES characters(id), skill_id INTEGER NOT NULL, skin_id INTEGER NOT NULL, expires INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(character_id,skill_id,skin_id))',
         'CREATE TABLE IF NOT EXISTS cosmetic_orders (id TEXT PRIMARY KEY, character_id INTEGER NOT NULL REFERENCES characters(id), cost INTEGER NOT NULL, items TEXT NOT NULL, created INTEGER NOT NULL)'
     ]:db.execute(statement)
+    from native946_fashion_colors import schema as color_schema
+    color_schema(db)
     account_wallet_schema(db)
     from native946_mall_uses import schema as use_schema
     use_schema(db)
@@ -199,11 +208,15 @@ def appearance(db,cid):
             meta=DATA['wearables'][str(cosmetic_type(kind,sex))]
             values[fields[meta['kind']]]=meta['value']
     followers={}
-    for row in db.execute('SELECT i.type,e.expires FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.character_id=? AND i.page=29',(cid,)):
+    for row in db.execute('SELECT i.type,coalesce(e.expires,0) expires,d.selected FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id LEFT JOIN native_fashion_colors d ON d.item=i.id WHERE i.character_id=? AND i.page=29',(cid,)):
         meta=DATA['wearables'].get(str(row['type']))
-        if not meta or (row['expires'] and row['expires']<=time()):continue
+        if not meta or (0<row['expires']<=time()):continue
         kind=meta['kind']
-        if kind in fields:values[fields[kind]]=row['type'] if kind=='ENTER_EFFECT' else meta['value']
+        if kind in ('GARMENT_HEAD','GARMENT_CLOTHES','GARMENT_SHOULDER') and row['selected']:
+            from native946_fashion_colors import palette
+            value=row['selected'] if row['selected'] in palette(row['type'],role,sex) else meta['value']
+            values[fields[kind]]=value
+        elif kind in fields:values[fields[kind]]=row['type'] if kind=='ENTER_EFFECT' else meta['value']
         elif kind=='YIRONGDAN':values['shape']=meta['value']
         elif kind=='NISHANG':
             palette=meta['value'].get(str(role),[])
@@ -247,6 +260,9 @@ def appearance(db,cid):
     # wearable takes precedence and removal reveals the stage aura again.
     if not values['halo']:
         values['halo']=101 if values['feng'] else 100 if values['fly'] else 0
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_wedding_parades'").fetchone():
+        from native946_wedding_parade import appearance as parade_appearance
+        parade_appearance(db,cid,values)
     return values
 
 def numeric_table(text):
@@ -351,7 +367,7 @@ class Cosmetics:
         with self.p.transaction(write=False) as db:
             yubo,coupon=self.wallet(db)
             now = time()
-            types = {r['type'] for r in self.items(db) if not r['expires'] or r['expires'] > now}
+            types = {r['type'] for r in self.items(db) if not (0 < r['expires'] <= now)}
             types.update(owned_mount_items(features(db, self.p.cid), DATA['items']))
             owned = mall_owned(types)
         if refresh:return packet(3676,['number']*4+['string'],[yubo,coupon,0,0,lua_data(owned)])
@@ -381,10 +397,12 @@ class Cosmetics:
         # Native common_const.mWAR_EFFECT_TYPE.ENTER_EFFECT = 9.
         return (packet(3832,['number',('array','pair_string_number')],[9,rows]),) if rows else ()
 
-    def actor_skin(self,skill):
+    def actor_skin(self,skill,*,playback_id=None):
         with self.p.transaction(write=False) as db:
             row=db.execute('SELECT skin_id FROM cosmetic_skins WHERE character_id=? AND skill_id=? AND active=1 AND expires>?',(self.p.cid,skill,int(time()))).fetchone()
-        return packet(4825,['number','number'],[skill,SKIN_TYPES[(skill,row[0])] if row else 0])
+        # The client matches the skin packet to the current actor's playback skill.
+        actor_skill = skill if playback_id is None else playback_id
+        return packet(4825,['number','number'],[actor_skill,SKIN_TYPES[(skill,row[0])] if row else 0])
 
     def _quantity(self,kind,amount):
         meta=self.sale_goods.get(str(sale_type(kind)))
@@ -414,6 +432,77 @@ class Cosmetics:
         return packet(3661,['number','number','string']+['number']*4,
                       [kind,amount,discounts,coupon,cost,fudou_cost(orders),0])
 
+    def gift_quote(self, kind, amount, *, legacy=False):
+        if self.g.battle:
+            raise ValueError('请先完成当前战斗。')
+        product = self._quantity(kind, amount)
+        unit_cost = product['yubo']
+        if unit_cost <= 0:
+            raise ValueError('这个商品暂未开放本服玉帛赠送。')
+        self.g.cosmetic_gift_quote = (secrets.token_hex(16), kind, sale_type(kind), unit_cost, monotonic()+120, legacy)
+        if legacy:
+            from native946_mall_checkout import fudou_cost
+            with self.p.transaction(write=False) as db:
+                yubo,coupon=self.wallet(db)
+            ticket_cost=fudou_cost([(kind,amount)])
+            pay_coupon=ticket_cost if 0<ticket_cost<=coupon else 0
+            cost=unit_cost*amount
+            return packet(823,['number']*9,[kind,amount,cost,0,yubo,pay_coupon,coupon,
+                                           0 if pay_coupon else cost,int(bool(pay_coupon))])
+        return packet(3662, ['number','number','string','number'], [kind,amount,'{}',unit_cost*amount])
+
+    def gift(self, kind, amount, recipient, raw_wish, *, legacy=False, coupon=0):
+        from native946_friends import BLOCKED, clean_text
+        from native946_give import require_accepting
+        from native946_mail import NORMAL_MESSAGE, notice
+
+        if self.g.battle:
+            raise ValueError('请先完成当前战斗。')
+        message = clean_text(raw_wish, 120, allow_empty=True)
+        product = self._quantity(kind, amount)
+        canonical = sale_type(kind)
+        quote = getattr(self.g, 'cosmetic_gift_quote', None)
+        if not quote or quote[1:4] != (kind, canonical, product['yubo']) or quote[4] <= monotonic() or quote[5] != legacy:
+            raise ValueError('请重新打开赠送窗口确认当前商品。')
+        cost = product['yubo'] * amount
+        currency = 'yubo'
+        if legacy and coupon==1:
+            from native946_mall_checkout import fudou_cost
+            cost=fudou_cost([(kind,amount)])
+            if not cost:raise ValueError('这件礼物不能使用福豆。')
+            currency='coupon'
+        elif coupon!=0:
+            raise ValueError('福豆支付选项无效。')
+        with self.p.transaction() as db:
+            contact = db.execute("""SELECT c.id,c.name FROM native_contacts f JOIN characters c ON c.id=f.target_id
+                                    WHERE f.character_id=? AND f.target_id=? AND f.group_id<>?""",
+                                 (self.p.cid,recipient,BLOCKED)).fetchone()
+            if recipient == self.p.cid or not contact:
+                raise ValueError('请选择当前角色的本服好友。')
+            require_accepting(db, self.p.cid, recipient)
+            if db.execute('SELECT 1 FROM cosmetic_orders WHERE id=?',(quote[0],)).fetchone():
+                raise ValueError('该笔赠送已经处理。')
+            spend_currency(db, self.p.owner, currency, cost, cid=self.p.cid)
+            for part in DATA.get('sets',{}).get(str(canonical),[canonical]):
+                self._add(db, part, amount, recipient=recipient)
+            now = int(time())
+            receipt = f'收到异宝斋礼物 {product["name"]} × {amount}。'
+            if message:
+                receipt += ' 赠言：' + message
+            db.execute('INSERT INTO native_player_mail(sender,receiver,kind,content,sent) VALUES(?,?,?,?,?)',
+                       (self.p.cid,recipient,NORMAL_MESSAGE,receipt,now))
+            db.execute('INSERT INTO cosmetic_orders VALUES(?,?,?,?,?)',
+                       (quote[0],self.p.cid,cost,json.dumps(dict(gift=recipient, currency=currency, items=[[canonical,amount]])),now))
+        self.g.cosmetic_gift_quote = None
+
+        def finish():
+            peer = self.g.party_service.online(recipient)
+            if peer is not None:
+                peer.progression._cached_snapshot = None
+                self.g.party_service.enqueue(peer, *peer.progression.item_packets(), notice(self.p.cid, NORMAL_MESSAGE))
+            return (*self.currency_packets(), text_notice(f'已将异宝斋礼物送给{contact["name"]}。'))
+        return self.g.defer_packets(finish)
+
     def cart_packet(self):
         from native946_progression import lua_data
         from native946_mall_checkout import fudou_eligible
@@ -441,7 +530,7 @@ class Cosmetics:
             if coupon and (not coupon_cost or ticket):raise ValueError('该订单不支持福豆支付或同时抵用外观券。')
             currency='coupon' if coupon else 'yubo'
             cost=coupon_cost if coupon else cost
-            spend_currency(db, self.p.owner, currency, cost)
+            spend_currency(db, self.p.owner, currency, cost, cid=self.p.cid)
             for kind,n in orders:
                 for _ in range(n):
                     for part in DATA.get('sets',{}).get(str(kind),[kind]):self._add(db,part)
@@ -450,25 +539,30 @@ class Cosmetics:
         setattr(self.g,quote_slot,None)
         return self.g.defer_packets(lambda:(*self.currency_packets(),*self.p.item_packets(),self.mall(refresh=True),text_notice('购买成功，物品已发放至异宝匣或背包。')))
 
-    def _add(self,db,kind,amount=1,backpack=False):
+    def _add(self,db,kind,amount=1,backpack=False,*,recipient=None):
+        cid = self.p.cid if recipient is None else recipient
         backpack=backpack or str(kind) not in DATA['wearables']
         from native946_mall_bags import pages as bag_pages
-        pages=bag_pages(db,self.p.cid) if backpack else PAGES
+        pages=bag_pages(db,cid) if backpack else PAGES
         maximum=min(500,DATA['items'][str(kind)]['max_stack'])
         if amount<1 or amount>10000:raise ValueError('发放数量无效。')
         if maximum>1 and not DATA['items'][str(kind)].get('valid_days',0):
             for row in db.execute('SELECT i.id,i.amount FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.character_id=? AND i.type=? AND i.page=? AND i.amount<? AND coalesce(e.expires,0)=0 ORDER BY i.id',
-                           (self.p.cid,kind,pages[0],maximum)).fetchall():
+                           (cid,kind,pages[0],maximum)).fetchall():
+                if recipient is not None:
+                    from native946_inventory_locks import require_unlocked
+                    try:require_unlocked(db,cid,row['id'])
+                    except ValueError:continue
                 add=min(amount,maximum-row['amount']);amount-=add
                 db.execute('UPDATE inventory SET amount=amount+? WHERE id=?',(add,row['id']))
                 if not amount:return
         if amount>maximum:
-            for n in range(0,amount,maximum):self._add(db,kind,min(maximum,amount-n),backpack)
+            for n in range(0,amount,maximum):self._add(db,kind,min(maximum,amount-n),backpack,recipient=recipient)
             return
-        occupied={(r[0],r[1]) for r in db.execute('SELECT page,slot FROM inventory WHERE character_id=?',(self.p.cid,))}
+        occupied={(r[0],r[1]) for r in db.execute('SELECT page,slot FROM inventory WHERE character_id=?',(cid,))}
         place=next(((p,s) for p in pages for s in range(1,25) if (p,s) not in occupied),None)
         if place is None:raise ValueError('背包或异宝匣已满。')
-        row=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',(self.p.cid,kind,*place,amount))
+        row=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',(cid,kind,*place,amount))
         days=DATA['items'][str(kind)].get('valid_days',0) if backpack else DATA['items'][str(kind)]['days']
         # Wardrobe items begin their duration on acquisition; skill consumables
         # begin their active duration only when used.
@@ -488,7 +582,7 @@ class Cosmetics:
             kind=str(item['type'])
             from native946_mall_bags import pages as bag_pages
             if item['page'] not in (*PAGES,WEAR_PAGE,*bag_pages(db,self.p.cid)):raise ValueError('请先取出该物品。')
-            if item['expires'] and item['expires']<=time():raise ValueError('该外观已到期。')
+            if 0<item['expires']<=time():raise ValueError('该外观已到期。')
             if kind in DATA['skills']:
                 meta=DATA['skills'][kind];days=DATA['items'][kind]['days'] or 30
                 old=db.execute('SELECT expires FROM cosmetic_skins WHERE character_id=? AND skill_id=? AND skin_id=?',(self.p.cid,meta['SkillId'],meta['SkinId'])).fetchone()
@@ -534,7 +628,7 @@ class Cosmetics:
                 if not meta or str(row['type']) not in DATA['goods'] or slot!=meta['slot']:raise ValueError('外观穿戴槽不匹配。')
                 if meta.get('sex',self.g.character['sex'])!=self.g.character['sex']:raise ValueError('该角色不能穿戴此部件。')
                 expiry=db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(item_id,)).fetchone()
-                if expiry and expiry[0] and expiry[0]<=time():raise ValueError('该外观已到期。')
+                if expiry and 0<expiry[0]<=time():raise ValueError('该外观已到期。')
                 # Native GarmentInfo compares Part with the other BanPart in
                 # both directions. Displace conflicting pieces atomically.
                 part={'GARMENT_HEAD':1,'GARMENT_CLOTHES':2,'GARMENT_SHOULDER':3}.get(meta['kind'])
@@ -561,7 +655,7 @@ class Cosmetics:
                 expiry=db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(other['id'],)).fetchone()
                 if (not om or str(other['type']) not in DATA['goods'] or om['slot']!=row['slot'] or
                     om.get('sex',self.g.character['sex'])!=self.g.character['sex'] or
-                    (expiry and expiry[0] and expiry[0]<=time())):raise ValueError('不能将该物品交换到外观穿戴槽。')
+                    (expiry and 0<expiry[0]<=time())):raise ValueError('不能将该物品交换到外观穿戴槽。')
             db.execute('UPDATE inventory SET page=-2,slot=-2 WHERE id=?',(item_id,))
             if other:db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?',(row['page'],row['slot'],other['id']))
             db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?',(page,slot,item_id))
@@ -598,7 +692,12 @@ class Cosmetics:
                 ('购买本机时装辅料（15000现金）',dict(kind='cosmetic',op='fashion_refine_supplies')),
                 *((f'兑换沁水晴岚·{part}时装',dict(kind='cosmetic',op='fashion_refine_exchange',part=part))
                   for part in ('头冠','服装','肩饰')),
+                ('时装分解',dict(kind='cosmetic',op='palette_dis')),
+                ('霓裳幻彩',dict(kind='cosmetic',op='palette_list')),
             ])
+        if op.startswith('palette_'):
+            from native946_fashion_colors import npc as palette_menu
+            return palette_menu(self.g,nid,action)
         if op.startswith('fashion_refine_'):
             from native946_fashion_refinement import FashionRefinement
             service=FashionRefinement(self.g)
@@ -727,6 +826,17 @@ class Cosmetics:
             pay_coupon=beans if 0<beans<=coupon else 0
             return packet(822,['number']*9+['byte'],
                           [kind,amount,cost,0,yubo,pay_coupon,coupon,0 if pay_coupon else cost,int(bool(pay_coupon)),1])
+        if mid in (834,836,3664,3666):
+            kind,amount=r.integer(),r.integer()
+            if mid in (834,3664):
+                if mid==834:
+                    for _ in range(4):r.integer()
+                r.finish()
+                return self.gift_quote(kind,amount,legacy=mid==834)
+            recipient,raw_wish=r.integer(),r.string()
+            coupon=r.integer() if mid==836 else 0
+            r.finish()
+            return self.gift(kind,amount,recipient,raw_wish,legacy=mid==836,coupon=coupon)
         if mid in (826,827,835,3665):
             kind,amount=r.integer(),r.integer();coupon=0;ticket=0
             if mid==827:r.take(1);r.integer()

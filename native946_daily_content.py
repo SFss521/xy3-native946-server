@@ -38,7 +38,7 @@ ADVANCED_STORE = (2001, 5500)
 STANDARD_BUY = 1705
 ADVANCED_BUY = 1714
 NATIVE_BUYS = frozenset({STANDARD_BUY, ADVANCED_BUY})
-NATIVE_VIEWS = frozenset({1494, 1706, 1707})
+NATIVE_VIEWS = frozenset({1494, 1706, 1707, 1709})
 SESSION_KIND = 'native_sanjie_exchange'
 CURRENCY_TOKEN = LUYI['currency']
 ITEM_CATEGORY = 1
@@ -46,11 +46,12 @@ EQUIPMENT_CATEGORY = 1
 ALL_GRADES = -1
 GRADE_RANGES = (-1, 49, 50, 70, 90, 100, 110)
 CATALOG_ROWS = 4
+SUIT_CATALOG_COLUMNS = 6
 STANDARD_LIMIT_DISPLAY = 3300
 STANDARD_PANEL = 'common_change_panel'
 RECYCLE_PANEL = 'sanjieling_huishou_panel'
 LU_YI_OPTIONS = ('我要兑换一些装备。', '我要兑换一些炼化用品。',
-                 '我有些装备用不着了，卖给你。', '随便看看，你忙吧。')
+                 '我有些装备用不着了，卖给你。', '按套装浏览装备。', '随便看看，你忙吧。')
 LU_YI_DIALOGUE = ('除了好装备外，最近我还引进了一些炼化道具#Y星辰精华#n，只要携带足够的三界令我就可以换给你。'
                   '我也可以回收一些你用过的旧的三界令装备，不过价格就只有一半了哦…')
 STAT_LABELS = {'连击率':'连击几率', '反击率':'反击几率', '致命率':'致命几率', '狂暴率':'狂暴几率',
@@ -129,7 +130,7 @@ def exchange_menu(game,npc):
     nid=npc['npc_id']
     scene = npc['scene_id']
     if (scene, nid) == STANDARD_STORE:
-        game.dialog_actions = [dict(kind='sanjie_exchange', op=op) for op in ('open', 'refine', 'recycle')]
+        game.dialog_actions = [dict(kind='sanjie_exchange', op=op) for op in ('open', 'refine', 'recycle', 'suits')]
         game.dialog_actions.append(dict(kind='close_dialogue'))
         return game.menu(LU_YI_DIALOGUE, LU_YI_OPTIONS, nid, speaker=nid)
     if (scene, nid) == ADVANCED_STORE:
@@ -164,6 +165,19 @@ def standard_view(game, nid, session, grade=ALL_GRADES):
     source = ESSENCE_GOODS if essence else LUYI_GOODS
     category = ESSENCE_CATEGORY if essence else EQUIPMENT_CATEGORY
     rows, pages = standard_catalog(session['goods'], grade, source=source)
+    if session['operation'] == 'suits':
+        suits = {}
+        for row in rows:
+            if suit := LUYI_GOODS[str(row['type'])].get('sanjie_suit'):
+                suits.setdefault(suit, []).append(row)
+        session['suits'] = {suit: tuple(dict(row, x=slot, y=1)
+                                       for slot, row in enumerate(members, 1))
+                            for suit, members in suits.items()}
+        rows = [dict(members[0], suitindex=suit, x=index % SUIT_CATALOG_COLUMNS + 1,
+                     y=index // SUIT_CATALOG_COLUMNS + 1)
+                for index, (suit, members) in enumerate(suits.items())]
+        pages = (len(rows) + CATALOG_ROWS*SUIT_CATALOG_COLUMNS - 1) // (CATALOG_ROWS*SUIT_CATALOG_COLUMNS)
+        session['buy_goods'] = frozenset()
     session['preview_goods'] = frozenset(row['type'] for row in rows)
     with game.progression.transaction(write=False) as db:
         balance = exchange_balance(db, game.progression.cid)
@@ -491,7 +505,7 @@ def exchange(game, nid, action):
     operation = action.get('op')
     if operation == 'open' and store in (STANDARD_STORE, ADVANCED_STORE):
         return open_exchange(game, *store)
-    if store == STANDARD_STORE and operation in ('refine', 'recycle'):
+    if store == STANDARD_STORE and operation in ('refine', 'recycle', 'suits'):
         return open_exchange(game, *store, operation)
     if store in (STANDARD_STORE, ADVANCED_STORE):
         raise ValueError('请重新打开三界令兑换窗口。')
@@ -521,7 +535,8 @@ def receive(game, mid, reader):
     if store == ADVANCED_STORE and session.get('catalog_revision') != LVFENG_REVISION:
         raise ValueError('兑换货单已更新，请重新打开兑换窗口。')
     essence = session.get('operation') == 'refine' and store == STANDARD_STORE
-    if (not essence and session.get('operation') != 'open') or kind not in session['preview_goods']:
+    goods = session.get('buy_goods', session['preview_goods'])
+    if (not essence and session.get('operation') not in ('open', 'suits')) or kind not in goods:
         raise ValueError('此处没有该三界令商品。')
     return redeem(game, session['scene'], nid, kind, amount, panel=panel, essence=essence)
 
@@ -540,8 +555,18 @@ def receive_view(game, mid, reader):
         if operation != 'recycle':
             raise ValueError('请重新打开三界令回收窗口。')
         raise ValueError('旧装备回收暂未开放。')
-    if operation not in ('open', 'refine'):
+    if operation not in ('open', 'refine', 'suits'):
         raise ValueError('请重新打开三界令兑换窗口。')
+    if mid == 1709:
+        suit = reader.integer()
+        reader.finish()
+        rows = session.get('suits', {}).get(suit)
+        if not rows:
+            raise ValueError('当前兑换分类没有这套装备。')
+        types = frozenset(row['type'] for row in rows)
+        session['preview_goods'] |= types
+        session['buy_goods'] |= types
+        return packet(1684, ['number', 'number', ('array', 'commexcseller_item')], [nid, suit, rows])
     if mid == 1706:
         kind = reader.integer()
         reader.finish()

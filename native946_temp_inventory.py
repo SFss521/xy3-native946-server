@@ -10,7 +10,7 @@ from native946_mall_bags import pages
 PAGE = 5500
 CAPACITY = 9
 OFFLINE_SECONDS = 15 * 60
-REQUESTS = {804, 810}
+REQUESTS = {800, 804, 810}
 
 
 def schema(db):
@@ -164,6 +164,27 @@ def take_slot(p, slot, target=None):
 
 
 def receive(game, mid, reader):
+    if mid == 800:
+        count = reader.take(1)[0]
+        if not 1 <= count <= CAPACITY:
+            raise ValueError('请选择一至九件摘星袋物品。')
+        ids = [reader.integer() for _ in range(count)]
+        reader.finish()
+        if game.battle is not None or len(set(ids)) != count:
+            raise ValueError('请在战斗外选择不同的摘星袋物品。')
+        p = game.progression
+        with p.transaction() as db:
+            owned = {item['id'] for item in rows(db, p.cid)}
+            if not owned.issuperset(ids):
+                raise ValueError('所选物品已不在自己的摘星袋。')
+            for iid in ids:
+                require_unlocked(db, p.cid, iid)
+            db.executemany('DELETE FROM inventory WHERE id=? AND character_id=? AND page=?',
+                           [(iid, p.cid, PAGE) for iid in ids])
+            refill(db, p)
+        p._cached_snapshot = None
+        game.last_event = dict(action='temp_inventory_discard', stacks=count)
+        return game.defer_packets(p.item_packets)
     slot = None
     if mid == 810:
         page, slot = reader.integer(), reader.integer()

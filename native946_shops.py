@@ -10,7 +10,7 @@ import json
 from native946_codec import packet,text_notice
 
 DATA=json.loads(Path(__file__).with_name('native946_shop_data.json').read_text('utf8'))
-REFERENCE_WIRE_VERSION=8
+REFERENCE_WIRE_VERSION=12
 # Keep the reproducible client scan and the subsequent 66-row evidence review separate.
 REVIEW=json.loads(Path(__file__).with_name('native946_shop_review_data.json').read_text('utf8'))
 DATA['items'].update(REVIEW['items'])
@@ -32,7 +32,16 @@ for _update in REVIEW['updates']:
         assert type(_row['price']) is int and _row['price']>0
         _merchant['goods'][_key]=_row
     else:_merchant['goods'].pop(_key,None)
-ITEMS=DATA['items'];REQUESTS={3702,3703};WRITES={3702}
+WEDDING_ITEMS=json.loads(Path(__file__).with_name('native946_marriage_items.json').read_text('utf8'))
+DATA['items'].update(WEDDING_ITEMS)
+from native946_wedding import LOCK, KEY, TOKEN_PRICE
+_wedding_shop=DATA['merchants']['2035:1272']
+for _kind in (LOCK, KEY):
+    _offer=dict(type=_kind,name=WEDDING_ITEMS[str(_kind)]['name'],price=TOKEN_PRICE,currency='gold',price_source='本服婚礼信物',unavailable_reason='')
+    _wedding_shop['explicit_items'].append(_offer)
+    _wedding_shop['goods'][str(_kind)]=_offer
+ITEMS=DATA['items'];REQUESTS={1710,3702,3703};WRITES={1710,3702}
+ORDINARY_CASH = 1  # CURRENCY_CASH in the 946 common constants.
 import native946_equipment as _equipment
 if not hasattr(_equipment,'COMPLETION'):
     from importlib import reload
@@ -47,6 +56,17 @@ for _merchant in DATA['merchants'].values():
         if _key in COMPLETION['starter']:
             _offer['unavailable_reason']=''
             _merchant['goods'].setdefault(_key,_offer)
+# 946 F1 entry 101414 and the item description name Xu Niang as the source.
+_vessel_shop=DATA['merchants']['2033:1270']
+_vessel_offer=next(r for r in _vessel_shop['explicit_items'] if r.get('type')==6122)
+_vessel_offer.update(price=5000,currency='gold',price_source='本服空八荒遗风定价',unavailable_reason='',availability_text='本服售价五千两')
+_vessel_shop['goods']['6122']=_vessel_offer
+_powder_shop=DATA['merchants']['2034:1271']
+for _offer in _powder_shop['explicit_items']:
+    if _offer.get('type') in range(6421,6426) and _offer.get('price') is None:
+        _offer.update(price=500,currency='gold',price_basis='local_rule',price_source='本服五次修炼用量',
+                      unavailable_reason='',availability='permanent',availability_text='本服售价五百两')
+        _powder_shop['goods'][str(_offer['type'])]=_offer
 _forge_shop=DATA['merchants']['2039:1276']
 for _key,_price in COMPLETION['supplies'].items():
     if _key in _forge_shop['goods']:continue
@@ -164,7 +184,7 @@ class Shops:
             currency='现金或通宝' if isinstance(row.get('currency'),list) else '金钱'
             label='历史售价 ' if row.get('availability')=='retired_confirmed' else ''
             text+='#r'+row['name']+(('（%d）'%row['type']) if row.get('type') else '')+'：'+(label+str(row['price'])+currency if row['price'] is not None else '售价待核实')
-            if row.get('price_source')=='本机作坊补给':text+=' · 本机价格'
+            if row.get('price_source') in ('本机作坊补给','本服婚礼信物'):text+=' · 本机价格'
             if row.get('unavailable_reason'):text+=' · '+row.get('availability_text','暂未开售')
         choices=[]
         if page:choices.append(('上一页',dict(kind='merchant',op='catalog',page=page-1)))
@@ -190,11 +210,23 @@ class Shops:
         m=merchant(npc)
         if not m or not m['goods']:raise ValueError('这个商店暂无可购买商品。')
         nid=npc['npc_id']
-        self.g.npc_service_session=dict(kind=shop_kind,npc=nid,scene=self.g.character['map_id'],expires=monotonic()+120)
+        session = dict(kind=shop_kind,npc=nid,scene=self.g.character['map_id'],expires=monotonic()+120)
+        self.g.npc_service_session = session
         if mount_skill is not None:
-            self.g.npc_service_session['mount_skill']=mount_skill
-        return (packet(1183,['string'],['dlg_npc_chat']),packet(1697,['number','number',('array','seller_item')],
-            [nid,1,[dict(type=r['type'],price=r['price']) for r in m['goods'].values()]]))
+            session['mount_skill']=mount_skill
+        close = packet(1183,['string'],['dlg_npc_chat'])
+        items = [dict(type=r['type'],price=r['price']) for r in m['goods'].values()]
+        if shop_kind == 'medicine':
+            from native946_school import School
+
+            selection = School(self.g).pharmacy_selection(m['goods'])
+            if selection:
+                task_id,item,missing = selection
+                session['school_supply'] = selection
+                return (close,packet(1687,['number','number',('array','seller_item'),'number'],
+                                     [nid,ORDINARY_CASH,items,10000]),
+                        packet(1688,['number']*3,[item,missing,task_id]))
+        return close,packet(1697,['number','number',('array','seller_item')],[nid,ORDINARY_CASH,items])
 
     def grant(self,db,kind,amount):
         """Cash sellers grant ordinary inventory; preserve locks and item expiry."""
@@ -224,13 +256,16 @@ class Shops:
                 if not amount:return
         raise ValueError('背包空间不足，本次没有扣款。')
 
-    def buy_medicine(self,nid,kind,amount):
+    def buy_medicine(self,nid,kind,amount,*,paytype=None):
         from native946_mall_mounts import MOUNT_SHOPS, known_skills
         from native946_mall_uses import features
         from native946_npc_services import NpcServices
         s=getattr(self.g,'npc_service_session',None)
         if not s or s['kind'] not in ('medicine','merchant') or s['npc']!=nid or s['scene']!=self.g.character['map_id'] or s['expires']<monotonic():
             raise ValueError('商店窗口已失效，请与对应 NPC 重新交谈。')
+        selection = s.get('school_supply')
+        if paytype is not None and (paytype != ORDINARY_CASH or not selection):
+            raise ValueError('这项购买需要从师门寻物药店窗口选择现金支付。')
         shop_skill=s.get('mount_skill')
         if shop_skill is None:
             npc=NpcServices(self.g).validate(nid,'medicine' if s['kind']=='medicine' else None)
@@ -242,6 +277,8 @@ class Shops:
             if shop_skill is not None and shop_skill not in known_skills(features(db,self.p.cid)):
                 raise ValueError('尚未拥有启用该技能的灵兽。')
             self.purchase_ordinary(db,npc,s['kind'],kind,amount)
+        if selection and kind == selection[1]:
+            s['school_supply_bought'] = True
         return self.g.defer_packets(lambda:(*self.p.attribute_packets(),*self.p.item_packets(),text_notice('商品购买成功。')))
 
     def purchase_ordinary(self, db, npc, shop_kind, kind, amount):
@@ -251,7 +288,11 @@ class Shops:
         cost=row['price']*amount
         changed=db.execute('UPDATE characters SET gold=gold-? WHERE id=? AND gold>=?',(cost,self.p.cid,cost)).rowcount
         if not changed:raise ValueError('随身金钱不足。')
-        self.grant(db,kind,amount)
+        if kind in (LOCK,KEY):
+            from native946_inventory_features import give
+            give(db,self.p,kind,amount,bound=True)
+        else:
+            self.grant(db,kind,amount)
         db.execute('INSERT INTO native_shop_orders VALUES(?,?,?,?,?,?,?,?,?)',
             (token_hex(16),self.p.cid,f'{shop_kind}:{npc["scene_id"]}:{npc["npc_id"]}',kind,'all',amount,'gold',cost,int(time())))
 
@@ -388,7 +429,7 @@ class Shops:
                 change_liuguang(db,self.p.cid,-cost)
             else:
                 from native946_cosmetics import spend_currency
-                spend_currency(db, self.p.owner, 'yubo', cost)
+                spend_currency(db, self.p.owner, 'yubo', cost, cid=self.p.cid)
             self.grant(db,row['ItemType'],amount)
             db.execute('INSERT INTO native_shop_orders VALUES(?,?,?,?,?,?,?,?,?)',
                 (q['id'],self.p.cid,'specmall',index,period(row,now),amount,'yubo' if row['CashType']==1 else 'liuguang',cost,now))
@@ -403,5 +444,9 @@ class Shops:
         return self.g.defer_packets(reply)
 
     def receive(self,mid,r):
+        if mid == 1710:
+            nid,kind,amount,paytype = (r.integer() for _ in range(4))
+            r.finish()
+            return self.buy_medicine(nid,kind,amount,paytype=paytype)
         index=r.integer();amount=r.integer() if mid==3702 else None;r.finish()
         return self.buy_special(index,amount) if mid==3702 else self.try_special(index)

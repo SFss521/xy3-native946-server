@@ -1,0 +1,11 @@
+{
+  "source": "946 原生论坛协议及面板，本服制度",
+  "list_size": 12,
+  "reply_size": 5,
+  "donation_limit": 1000000,
+  "max_daily_threads": 10,
+  "max_daily_replies": 60,
+  "retry_seconds": 60,
+  "timezone_hours": 8,
+  "notice": "本服论坛免费发帖。捐款直接转给作者，同一天同帖同金额和留言只扣一次。每周每账号可投一票，上周得票最高者任本周版主，同票按参选顺序。"
+}

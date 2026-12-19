@@ -52,7 +52,7 @@ def _item(db, cid, item_type, item_id=None):
     allowed = pages(db, cid)
     now = time()
     for row in rows:
-        if row['page'] not in allowed or (row['expires'] and row['expires'] <= now):
+        if row['page'] not in allowed or (0 < row['expires'] <= now):
             continue
         try:
             require_unlocked(db, cid, row['id'])

@@ -18,6 +18,8 @@ SCIENCE_THRESHOLDS=(500,4000,13500,32000,62500)
 
 
 def schema(db):
+    from native946_guild_preferences import schema as preferences_schema
+    preferences_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS native_guild_resources (
         guild_id INTEGER PRIMARY KEY REFERENCES native_guilds(id) ON DELETE CASCADE,
         fund INTEGER NOT NULL DEFAULT 0 CHECK(fund>=0),

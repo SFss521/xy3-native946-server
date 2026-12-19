@@ -1,7 +1,8 @@
 """Stock guardian cast IDs and group actions with versioned numerical balance."""
 from native946_codec import packet
+from native946_mount_synergy import bonus as mount_bonus
 from native946_skillbooks import SKILLS,EXTENDED
-REFERENCE_WIRE_VERSION=5
+REFERENCE_WIRE_VERSION=6
 RULE=EXTENDED['spell']
 RESIST={'fire':'ReFire','water':'ReWater','wind':'ReWind','thunder':'ReThunder'}
 LOCAL_INNATE_ACTIVE={4906:dict(targets=5,mana=100,element='physical')}
@@ -15,11 +16,14 @@ def values(pet,row):
     level=row['level']
     return dict(proficiency=level*RULE['proficiency_per_level'],
                 mana=RULE['mana_base']+level//RULE['mana_skill_divisor']+pet['level']//RULE['mana_pet_divisor'],
-                damage=RULE['damage_base']+pet['level']*RULE['damage_pet_multiplier']+level*RULE['damage_skill_multiplier']+pet['mpmax']*RULE['damage_mp_percent']//100,
+                damage=mount_bonus(pet,row['skill'])+RULE['damage_base']+pet['level']*RULE['damage_pet_multiplier']+level*RULE['damage_skill_multiplier']+pet['mpmax']*RULE['damage_mp_percent']//100,
                 targets=sum(level>=n for n in RULE['target_thresholds']),
                 proc_per_mille=level*(RULE['fire_critical_per_skill_level_tenths'] if row['skill']==338 else RULE['wind_repeat_per_skill_level_tenths'] if row['skill']==339 else 0))
 
 def prepared(pet,skill):
+    from native946_canjun_skills import active_rule as advisor_rule
+    if rule := advisor_rule(pet, skill):
+        return rule
     from native946_mount_combat import active_rule as mount_rule
     if rule := mount_rule(pet, skill):
         if pet['mp'] < rule['mana']:
@@ -81,6 +85,8 @@ def combat_skills(pet):
     result.extend(staged_combat_skills(pet))
     from native946_mount_combat import cast_list as mount_combat_skills
     result.extend(mount_combat_skills(pet))
+    from native946_canjun_skills import cast_list as advisor_skills
+    result.extend(advisor_skills(pet))
     return result
 
 def skills_packet(pet):return packet(2149,['number',('array','attack_skill_info')],[pet['id'],combat_skills(pet)])

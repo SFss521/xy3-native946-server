@@ -31,6 +31,8 @@ MAX_CASH = (1 << 40) - 1
 
 def guardian_block(db, guardian):
     sid = guardian['id']
+    from native946_canjun_roster import bound, UNBOUND
+    if bound(db,sid):return UNBOUND
     from native946_player_market import HOLD_ERROR,is_held
     if is_held(db,2,sid):
         return HOLD_ERROR
@@ -93,6 +95,10 @@ def move_guardians(db, left, right, guardians):
                        (receiver, grant_key, sid, sender))
             db.execute('UPDATE cosmetic_guardian_appearance SET character_id=? WHERE summon_id=? AND character_id=?',
                        (receiver, sid, sender))
+
+
+def offered_gem_levels(db, items):
+    return {row['id']: realm_level(db, row['id']) for row in items if row['type'] in REALM_GEMS}
 
 
 def require_trade_accepting(db, cid):
@@ -172,7 +178,7 @@ class Trade:
                 return packet(2058, ['number', 'string', 'number', 'number'],
                               [c['id'], c['name'], c['role_id'], identity(db, c['id'])['showid']])
             left, right = opening(peer), opening(self.game)
-        session = dict(members=(self.cid, target), offers={}, guardian_offers={}, confirmed=set(),
+        session = dict(members=(self.cid, target), offers={}, guardian_offers={}, gem_offers={}, confirmed=set(),
                        expires=monotonic()+300)
         self.service.trades[self.cid] = self.service.trades[target] = session
         self.service.enqueue(peer, right)
@@ -193,7 +199,7 @@ class Trade:
                 raise ValueError('报价里有不属于当前角色、数量变化或尚不支持交易的物品。')
             require_unlocked(db, cid, iid)
             if db.execute('SELECT 1 FROM cosmetic_expiry WHERE item_id=? AND expires<>0', (iid,)).fetchone():
-                raise ValueError('限时物品不可通过此交易入口转移。')
+                raise ValueError('绑定或限时物品不可通过此交易入口转移。')
             if actual['type'] in INSTANCE_TYPES and (actual['amount'] != 1 or row['amount'] != 1):
                 raise ValueError('境宝石和飞行旗必须按单件交割。')
         return balance
@@ -250,9 +256,11 @@ class Trade:
                     visible = packet(2061, OFFER_FIELDS, [cash, items, pets])
                     from native946_progression import DATA
 
-                    gems = [f"{DATA['items'][str(row['type'])]['name']}（{realm_level(db, row['id'])}级）"
-                            for row in items if row['type'] in REALM_GEMS]
+                    levels = offered_gem_levels(db, items)
+                    gems = [f"{DATA['items'][str(row['type'])]['name']}（{levels[row['id']]}级）"
+                            for row in items if row['id'] in levels]
                 session['offers'][self.cid] = cash, items
+                session.setdefault('gem_offers', {})[self.cid] = levels
                 guardian_offers[self.cid] = tuple((pet['id'], pet['name'], pet['level']) for pet in pets)
                 self.service.enqueue(peer, visible)
                 if gems:
@@ -276,7 +284,7 @@ class Trade:
             return (text_notice('已确认，等待对方确认。'),)
         try:
             updates = self.settle(peer, session['offers'], trade_receiver=session['members'][1],
-                                  guardian_offers=session.get('guardian_offers'))
+                                  guardian_offers=session.get('guardian_offers'), gem_offers=session.get('gem_offers'))
         except (ValueError, StorageBusy) as error:
             return self.close(message=f'交易已取消。{error}')
         end = self.close(2060, message='交易完成。')
@@ -319,7 +327,7 @@ class Trade:
                     return
         raise ValueError('接收方背包空间不足，交易未执行。')
 
-    def settle(self, peer, offers, *, gift=False, trade_receiver=None, guardian_offers=None):
+    def settle(self, peer, offers, *, gift=False, trade_receiver=None, guardian_offers=None, gem_offers=None):
         games = (self.game, peer)
         ids = (self.cid, peer.character['id'])
         progressions = {game.progression.cid: game.progression for game in games}
@@ -334,6 +342,11 @@ class Trade:
                 if trade_receiver is not None:
                     require_trade_accepting(db, trade_receiver)
                 balances = {cid: self.validate(db, cid, *offers[cid], realm=not gift) for cid in ids}
+                if trade_receiver is not None:
+                    locked_levels = gem_offers or {}
+                    for cid in ids:
+                        if offered_gem_levels(db, offers[cid][1]) != locked_levels.get(cid, {}):
+                            raise ValueError('境宝石的等级与锁定报价不一致，请重新报价。')
                 guardians = {cid: [] for cid in ids}
                 if guardian_offers and any(guardian_offers.values()):
                     for sender, receiver in ((ids[0], peer), (ids[1], self.game)):

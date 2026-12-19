@@ -6,7 +6,7 @@ from native946_gear_services import bench_access
 from native946_refinement import Refinement, debit
 
 
-REFERENCE_WIRE_VERSION=8
+REFERENCE_WIRE_VERSION=9
 SPECIAL=range(42040,42050)
 SPECIAL_UNLOCK=46518
 ITEMS={**COMPLETION['guardians'],**{str(kind):dict(slot='特别版守护法宝',level=4) for kind in SPECIAL}}
@@ -198,8 +198,10 @@ def effects(db,cid,sid):
     for r in equipped_items(db,cid,sid):
         meta=ITEMS[str(r['type'])]
         grade=meta['level']
+        from native946_guardian_furnace import experience,PER_RANK
+        steps=0 if meta.get('summon') else experience(db,r['id'])//PER_RANK
         for stat,value in LOCAL_PROFILES.get(r['type'],dict(hpmax=grade*40,attack=grade*16,defense=grade*8)).items():
-            result[stat]=result.get(stat,0)+value
+            result[stat]=result.get(stat,0)+value+value*steps*2//100
         if meta.get('summon'):
             for stat,value in ornament_state(db,r['id'])[0].items():result[stat]=result.get(stat,0)+value
     return result

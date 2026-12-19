@@ -1,0 +1,2242 @@
+{
+ "policy": {
+  "source": "本服规则，素材取自946 info_canjun_tower、info_canjun_preview及info_canjun_tower_ability。",
+  "base_divisors": [
+   10,
+   12,
+   50,
+   100
+  ],
+  "inherent": [
+   30,
+   20,
+   5,
+   2
+  ],
+  "averse_races": [
+   [
+    1,
+    4
+   ],
+   [
+    2,
+    3
+   ]
+  ],
+  "relation_percent": [
+   75,
+   100,
+   125
+  ],
+  "training_per_stage": 100,
+  "training_victory": 25,
+  "experience_victory": 1000,
+  "late_percent": 25,
+  "other_floor_percent": 50,
+  "reward_every": 10,
+  "reward_item": 46988,
+  "global_stats": [
+   {
+    "stage": 3,
+    "stats": {
+     "hpmax": 200,
+     "mpmax": 100,
+     "attack": 50,
+     "initiative": 5
+    }
+   },
+   {
+    "stage": 6,
+    "stats": {
+     "hpmax": 200,
+     "mpmax": 100,
+     "attack": 50,
+     "initiative": 5
+    }
+   },
+   {
+    "stage": 12,
+    "stats": {
+     "ReDisorder": 10,
+     "ReFaint": 10
+    }
+   },
+   {
+    "stage": 15,
+    "stats": {
+     "ReDisorder": 10,
+     "ReFaint": 10
+    }
+   },
+   {
+    "stage": 21,
+    "stats": {
+     "ReGeshan": 300,
+     "ReJieti": 300,
+     "ReFenguang": 300,
+     "ReQingmian": 300
+    }
+   },
+   {
+    "stage": 24,
+    "stats": {
+     "ReGeshan": 300,
+     "ReJieti": 300,
+     "ReFenguang": 300,
+     "ReQingmian": 300
+    }
+   },
+   {
+    "stage": 30,
+    "stats": {
+     "ReXiaolou": 300,
+     "ReHaoran": 300,
+     "ReTianya": 300,
+     "defense": 300
+    }
+   },
+   {
+    "stage": 33,
+    "stats": {
+     "ReXiaolou": 300,
+     "ReHaoran": 300,
+     "ReTianya": 300,
+     "defense": 300
+    }
+   },
+   {
+    "stage": 39,
+    "stats": {
+     "ReWater": 150,
+     "ReFire": 200,
+     "ReThunder": 300,
+     "ReWind": 200
+    }
+   },
+   {
+    "stage": 42,
+    "stats": {
+     "ReWater": 150,
+     "ReFire": 200,
+     "ReThunder": 300,
+     "ReWind": 200
+    }
+   },
+   {
+    "stage": 48,
+    "stats": {
+     "hpmax": 200,
+     "mpmax": 100,
+     "attack": 50,
+     "initiative": 5
+    }
+   },
+   {
+    "stage": 51,
+    "stats": {
+     "hpmax": 200,
+     "mpmax": 100,
+     "attack": 50,
+     "initiative": 5
+    }
+   },
+   {
+    "stage": 60,
+    "stats": {
+     "ReGushu": 20
+    }
+   },
+   {
+    "stage": 66,
+    "stats": {
+     "ReDisorder": 5,
+     "ReSeal": 15
+    }
+   },
+   {
+    "stage": 69,
+    "stats": {
+     "ReDisorder": 5,
+     "ReSeal": 15
+    }
+   },
+   {
+    "stage": 75,
+    "stats": {
+     "ReDisorder": 10,
+     "ReSeal": 10
+    }
+   },
+   {
+    "stage": 78,
+    "stats": {
+     "ReDisorder": 10,
+     "ReSeal": 10
+    }
+   }
+  ],
+  "active_stats": {
+   "1": {
+    "attack": 200
+   },
+   "2": {
+    "defense": 500,
+    "canjun_physical_spell_reduction": 100
+   },
+   "3": {
+    "hpmax": 800,
+    "mpmax": 400
+   },
+   "4": {
+    "initiative": 50
+   },
+   "5": {
+    "attack": 200
+   },
+   "6": {
+    "defense": 500,
+    "canjun_physical_spell_reduction": 100
+   },
+   "7": {
+    "hpmax": 800,
+    "mpmax": 400
+   },
+   "8": {
+    "initiative": 50
+   },
+   "9": {
+    "initiative": 50
+   }
+  },
+  "bond_skills": {
+   "source": "946 info_canjun_preview 定搭配和等级；41d808f0定前五类目标、持续时间、施放条件，de7a99d2定十类表现。鬼神烈戟一级5000点出自原版图鉴。其余威力、三成门槛技能实际耗蓝10%、后五类的触发和战斗内容为本服规则。",
+   "minimum_mp_percent": 30,
+   "cost_mp_percent": 10,
+   "hit_proc_per_mille": 300,
+   "families": {
+    "strike": {
+     "ids": [
+      4164,
+      4165,
+      4166,
+      4167
+     ],
+     "side": "enemy",
+     "targets": [
+      5,
+      5,
+      5,
+      5
+     ],
+     "power": [
+      5000,
+      6500,
+      8000,
+      9500
+     ]
+    },
+    "nova": {
+     "ids": [
+      4168,
+      4169,
+      4170,
+      4171
+     ],
+     "side": "enemy",
+     "targets": [
+      5,
+      5,
+      5,
+      5
+     ],
+     "power": [
+      5000,
+      6500,
+      8000,
+      9500
+     ]
+    },
+    "wards": {
+     "ids": [
+      4172,
+      4173,
+      4174,
+      4175
+     ],
+     "side": "ally",
+     "targets": [
+      4,
+      4,
+      5,
+      5
+     ],
+     "power": [
+      50,
+      70,
+      90,
+      110
+     ],
+     "rounds": [
+      3,
+      4,
+      5,
+      5
+     ]
+    },
+    "shield": {
+     "ids": [
+      4176,
+      4177,
+      4178,
+      4179
+     ],
+     "side": "ally",
+     "targets": [
+      3,
+      3,
+      3,
+      4
+     ],
+     "power": [
+      4000,
+      5500,
+      7000,
+      8500
+     ],
+     "rounds": [
+      3,
+      4,
+      4,
+      5
+     ],
+     "mana": 8000,
+     "cooldown": 2
+    },
+    "confuse": {
+     "ids": [
+      4180,
+      4181,
+      4182,
+      4183
+     ],
+     "side": "enemy",
+     "targets": [
+      3,
+      3,
+      4,
+      4
+     ],
+     "power": [
+      400,
+      500,
+      600,
+      700
+     ],
+     "rounds": [
+      2,
+      2,
+      2,
+      2
+     ]
+    },
+    "restore": {
+     "ids": [
+      4184,
+      4185,
+      4186,
+      4187
+     ],
+     "event": "round",
+     "power": [
+      40,
+      60,
+      80,
+      100
+     ]
+    },
+    "flame": {
+     "ids": [
+      4188,
+      4189,
+      4190,
+      4191
+     ],
+     "event": "hit",
+     "power": [
+      350,
+      450,
+      550,
+      650
+     ],
+     "targets": [
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "ferocity": {
+     "ids": [
+      4192,
+      4193,
+      4194,
+      4195
+     ],
+     "event": "round",
+     "power": [
+      50,
+      70,
+      90,
+      110
+     ]
+    },
+    "dragons": {
+     "ids": [
+      4196,
+      4197,
+      4198,
+      4199
+     ],
+     "event": "hit",
+     "power": [
+      250,
+      320,
+      390,
+      460
+     ],
+     "targets": [
+      3,
+      3,
+      3,
+      3
+     ]
+    },
+    "tigers": {
+     "ids": [
+      4200,
+      4202,
+      4204,
+      4203
+     ],
+     "event": "hit",
+     "power": [
+      300,
+      400,
+      500,
+      600
+     ],
+     "targets": [
+      3,
+      3,
+      3,
+      3
+     ]
+    }
+   }
+  }
+ },
+ "floors": [
+  {
+   "scene": 8134,
+   "name": "东海(万妖塔)",
+   "arrival": [
+    110,
+    156
+   ]
+  },
+  {
+   "scene": 8135,
+   "name": "万寿山(万妖塔)",
+   "arrival": [
+    210,
+    76
+   ]
+  },
+  {
+   "scene": 8136,
+   "name": "北冥(万妖塔)",
+   "arrival": [
+    160,
+    80
+   ]
+  },
+  {
+   "scene": 8137,
+   "name": "波月洞(万妖塔)",
+   "arrival": [
+    102,
+    130
+   ]
+  },
+  {
+   "scene": 8138,
+   "name": "西梁女国野外(万妖塔)",
+   "arrival": [
+    96,
+    84
+   ]
+  },
+  {
+   "scene": 8139,
+   "name": "火焰山(万妖塔)",
+   "arrival": [
+    169,
+    79
+   ]
+  },
+  {
+   "scene": 8140,
+   "name": "狮驼岭(万妖塔)",
+   "arrival": [
+    107,
+    91
+   ]
+  },
+  {
+   "scene": 8141,
+   "name": "英雄海(万妖塔)",
+   "arrival": [
+    117,
+    104
+   ]
+  },
+  {
+   "scene": 8142,
+   "name": "万妖谷(万妖塔)",
+   "arrival": [
+    46,
+    88
+   ]
+  }
+ ],
+ "species": {
+  "3166": {
+   "name": "至尊小宝",
+   "floor": 1,
+   "partners": []
+  },
+  "3175": {
+   "name": "魁木郎",
+   "floor": 1,
+   "partners": [
+    3177,
+    3180,
+    3182,
+    3184
+   ],
+   "combos": [
+    {
+     "skill": 4173,
+     "count": 2,
+     "partners": [
+      3177,
+      3180,
+      3182,
+      3184
+     ]
+    }
+   ]
+  },
+  "3177": {
+   "name": "青冥妖",
+   "floor": 6,
+   "partners": [
+    3175,
+    3180,
+    3182,
+    3184
+   ],
+   "combos": [
+    {
+     "skill": 4173,
+     "count": 2,
+     "partners": [
+      3175,
+      3180,
+      3182,
+      3184
+     ]
+    }
+   ]
+  },
+  "3180": {
+   "name": "赤琉金",
+   "floor": 1,
+   "partners": [
+    3175,
+    3177,
+    3182,
+    3184
+   ],
+   "combos": [
+    {
+     "skill": 4173,
+     "count": 2,
+     "partners": [
+      3175,
+      3177,
+      3182,
+      3184
+     ]
+    }
+   ]
+  },
+  "3182": {
+   "name": "空似水",
+   "floor": 2,
+   "partners": [
+    3175,
+    3177,
+    3180,
+    3184
+   ],
+   "combos": [
+    {
+     "skill": 4173,
+     "count": 2,
+     "partners": [
+      3175,
+      3177,
+      3180,
+      3184
+     ]
+    }
+   ]
+  },
+  "3184": {
+   "name": "苍穹月",
+   "floor": 2,
+   "partners": [
+    3175,
+    3177,
+    3180,
+    3182
+   ],
+   "combos": [
+    {
+     "skill": 4173,
+     "count": 2,
+     "partners": [
+      3175,
+      3177,
+      3180,
+      3182
+     ]
+    }
+   ]
+  },
+  "3186": {
+   "name": "宝象侍卫",
+   "floor": 1,
+   "partners": []
+  },
+  "3188": {
+   "name": "毒毒蛛",
+   "floor": 2,
+   "partners": []
+  },
+  "3189": {
+   "name": "飞羽",
+   "floor": 6,
+   "partners": [
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4199,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    }
+   ]
+  },
+  "3190": {
+   "name": "异灵虎",
+   "floor": 6,
+   "partners": []
+  },
+  "3196": {
+   "name": "天狼",
+   "floor": 9,
+   "partners": []
+  },
+  "3202": {
+   "name": "开山怪",
+   "floor": 2,
+   "partners": []
+  },
+  "3203": {
+   "name": "妖娆",
+   "floor": 3,
+   "partners": [
+    3205
+   ],
+   "combos": [
+    {
+     "skill": 4172,
+     "count": 1,
+     "partners": [
+      3205
+     ]
+    }
+   ]
+  },
+  "3205": {
+   "name": "千岁婆婆",
+   "floor": 3,
+   "partners": [
+    3203
+   ],
+   "combos": [
+    {
+     "skill": 4172,
+     "count": 1,
+     "partners": [
+      3203
+     ]
+    }
+   ]
+  },
+  "4035": {
+   "name": "胖雪人",
+   "floor": 4,
+   "partners": []
+  },
+  "3206": {
+   "name": "伶俐虫",
+   "floor": 4,
+   "partners": []
+  },
+  "3210": {
+   "name": "镜泉灵",
+   "floor": 4,
+   "partners": [
+    3211,
+    3239
+   ],
+   "combos": [
+    {
+     "skill": 4164,
+     "count": 1,
+     "partners": [
+      3211
+     ]
+    },
+    {
+     "skill": 4196,
+     "count": 1,
+     "partners": [
+      3239
+     ]
+    }
+   ]
+  },
+  "3211": {
+   "name": "梦泉灵",
+   "floor": 8,
+   "partners": [
+    3210,
+    3265
+   ],
+   "combos": [
+    {
+     "skill": 4164,
+     "count": 1,
+     "partners": [
+      3210
+     ]
+    },
+    {
+     "skill": 4189,
+     "count": 1,
+     "partners": [
+      3265
+     ]
+    }
+   ]
+  },
+  "3212": {
+   "name": "昴日星官",
+   "floor": 5,
+   "partners": [
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4184,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    }
+   ]
+  },
+  "3214": {
+   "name": "西梁禁卫",
+   "floor": 6,
+   "partners": []
+  },
+  "3239": {
+   "name": "泉娃",
+   "floor": 2,
+   "partners": [
+    3210
+   ],
+   "combos": [
+    {
+     "skill": 4196,
+     "count": 1,
+     "partners": [
+      3210
+     ]
+    }
+   ]
+  },
+  "3241": {
+   "name": "三尾蝎",
+   "floor": 7,
+   "partners": [
+    3242
+   ],
+   "combos": [
+    {
+     "skill": 4168,
+     "count": 1,
+     "partners": [
+      3242
+     ]
+    }
+   ]
+  },
+  "3242": {
+   "name": "紫玉蝎",
+   "floor": 9,
+   "partners": [
+    3241
+   ],
+   "combos": [
+    {
+     "skill": 4168,
+     "count": 1,
+     "partners": [
+      3241
+     ]
+    }
+   ]
+  },
+  "3243": {
+   "name": "白泽",
+   "floor": 6,
+   "partners": [
+    3244,
+    3245,
+    3246
+   ],
+   "combos": [
+    {
+     "skill": 4177,
+     "count": 2,
+     "partners": [
+      3244,
+      3245,
+      3246
+     ]
+    }
+   ]
+  },
+  "3244": {
+   "name": "腾蛇",
+   "floor": 1,
+   "partners": [
+    3243,
+    3245,
+    3246
+   ],
+   "combos": [
+    {
+     "skill": 4177,
+     "count": 2,
+     "partners": [
+      3243,
+      3245,
+      3246
+     ]
+    }
+   ]
+  },
+  "3245": {
+   "name": "苍麒",
+   "floor": 8,
+   "partners": [
+    3243,
+    3244,
+    3246
+   ],
+   "combos": [
+    {
+     "skill": 4177,
+     "count": 2,
+     "partners": [
+      3244,
+      3243,
+      3246
+     ]
+    }
+   ]
+  },
+  "3246": {
+   "name": "白矖",
+   "floor": 3,
+   "partners": [
+    3243,
+    3244,
+    3245
+   ],
+   "combos": [
+    {
+     "skill": 4177,
+     "count": 2,
+     "partners": [
+      3244,
+      3245,
+      3243
+     ]
+    }
+   ]
+  },
+  "3247": {
+   "name": "表妹",
+   "floor": 8,
+   "partners": []
+  },
+  "3260": {
+   "name": "三昧火灵",
+   "floor": 3,
+   "partners": []
+  },
+  "3261": {
+   "name": "焰冥猿",
+   "floor": 9,
+   "partners": [
+    3268
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 1,
+     "partners": [
+      3268
+     ]
+    }
+   ]
+  },
+  "3264": {
+   "name": "烈穹飞羽",
+   "floor": 4,
+   "partners": [
+    3269
+   ],
+   "combos": [
+    {
+     "skill": 4165,
+     "count": 1,
+     "partners": [
+      3269
+     ]
+    }
+   ]
+  },
+  "3266": {
+   "name": "枯摩罗",
+   "floor": 9,
+   "partners": []
+  },
+  "3267": {
+   "name": "小杏仙儿",
+   "floor": 4,
+   "partners": []
+  },
+  "3270": {
+   "name": "鬼蜥",
+   "floor": 5,
+   "partners": []
+  },
+  "3271": {
+   "name": "玉面狐狸",
+   "floor": 8,
+   "partners": [
+    3262,
+    3274
+   ],
+   "combos": [
+    {
+     "skill": 4197,
+     "count": 1,
+     "partners": [
+      3262
+     ]
+    },
+    {
+     "skill": 4182,
+     "count": 1,
+     "partners": [
+      3274
+     ]
+    }
+   ]
+  },
+  "3272": {
+   "name": "英招",
+   "floor": 6,
+   "partners": []
+  },
+  "3273": {
+   "name": "萧晚音",
+   "floor": 9,
+   "partners": [
+    3278
+   ],
+   "combos": [
+    {
+     "skill": 4202,
+     "count": 1,
+     "partners": [
+      3278
+     ]
+    }
+   ]
+  },
+  "3274": {
+   "name": "铁扇公主",
+   "floor": 7,
+   "partners": [
+    3262,
+    3271
+   ],
+   "combos": [
+    {
+     "skill": 4182,
+     "count": 1,
+     "partners": [
+      3271
+     ]
+    },
+    {
+     "skill": 4202,
+     "count": 1,
+     "partners": [
+      3262
+     ]
+    }
+   ]
+  },
+  "3276": {
+   "name": "初莲仙子",
+   "floor": 3,
+   "partners": [
+    3281
+   ],
+   "combos": [
+    {
+     "skill": 4197,
+     "count": 1,
+     "partners": [
+      3281
+     ]
+    }
+   ]
+  },
+  "3279": {
+   "name": "小钻风",
+   "floor": 6,
+   "partners": []
+  },
+  "3280": {
+   "name": "某日星官",
+   "floor": 5,
+   "partners": []
+  },
+  "3287": {
+   "name": "弓箭手",
+   "floor": 7,
+   "partners": []
+  },
+  "3288": {
+   "name": "熊战士",
+   "floor": 5,
+   "partners": [
+    3290,
+    3293
+   ],
+   "combos": [
+    {
+     "skill": 4166,
+     "count": 2,
+     "partners": [
+      3290,
+      3293
+     ]
+    }
+   ]
+  },
+  "3289": {
+   "name": "冰雪天马",
+   "floor": 2,
+   "partners": [
+    3291,
+    3294
+   ],
+   "combos": [
+    {
+     "skill": 4170,
+     "count": 2,
+     "partners": [
+      3291,
+      3294
+     ]
+    }
+   ]
+  },
+  "3290": {
+   "name": "金熊武士",
+   "floor": 5,
+   "partners": [
+    3288,
+    3293
+   ],
+   "combos": [
+    {
+     "skill": 4166,
+     "count": 2,
+     "partners": [
+      3288,
+      3293
+     ]
+    }
+   ]
+  },
+  "3291": {
+   "name": "极光天马",
+   "floor": 6,
+   "partners": [
+    3289,
+    3294
+   ],
+   "combos": [
+    {
+     "skill": 4170,
+     "count": 2,
+     "partners": [
+      3289,
+      3294
+     ]
+    }
+   ]
+  },
+  "2302": {
+   "name": "卫兵",
+   "floor": 1,
+   "partners": []
+  },
+  "2107": {
+   "name": "小鬼乙",
+   "floor": 4,
+   "partners": [
+    2108
+   ],
+   "combos": [
+    {
+     "skill": 4189,
+     "count": 1,
+     "partners": [
+      2108
+     ]
+    }
+   ]
+  },
+  "2108": {
+   "name": "小鬼甲",
+   "floor": 8,
+   "partners": [
+    2107
+   ],
+   "combos": [
+    {
+     "skill": 4189,
+     "count": 1,
+     "partners": [
+      2107
+     ]
+    }
+   ]
+  },
+  "2030": {
+   "name": "蛟龙",
+   "floor": 4,
+   "partners": []
+  },
+  "2058": {
+   "name": "马元帅",
+   "floor": 4,
+   "partners": [
+    2059,
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4193,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    },
+    {
+     "skill": 4177,
+     "count": 1,
+     "partners": [
+      2059
+     ]
+    }
+   ]
+  },
+  "2059": {
+   "name": "崩将军",
+   "floor": 1,
+   "partners": [
+    2058
+   ],
+   "combos": [
+    {
+     "skill": 4177,
+     "count": 1,
+     "partners": [
+      2058
+     ]
+    }
+   ]
+  },
+  "2062": {
+   "name": "善财龙女",
+   "floor": 2,
+   "partners": []
+  },
+  "2011": {
+   "name": "武僧",
+   "floor": 8,
+   "partners": []
+  },
+  "2054": {
+   "name": "梅仙",
+   "floor": 7,
+   "partners": [
+    2055,
+    2056
+   ],
+   "combos": [
+    {
+     "skill": 4182,
+     "count": 2,
+     "partners": [
+      2055,
+      2056
+     ]
+    }
+   ]
+  },
+  "2055": {
+   "name": "菊仙",
+   "floor": 2,
+   "partners": [
+    2054,
+    2056
+   ],
+   "combos": [
+    {
+     "skill": 4182,
+     "count": 2,
+     "partners": [
+      2054,
+      2056
+     ]
+    }
+   ]
+  },
+  "2056": {
+   "name": "兰仙",
+   "floor": 3,
+   "partners": [
+    2054,
+    2055
+   ],
+   "combos": [
+    {
+     "skill": 4182,
+     "count": 2,
+     "partners": [
+      2054,
+      2055
+     ]
+    }
+   ]
+  },
+  "2078": {
+   "name": "禁卫军",
+   "floor": 1,
+   "partners": [
+    2079,
+    2082
+   ],
+   "combos": [
+    {
+     "skill": 4165,
+     "count": 2,
+     "partners": [
+      2082,
+      2079
+     ]
+    }
+   ]
+  },
+  "2082": {
+   "name": "士兵",
+   "floor": 9,
+   "partners": [
+    2078,
+    2079
+   ],
+   "combos": [
+    {
+     "skill": 4165,
+     "count": 2,
+     "partners": [
+      2078,
+      2079
+     ]
+    }
+   ]
+  },
+  "2079": {
+   "name": "镖师",
+   "floor": 2,
+   "partners": [
+    2078,
+    2082
+   ],
+   "combos": [
+    {
+     "skill": 4165,
+     "count": 2,
+     "partners": [
+      2078,
+      2082
+     ]
+    }
+   ]
+  },
+  "2067": {
+   "name": "天兵",
+   "floor": 4,
+   "partners": [
+    2068,
+    2072
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 2,
+     "partners": [
+      2068,
+      2072
+     ]
+    }
+   ]
+  },
+  "2068": {
+   "name": "天将",
+   "floor": 5,
+   "partners": [
+    2067,
+    2072
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 2,
+     "partners": [
+      2067,
+      2072
+     ]
+    }
+   ]
+  },
+  "2072": {
+   "name": "仙女",
+   "floor": 3,
+   "partners": [
+    2067,
+    2068
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 2,
+     "partners": [
+      2067,
+      2068
+     ]
+    }
+   ]
+  },
+  "2090": {
+   "name": "白虎",
+   "floor": 5,
+   "partners": []
+  },
+  "2015": {
+   "name": "尾生",
+   "floor": 7,
+   "partners": []
+  },
+  "2044": {
+   "name": "人参娃娃",
+   "floor": 3,
+   "partners": []
+  },
+  "2094": {
+   "name": "衙役",
+   "floor": 5,
+   "partners": []
+  },
+  "2141": {
+   "name": "黄金瑞兽",
+   "floor": 5,
+   "partners": []
+  },
+  "2083": {
+   "name": "高丽侍卫",
+   "floor": 2,
+   "partners": []
+  },
+  "2071": {
+   "name": "吴刚",
+   "floor": 5,
+   "partners": []
+  },
+  "2037": {
+   "name": "虎先锋",
+   "floor": 2,
+   "partners": []
+  },
+  "3263": {
+   "name": "最强禁卫军",
+   "floor": 5,
+   "partners": []
+  },
+  "3268": {
+   "name": "蛟魔王",
+   "floor": 3,
+   "partners": [
+    3261
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 1,
+     "partners": [
+      3261
+     ]
+    }
+   ]
+  },
+  "3269": {
+   "name": "疾风",
+   "floor": 8,
+   "partners": [
+    3264
+   ],
+   "combos": [
+    {
+     "skill": 4165,
+     "count": 1,
+     "partners": [
+      3264
+     ]
+    }
+   ]
+  },
+  "3293": {
+   "name": "瀚威熊将",
+   "floor": 5,
+   "partners": [
+    3288,
+    3290
+   ],
+   "combos": [
+    {
+     "skill": 4166,
+     "count": 2,
+     "partners": [
+      3288,
+      3290
+     ]
+    }
+   ]
+  },
+  "3294": {
+   "name": "圣羽天马",
+   "floor": 6,
+   "partners": [
+    3289,
+    3291
+   ],
+   "combos": [
+    {
+     "skill": 4170,
+     "count": 2,
+     "partners": [
+      3289,
+      3291
+     ]
+    }
+   ]
+  },
+  "2046": {
+   "name": "剑魂",
+   "floor": 6,
+   "partners": [
+    2070,
+    2088,
+    2129
+   ],
+   "combos": [
+    {
+     "skill": 4204,
+     "count": 2,
+     "partners": [
+      2129,
+      2070,
+      2088
+     ]
+    }
+   ]
+  },
+  "2102": {
+   "name": "垂云叟",
+   "floor": 9,
+   "partners": [
+    2100,
+    2101,
+    2103,
+    2104
+   ],
+   "combos": [
+    {
+     "skill": 4198,
+     "count": 2,
+     "partners": [
+      2101,
+      2103,
+      2104,
+      2100
+     ]
+    }
+   ]
+  },
+  "2101": {
+   "name": "颜如玉",
+   "floor": 8,
+   "partners": [
+    2100,
+    2102,
+    2103,
+    2104
+   ],
+   "combos": [
+    {
+     "skill": 4198,
+     "count": 2,
+     "partners": [
+      2102,
+      2103,
+      2104,
+      2100
+     ]
+    }
+   ]
+  },
+  "2103": {
+   "name": "浪淘沙",
+   "floor": 1,
+   "partners": [
+    2100,
+    2101,
+    2102,
+    2104
+   ],
+   "combos": [
+    {
+     "skill": 4198,
+     "count": 2,
+     "partners": [
+      2102,
+      2101,
+      2104,
+      2100
+     ]
+    }
+   ]
+  },
+  "2104": {
+   "name": "范式之魂",
+   "floor": 2,
+   "partners": [
+    2100,
+    2101,
+    2102,
+    2103
+   ],
+   "combos": [
+    {
+     "skill": 4198,
+     "count": 2,
+     "partners": [
+      2102,
+      2101,
+      2103,
+      2100
+     ]
+    }
+   ]
+  },
+  "2009": {
+   "name": "刘洪（官）",
+   "floor": 9,
+   "partners": [
+    2010
+   ],
+   "combos": [
+    {
+     "skill": 4184,
+     "count": 1,
+     "partners": [
+      2010
+     ]
+    }
+   ]
+  },
+  "2010": {
+   "name": "刘洪（盗）",
+   "floor": 6,
+   "partners": [
+    2009
+   ],
+   "combos": [
+    {
+     "skill": 4184,
+     "count": 1,
+     "partners": [
+      2009
+     ]
+    }
+   ]
+  },
+  "2100": {
+   "name": "五叶",
+   "floor": 3,
+   "partners": [
+    2101,
+    2102,
+    2103,
+    2104
+   ],
+   "combos": [
+    {
+     "skill": 4198,
+     "count": 2,
+     "partners": [
+      2102,
+      2101,
+      2104,
+      2103
+     ]
+    }
+   ]
+  },
+  "2066": {
+   "name": "巨灵神",
+   "floor": 1,
+   "partners": [
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4194,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    }
+   ]
+  },
+  "2070": {
+   "name": "玉兔",
+   "floor": 3,
+   "partners": [
+    2046,
+    2088,
+    2129
+   ],
+   "combos": [
+    {
+     "skill": 4204,
+     "count": 2,
+     "partners": [
+      2129,
+      2046,
+      2088
+     ]
+    }
+   ]
+  },
+  "2088": {
+   "name": "谛听",
+   "floor": 7,
+   "partners": [
+    2046,
+    2070,
+    2129
+   ],
+   "combos": [
+    {
+     "skill": 4204,
+     "count": 2,
+     "partners": [
+      2129,
+      2046,
+      2070
+     ]
+    }
+   ]
+  },
+  "2012": {
+   "name": "霸王",
+   "floor": 1,
+   "partners": [
+    2125
+   ],
+   "combos": [
+    {
+     "skill": 4166,
+     "count": 1,
+     "partners": [
+      2125
+     ]
+    }
+   ]
+  },
+  "2036": {
+   "name": "黄风怪",
+   "floor": 4,
+   "partners": [
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4166,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    }
+   ]
+  },
+  "2125": {
+   "name": "虞姬",
+   "floor": 4,
+   "partners": [
+    2012
+   ],
+   "combos": [
+    {
+     "skill": 4166,
+     "count": 1,
+     "partners": [
+      2012
+     ]
+    }
+   ]
+  },
+  "2126": {
+   "name": "马面",
+   "floor": 1,
+   "partners": [
+    2127,
+    2139,
+    2140
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 2,
+     "partners": [
+      2127,
+      2139,
+      2140
+     ]
+    }
+   ]
+  },
+  "2127": {
+   "name": "无常",
+   "floor": 3,
+   "partners": [
+    2126,
+    2139,
+    2140
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 2,
+     "partners": [
+      2126,
+      2139,
+      2140
+     ]
+    }
+   ]
+  },
+  "2129": {
+   "name": "玄武",
+   "floor": 3,
+   "partners": [
+    2046,
+    2070,
+    2088
+   ],
+   "combos": [
+    {
+     "skill": 4204,
+     "count": 2,
+     "partners": [
+      2088,
+      2046,
+      2070
+     ]
+    }
+   ]
+  },
+  "2314": {
+   "name": "无名侠女",
+   "floor": 7,
+   "partners": [
+    2021
+   ],
+   "combos": [
+    {
+     "skill": 4181,
+     "count": 1,
+     "partners": [
+      2021
+     ]
+    }
+   ]
+  },
+  "2031": {
+   "name": "盘丝娘娘",
+   "floor": 4,
+   "partners": [
+    2029,
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4204,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    },
+    {
+     "skill": 4178,
+     "count": 1,
+     "partners": [
+      2029
+     ]
+    }
+   ]
+  },
+  "2029": {
+   "name": "白骨洞主",
+   "floor": 2,
+   "partners": [
+    2028,
+    2031
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 1,
+     "partners": [
+      2031
+     ]
+    },
+    {
+     "skill": 4194,
+     "count": 1,
+     "partners": [
+      2028
+     ]
+    }
+   ]
+  },
+  "2028": {
+   "name": "斧头帮帮主",
+   "floor": 4,
+   "partners": [
+    2029
+   ],
+   "combos": [
+    {
+     "skill": 4194,
+     "count": 1,
+     "partners": [
+      2029
+     ]
+    }
+   ]
+  },
+  "2025": {
+   "name": "摩昂太子",
+   "floor": 8,
+   "partners": [
+    3240
+   ],
+   "combos": [
+    {
+     "skill": 4190,
+     "count": 1,
+     "partners": [
+      3240
+     ]
+    }
+   ]
+  },
+  "2021": {
+   "name": "紫仙儿",
+   "floor": 8,
+   "partners": [
+    2314,
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4181,
+     "count": 1,
+     "partners": [
+      2314
+     ]
+    },
+    {
+     "skill": 4170,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    }
+   ]
+  },
+  "2139": {
+   "name": "牛头",
+   "floor": 1,
+   "partners": [
+    2126,
+    2127,
+    2140
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 2,
+     "partners": [
+      2126,
+      2127,
+      2140
+     ]
+    }
+   ]
+  },
+  "2140": {
+   "name": "龙鬼",
+   "floor": 8,
+   "partners": [
+    2126,
+    2127,
+    2139
+   ],
+   "combos": [
+    {
+     "skill": 4178,
+     "count": 2,
+     "partners": [
+      2126,
+      2127,
+      2139
+     ]
+    }
+   ]
+  },
+  "3204": {
+   "name": "清凌雪",
+   "floor": 7,
+   "partners": []
+  },
+  "3240": {
+   "name": "广泽龙王",
+   "floor": 8,
+   "partners": [
+    2025,
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4194,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    },
+    {
+     "skill": 4190,
+     "count": 1,
+     "partners": [
+      2025
+     ]
+    }
+   ]
+  },
+  "3262": {
+   "name": "牛魔王",
+   "floor": 5,
+   "partners": [
+    3271,
+    3292
+   ],
+   "combos": [
+    {
+     "skill": 4166,
+     "count": 1,
+     "partners": [
+      3292
+     ]
+    },
+    {
+     "skill": 4197,
+     "count": 1,
+     "partners": [
+      3271
+     ]
+    }
+   ]
+  },
+  "3265": {
+   "name": "女娲元灵",
+   "floor": 9,
+   "partners": [
+    3211
+   ],
+   "combos": [
+    {
+     "skill": 4189,
+     "count": 1,
+     "partners": [
+      3211
+     ]
+    }
+   ]
+  },
+  "3278": {
+   "name": "灵宝幻神",
+   "floor": 7,
+   "partners": [
+    3273,
+    3281
+   ],
+   "combos": [
+    {
+     "skill": 4187,
+     "count": 1,
+     "partners": [
+      3281
+     ]
+    },
+    {
+     "skill": 4202,
+     "count": 1,
+     "partners": [
+      3273
+     ]
+    }
+   ]
+  },
+  "3281": {
+   "name": "元始幻神",
+   "floor": 7,
+   "partners": [
+    3276,
+    3278
+   ],
+   "combos": [
+    {
+     "skill": 4187,
+     "count": 1,
+     "partners": [
+      3278
+     ]
+    },
+    {
+     "skill": 4197,
+     "count": 1,
+     "partners": [
+      3276
+     ]
+    }
+   ]
+  },
+  "3282": {
+   "name": "境·五叶",
+   "floor": 7,
+   "partners": [
+    3283,
+    3284,
+    3285,
+    3286
+   ],
+   "combos": [
+    {
+     "skill": 4186,
+     "count": 2,
+     "partners": [
+      3283,
+      3284,
+      3285,
+      3286
+     ]
+    }
+   ]
+  },
+  "3283": {
+   "name": "境·颜如玉",
+   "floor": 9,
+   "partners": [
+    3282,
+    3284,
+    3285,
+    3286
+   ],
+   "combos": [
+    {
+     "skill": 4186,
+     "count": 2,
+     "partners": [
+      3282,
+      3284,
+      3285,
+      3286
+     ]
+    }
+   ]
+  },
+  "3284": {
+   "name": "境·垂云叟",
+   "floor": 7,
+   "partners": [
+    3282,
+    3283,
+    3285,
+    3286
+   ],
+   "combos": [
+    {
+     "skill": 4186,
+     "count": 2,
+     "partners": [
+      3282,
+      3283,
+      3285,
+      3286
+     ]
+    }
+   ]
+  },
+  "3285": {
+   "name": "境·浪淘沙",
+   "floor": 9,
+   "partners": [
+    3282,
+    3283,
+    3284,
+    3286
+   ],
+   "combos": [
+    {
+     "skill": 4186,
+     "count": 2,
+     "partners": [
+      3282,
+      3283,
+      3284,
+      3286
+     ]
+    }
+   ]
+  },
+  "3286": {
+   "name": "境·范式之魂",
+   "floor": 6,
+   "partners": [
+    3282,
+    3283,
+    3284,
+    3285
+   ],
+   "combos": [
+    {
+     "skill": 4186,
+     "count": 2,
+     "partners": [
+      3282,
+      3283,
+      3284,
+      3285
+     ]
+    }
+   ]
+  },
+  "3292": {
+   "name": "美猴王",
+   "floor": 9,
+   "partners": [
+    2058,
+    3212
+   ],
+   "combos": [
+    {
+     "skill": 4193,
+     "count": 1,
+     "partners": [
+      2058
+     ]
+    },
+    {
+     "skill": 4184,
+     "count": 1,
+     "partners": [
+      3212
+     ]
+    }
+   ]
+  }
+ }
+}

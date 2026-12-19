@@ -107,6 +107,21 @@ class DungeonRoute:
                               (run['instance_id'], self.p.cid)).fetchone()
         return None
 
+    def tianpeng_progress(self):
+        with self.p.transaction(write=False) as db:
+            run=read_run(db,self.p.cid,26)
+            if not run:
+                raise ValueError('请先在副本领取人处领取天蓬问情。')
+            stage=run['stage']
+            puzzle=self.puzzle(db,run)
+        if stage < 0 or stage > len(ROUTES[26]['waves']):
+            raise ValueError('副本进度异常，请重新查看。')
+        # 946 TaskConfig indices point at its illustrated story graph. Select
+        # milestones matching the local three encounters and report their actual names.
+        step=(1,13 if puzzle else 16,60,77)[stage]
+        name=('测隙','奇异点机关' if puzzle else '守界','合界','已领取奖励' if run['state']=='completed' else '通关待领奖')[stage]
+        return packet(4161,['number'],[step]),text_notice('天蓬问情本服进度：'+name+'。')
+
     def show(self, key, nid):
         inside = self.validate(key,nid)
         with self.p.transaction(write=False) as db:
@@ -127,6 +142,9 @@ class DungeonRoute:
                 title += '#r当前没有有效进度，请返回领取人。'
         elif run['state']=='completed':
             title += f"#r今日已领取经验{design['experience']}、现金{design['gold']}。"
+            if key==26:
+                title += '#r本服通关加奖每日一次。单人得1枚百年金丹，也可通关后在天宫猪八戒处组队，由队长发起，全队最高点得2枚、其余各得1枚。'
+                choices.append(('天蓬问情通关掷点',dict(op='roll',**args)))
         else:
             stage = run['stage']
             waves = design['waves']
@@ -143,6 +161,8 @@ class DungeonRoute:
                 choices.insert(0,('开始本阶段战斗',dict(op='fight', **args)))
             else:
                 choices.insert(0,('前往下一场' if inside else '进入副本',dict(op='travel', **args)))
+        if key==26 and run:
+            choices.append(('查看副本进度图',dict(op='progress',key=key)))
         choices.append(('关闭',dict(op='close',key=key)))
         return self.menu(nid,title,choices)
 
@@ -160,6 +180,11 @@ class DungeonRoute:
             raise ValueError('请先结束当前战斗。')
         inside = self.validate(key,nid)
         design = ROUTES[key]
+        if key==26 and op=='roll':
+            from native946_tianpeng_roll import open_room
+            return open_room(self,nid,inside)
+        if key==26 and op=='progress':
+            return self.tianpeng_progress()
         if op=='show':
             return self.show(key,nid)
         if op=='close':

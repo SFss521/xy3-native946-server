@@ -66,7 +66,19 @@ class HeroPage:
             count=RULES['switch_book_base']+signature[1]*RULES['switch_book_increment']
         self.g.hero_point_quote=dict(signature=signature,cost=count,expires=time()+120)
         return packet(3779,['number'],[count])
-    def switch(self):
+    def allocation(self,db,target):
+        current=self.raw(db)
+        if target==active_plan(db,self.p.cid):
+            return current
+        other=dict(db.execute('SELECT * FROM native_point_plans WHERE character_id=? AND plan_id=?',(self.p.cid,target)).fetchone())
+        pool=current['points']+sum(current[k] for k in NAMES)
+        delta=max(0,current['level']-other['level'])
+        chosen={k:max(current['level'],other[k]+delta) for k in NAMES}
+        if sum(chosen.values())>pool:chosen={k:current['level'] for k in NAMES}
+        if sum(chosen.values())>pool:raise ValueError('当前基础属性总量异常，本次切换未执行。')
+        return dict(chosen,points=pool-sum(chosen.values()),level=current['level'])
+
+    def switch(self, *, combined_equipment=False):
         from native946_mall_bags import pages
         from native946_inventory_features import consume
         with self.p.transaction() as db:
@@ -76,12 +88,7 @@ class HeroPage:
             self.initialize(db)
             if self.signature(db)!=quote['signature']:raise ValueError('加点或切换次数已经变化，请重新查看切换消耗。')
             current=self.raw(db);old=active_plan(db,self.p.cid);target=3-old
-            other=dict(db.execute('SELECT * FROM native_point_plans WHERE character_id=? AND plan_id=?',(self.p.cid,target)).fetchone())
-            pool=current['points']+sum(current[k] for k in NAMES)
-            delta=max(0,current['level']-other['level'])
-            chosen={k:max(current['level'],other[k]+delta) for k in NAMES}
-            if sum(chosen.values())>pool:chosen={k:current['level'] for k in NAMES}
-            if sum(chosen.values())>pool:raise ValueError('当前基础属性总量异常，本次切换未执行。')
+            chosen=self.allocation(db,target)
             candidates=[dict(r) for r in db.execute("SELECT i.* FROM inventory i LEFT JOIN native_object_locks l ON l.kind='item' AND l.object_id=i.id WHERE i.character_id=? AND i.type=45671 AND l.object_id IS NULL ORDER BY i.id",(self.p.cid,)) if r['page'] in pages(db,self.p.cid)]
             if sum(i['amount'] for i in candidates)<quote['cost']:raise ValueError('未加锁的紫斗全书数量不足。')
             remaining=quote['cost']
@@ -89,13 +96,14 @@ class HeroPage:
                 count=min(remaining,item['amount']);consume(db,self.p.cid,item['id'],count);remaining-=count
                 if not remaining:break
             before=self.p._snapshot(db);self.save_plan(db,old,current)
-            db.execute('UPDATE progression SET cor=?,mag=?,strength=?,speed=?,points=? WHERE character_id=?',(*[chosen[k] for k in NAMES],pool-sum(chosen.values()),self.p.cid))
-            self.save_plan(db,target,dict(chosen,level=current['level'],points=pool-sum(chosen.values())))
+            db.execute('UPDATE progression SET cor=?,mag=?,strength=?,speed=?,points=? WHERE character_id=?',(*[chosen[k] for k in NAMES],chosen['points'],self.p.cid))
+            self.save_plan(db,target,chosen)
             db.execute('UPDATE native_hero_page_state SET active_plan=?,switch_count=switch_count+1 WHERE character_id=?',(target,self.p.cid))
             # Every equipped item's requirements must survive the new allocation.
             after=self.p._snapshot(db)
-            for item in after['items']:
-                if item['page']==after['equipment_page']:self.p.validate_equipment(after,item,item['slot'],item['page'])
+            if not combined_equipment:
+                for item in after['items']:
+                    if item['page']==after['equipment_page']:self.p.validate_equipment(after,item,item['slot'],item['page'])
             db.execute('UPDATE progression SET hp=?,mp=? WHERE character_id=?',(min(before['hp'],after['hpmax']),min(before['mp'],after['mpmax']),self.p.cid))
         self.g.hero_point_quote=None;self.g.last_event=dict(action='hero_point_plan_changed',plan=target)
         return self.g.defer_packets(self.p.sync)

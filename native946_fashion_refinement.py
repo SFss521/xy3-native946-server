@@ -6,14 +6,14 @@ from native946_codec import packet, text_notice
 from native946_refinement import DATA, Refinement, debit, describe, save, state
 
 
-REFERENCE_WIRE_VERSION=1
+REFERENCE_WIRE_VERSION=3
 ITEMS=DATA['fashion_items']
 UPGRADES={kind:recipe for kind,recipe in DATA['info_fashion_upgrade_info'].items()
           if ITEMS[kind]['name'].startswith('熙阳融雪·')}
 PART_SLOT={'头冠':20,'服装':21,'肩饰':22}
 PARTS=tuple(PART_SLOT)
-REQUESTS={2517,2518,2519,2520,2523,2524,2697,2698,2699}
-WRITES={2517,2518,2523,2697}
+REQUESTS={2512,2513,2514,2515,2516,2517,2518,2519,2520,2521,2522,2523,2524,2697,2698,2699}
+WRITES={2512,2514,2517,2518,2523,2697}
 MATERIALS=(46207,46208,46209)
 FEATHERS=(46210,46211,46212)
 POWDER=46517
@@ -132,6 +132,8 @@ class FashionRefinement:
             if protect:self.refine.take(db,MATERIALS[1],costs[1])
             if guarantee:self.refine.take(db,MATERIALS[2],costs[2])
             debit(db,cid,cost)
+            from native946_fashion_colors import invest
+            invest(db,cid,iid,{MATERIALS[0]:costs[0],MATERIALS[1]:protect,MATERIALS[2]:guarantee})
             success=guarantee or randbelow(100)<chance
             next_grade=grade+1 if success else grade if protect or grade<5 else grade-1
             db.execute('INSERT INTO native_fashion_strength VALUES(?,?,?) ON CONFLICT(item_id) '
@@ -152,6 +154,8 @@ class FashionRefinement:
             value=state(db,cid,iid)
             if value['pending']:raise ValueError('请先选择上一回的雕饰结果。')
             self.refine.take(db,material,1)
+            from native946_fashion_colors import invest
+            invest(db,cid,iid,{material:1})
             tier=FEATHERS.index(material)+1
             choices=['DudsHpMax','DudsMpMax','DudsDefAll','DudsAttAll','DudsDodAll']
             traits=[]
@@ -207,6 +211,18 @@ class FashionRefinement:
         return self.game.defer_packets(lambda:(*self.p.item_packets(),text_notice('已用同部位沁水晴岚外观兑换原生时装。')))
 
     def receive(self,mid,reader):
+        if 2512<=mid<=2516:
+            from native946_fashion_colors import receive as color_request
+            return color_request(self.game,mid,reader)
+        if mid in (2521,2522):
+            from native946_fashion_compose import compose_preview, show
+            first=reader.integer()
+            if mid==2522:
+                reader.finish()
+                return show(self.game,first)
+            page=reader.integer()
+            reader.finish()
+            return compose_preview(self.game,first,page)
         if mid in (2519,2520,2698):
             reader.finish()
             if mid==2519:return packet(2507,[('fixed_array','number',3),('fixed_array','number',3)],[FEATHERS,[1,1,1]])

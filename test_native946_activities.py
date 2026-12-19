@@ -127,7 +127,11 @@ class ActivityDispatchTests(unittest.TestCase):
         names=[RECORDS[a['id']]['name'] for a in self.g.dialog_actions if a['op']=='detail']
         self.assertEqual(names,['剿灭流寇','西梁除魔','九重幻境','比武大会'])
         self.hub.root()
-        self.assertEqual(len(self.g.dialog_actions),9)
+        self.assertEqual([a['op'] for a in self.g.dialog_actions],
+                         ['today','list','list','list','list','dungeon_list','extra_list','afei_list','journal','realm_farm'])
+        farm_reply=self.choose_action('realm_farm')
+        self.assertTrue(any(p.startswith(message_id(5234)) for p in packets(farm_reply)))
+        self.hub.root()
         self.assertTrue(any(a['op']=='dungeon_list' for a in self.g.dialog_actions))
         self.assertIn(dict(kind='activity', op='afei_list', page=0), self.g.dialog_actions)
         self.choose(2)

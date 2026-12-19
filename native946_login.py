@@ -56,13 +56,15 @@ def string_field(value):
 
 
 class NativeLocalLogin:
-    def __init__(self, source_port, accounts, number, configure, server_list, ticket_reply=None):
+    def __init__(self, source_port, accounts, number, configure, server_list, ticket_reply=None, *, return_tickets=None, report=None):
         self.source_port = source_port
         self.accounts = accounts
         self.number = number
         self.configure = configure
         self.server_list = server_list
         self.ticket_reply = ticket_reply
+        self.return_tickets = return_tickets
+        self.report = report
         self.client_public_key = None
         self.username = None
         self.last_ticket_request = None
@@ -109,6 +111,51 @@ class NativeLocalLogin:
             self.authenticated = True
             self.username = account["username"]
             return self.server_list()
+        if message_id == 9:
+            step = reader.integer()
+            reader.finish()
+            if step != 1 or not self.authenticated:
+                return None
+            self.username = None
+            self.authenticated = False
+            self.last_ticket_request = None
+            return bytes([6]) + self.number(step)
+        if message_id == 40:
+            from hashlib import sha256
+            name, content = reader.string(), reader.string()
+            reader.finish()
+            if self.checked and self.report is not None:
+                self.report('native_login_client_report', source_port=self.source_port, name_bytes=len(name),
+                            content_bytes=len(content), content_sha256=sha256(content).hexdigest())
+            return None
+        if message_id == 42:
+            from native946_client_reports import client_address_report
+            details = client_address_report(reader)
+            if self.checked and self.report is not None:
+                self.report('native_login_address_report', source_port=self.source_port, **details)
+            return None
+        if message_id == 15:
+            display_mode=reader.integer()
+            reader.finish()
+            if not self.authenticated or display_mode not in (0,1):
+                return None
+            return self.server_list()
+        if message_id == 18:
+            signed = reader.string()
+            purpose = reader.integer()
+            reader.finish()
+            if purpose == 2 and self.checked and self.key_ready and self.return_tickets is not None:
+                try:
+                    owner = self.return_tickets.redeem(signed, self.client_public_key)
+                except ValueError:
+                    pass
+                else:
+                    self.username = owner
+                    self.authenticated = True
+                    return self.server_list()
+            self.username = None
+            self.authenticated = False
+            return bytes([4]) + self.number(1) + string_field("返回登录的凭据无效或已过期，请重新登录。")
         if message_id == 17:
             route = tuple(reader.integer() for _ in range(3))
             hints = tuple(reader.string() for _ in range(2))

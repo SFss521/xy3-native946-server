@@ -10,7 +10,7 @@ from native946_mall_uses import consume, features
 from native946_role_systems import day, save, state
 
 
-WIRE_VERSION = 2
+WIRE_VERSION = 4
 DATA = json.loads(Path(__file__).with_name('native946_mount_growth_data.json').read_text('utf8'))
 LOCAL = DATA['local']
 WATER_BEAST = 18
@@ -32,7 +32,7 @@ NORMAL_DIRECTIONS = {1: (1, 2, 3), 2: (4, 5)}
 CLAIM_LEVELS = {1: (0, 60), 2: (0, 90), 3: (1, 70), 4: (1, 90), 5: (2, 60),
                 7: (2, 90), 8: (2, 90), 9: (2, 90)}
 WRITES = {2283, 2284, 2288, 2297, 2298, 2303, 2304, 2306, 2307, 2310, 2311}
-REQUESTS = WRITES | {2290, 2291, 2292, 2293, 2294, 2295, 2313, 2315, 2318}
+REQUESTS = WRITES | {2290, 2291, 2292, 2293, 2294, 2295, 2313, 2315, 2318, 2319}
 
 
 def progress(db, cid):
@@ -48,6 +48,8 @@ def new_rune(direction, *, mount=0):
         learned = list(SPECIAL_PRAC[direction])
     elif mount in ADVANCED:
         learned = [direction * 1000 + 301]
+        if mount==LOCAL['needle_entry']['mount']:
+            learned.append(LOCAL['needle_entry']['skill'])
     else:
         learned = [START_SKILLS[direction]]
     return dict(grade=0, rei=0, exp=0, spirit=LOCAL['max_spirit'], learned=learned,
@@ -58,6 +60,10 @@ def rune(record, mount, direction):
     current = record['runes'].get(rune_key(mount, direction))
     if current is None and (mount == WATER_BEAST or mount in ADVANCED) and direction in available(record, mount):
         return new_rune(direction, mount=mount)
+    if current and mount==LOCAL['needle_entry']['mount'] and direction==LOCAL['needle_entry']['direction']:
+        skill=LOCAL['needle_entry']['skill']
+        if skill not in current['learned']:
+            current=dict(current,learned=[*current['learned'],skill])
     return current
 
 
@@ -171,6 +177,23 @@ def battle_progress(db, cid, scene, guardian):
     fu['spirit'] -= 1
     store_rune(db, cid, record, mount, direction, fu)
     return dict(mount=mount, direction=direction, opened=opened, experience=xp, practice=practice)
+
+
+def battle_notice_lines(award, guardian=None):
+    """User reference images: white, separately attributed growth lines."""
+    from native946_mall_uses import DATA as appearances
+
+    mount = award['mount']
+    name = award.get('guardian_name') or (guardian or {}).get('name')
+    mount_name = appearances['mounts'][mount - 1]['name']
+    label = f'{mount_name}-{direction_name(mount, award["direction"])}'
+    subject = f'你的守护{name}的{label}' if name else label
+    lines = ['灵符开光成功。'] if award['opened'] else []
+    if award['experience']:
+        lines.append(f'{subject}得到了{award["experience"]}点经验')
+    if award['practice']:
+        lines.append(f'{subject}得到了{award["practice"]}点熟练度')
+    return lines
 
 
 def stats(fu, special=False):
@@ -559,6 +582,21 @@ class MountGrowth:
         return self.game.defer_packets(lambda: (*self.p.item_packets(), self.panel(mount, direction),
             packet(2259, ['number'] * 3, [mount, direction, fu['spirit']])))
 
+    def guardian_skills(self, mount, direction, sid):
+        from native946_mount_stunts import load_controls
+        from native946_story_comments import table_wire
+        with self.p.transaction(write=False) as db:
+            self.owned(db, mount)
+            fu = self.require(progress(db, self.p.cid), mount, direction)
+            link = load_controls(db, self.p.cid).get(sid)
+            if not link or (link['mount'], link['direction']) != (mount, direction):
+                raise ValueError('请选择这道灵符实际管制的守护。')
+            guardian = self.game.summons.get(sid)
+            skills = [dict(act_skill=k, act_desc=skill_text(mount,direction,k)) for k in fu['active']]
+            panels = guardian.get('mount_rune_panels', [[] for _ in skills])
+            return packet(2276, ['number']*3 + [('array','string'),('array','zq_skill_info')],
+                          [mount,direction,sid,[table_wire(row) for row in panels],skills])
+
     def skill_info(self, mid, mount, direction, skill):
         with self.p.transaction(write=False) as db:
             self.owned(db, mount)
@@ -585,6 +623,10 @@ class MountGrowth:
                 return self.master_detail(mount)
             return self.panel(mount) if mid == 2293 else self.old_panel(mount)
         direction = reader.integer()
+        if mid == 2319:
+            sid = reader.integer()
+            reader.finish()
+            return self.guardian_skills(mount, direction, sid)
         if mid == 2294:
             reader.integer()
         if mid == 2307:

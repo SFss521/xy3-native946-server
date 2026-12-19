@@ -156,6 +156,8 @@ class MountStunts:
             self.s._owned(db, sid)
             schema(db)
             if enabled:
+                from native946_canjun_roster import leader
+                if leader(db,sid):raise ValueError('请先解除该守护的参军依附。')
                 controls = load_controls(db, self.p.cid)
                 assigned = sum(other != sid and (row['mount'], row['direction']) == (mount, direction)
                                for other, row in controls.items())

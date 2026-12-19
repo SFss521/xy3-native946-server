@@ -4,6 +4,10 @@ from time import time,monotonic
 import json,secrets
 from native946_codec import packet
 from native946_codec import text_notice
+import native946_mall_mounts as _mounts
+if getattr(_mounts, 'REFERENCE_WIRE_VERSION', 0) < 7:
+    from importlib import reload
+    reload(_mounts)
 from native946_mall_mounts import FIXED_DYES, REQUESTS as MOUNT_REQUESTS, WRITES as MOUNT_WRITES
 
 DATA=json.loads(Path(__file__).with_name('native946_mall_uses_data.json').read_text('utf8'))
@@ -34,10 +38,12 @@ for _kind, _rule in DATA['pending_rules'].items():
             local_rule='uniform_distinct_appearance',
         )
 REQUESTS={112,1496,2286,2289,2296,2300,2302,2312,2314,3309,3310,3474,3475,3476,3683,4475,4476,3969,3971,4041,4042,238,239,240,280,2597,2598,2599}|MOUNT_REQUESTS
-WRITES={2286,2289,2300,2312,2314,3309,3310,3474,3475,3476,4475,3971,4042,238,239,2597,2599}|MOUNT_WRITES
+WRITES={112,2286,2289,2300,2312,2314,3309,3310,3474,3475,3476,4475,3971,4042,238,239,2597,2599}|MOUNT_WRITES
 MOUNT_ITEM_TYPES = {int(kind): rule['value'] for kind, rule in DATA['rules'].items() if rule['op'] == 'mount'}
 
 def schema(db):
+    from native946_chat_links import schema as chat_schema
+    chat_schema(db)
     db.execute('CREATE TABLE IF NOT EXISTS cosmetic_features (character_id INTEGER NOT NULL REFERENCES characters(id), key TEXT NOT NULL, value INTEGER NOT NULL, expires INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(character_id,key))')
     db.execute('CREATE TABLE IF NOT EXISTS cosmetic_use_receipts (id INTEGER PRIMARY KEY AUTOINCREMENT,character_id INTEGER NOT NULL REFERENCES characters(id),item_id INTEGER NOT NULL,type INTEGER NOT NULL,rewards TEXT NOT NULL,created INTEGER NOT NULL)')
     from native946_mall_guardians import schema as guardian_schema
@@ -350,10 +356,19 @@ class MallUses:
             return self.g.defer_packets(self.namecard)
         if mid==112:
             channel=r.integer();message=r.string();links=r.string();r.integer();r.finish()
-            if channel not in (2,4):raise ValueError('目前接入当前和队伍聊天频道。')
-            if not 1<=len(message)<=512 or links:raise ValueError('聊天内容为空、过长或包含尚未接入的物品链接。')
+            if channel not in (2,3,4):raise ValueError('请选择当前、帮派或队伍频道。')
+            if not 1<=len(message)<=512:raise ValueError('聊天内容为空或过长。')
             text=message.decode('gb18030');service=self.g.party_service;hero=self.g.character
-            if channel==4:
+            if channel==3:
+                from native946_guilds import _membership
+                with self.p.transaction(write=False) as db:
+                    member=_membership(db,self.p.cid)
+                    if not member or db.execute('SELECT 1 FROM native_guild_mutes WHERE character_id=?',(self.p.cid,)).fetchone():
+                        raise ValueError('未加入帮派或正在禁言，无法在帮派频道发言。')
+                    members={row[0] for row in db.execute('SELECT character_id FROM native_guild_members WHERE guild_id=?',(member['guild_id'],))}
+                with service.lock:
+                    targets=[peer for cid,peer in service.games.items() if cid in members]
+            elif channel==4:
                 team=service.team(hero['id'])
                 if not team:raise ValueError('请先加入队伍。')
                 members={m['character_id'] for m in team['members']}
@@ -366,11 +381,18 @@ class MallUses:
             with self.p.transaction(write=False) as db:
                 head=current_portrait(db,self.p.cid) or hero['role_id']
                 showid=identity(db,self.p.cid)['showid']
+            from native946_chat_links import share,render_emote
+            if links in (b'',b'{}'):text=render_emote(self.g,text,targets)
+            targets=[peer for peer in targets if channel not in getattr(peer,'_chat_muted_channels',())]
+            with self.p.transaction(write=links not in (b'',b'{}')) as db:
+                text,links=share(self.g,db,text,links,{hero['id'],*(peer.progression.cid for peer in targets)})
             result=packet(95,['number']*2+['string']*3+['number']*4+['byte']+['number']*2+['byte']*2+['number']*2+['string']*2+['number','string'],
-                          [channel,hero['id'],hero['name'],text,'',int(time()),0,frame,showid,int(showid!=hero['id']),0,0,0,0,head,0,'','本机',0,'{}'])
-            for game in targets:
-                if game is not self.g:service.enqueue(game,result)
-            return result
+                          [channel,hero['id'],hero['name'],text,links,int(time()),0,frame,showid,int(showid!=hero['id']),0,0,0,0,head,0,'','本机',0,'{}'])
+            def publish():
+                for game in targets:
+                    if game is not self.g:service.enqueue(game,result)
+                return result
+            return self.g.defer_packets(publish)
         if mid==1496:r.finish();return self.sync()
         if mid in (2296,2302,3683):r.finish();return self.mounts(mid)
         if mid in (2286,2300,2314,2289,2312):

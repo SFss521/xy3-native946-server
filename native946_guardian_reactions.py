@@ -1,5 +1,6 @@
 """Passive guardian effects at the shared 946 combat lifecycle hooks."""
 from native946_guardian_stunts import DATA, ELEMENT, apply_status
+from native946_mount_synergy import bonus as mount_bonus
 
 
 RULES = {int(key): value for key, value in DATA['passives'].items()}
@@ -36,8 +37,8 @@ def stats(pet):
         pet['EquipElementDamage'] = pet.get('EquipElementDamage',0) + pet.get('mag',0)*RULES[4799]['spirit_spell_multiplier']
 
 
-def chance(runtime, skill, field='chance'):
-    return runtime.rng.randrange(1000) < RULES[skill][field]
+def chance(runtime, skill, field='chance', *, extra=0):
+    return runtime.rng.randrange(1000) < RULES[skill][field] + extra
 
 
 def lowest(units):
@@ -217,13 +218,15 @@ def retaliate_debuff(runtime, source, target, skill):
     rounds=rule['rounds']
     runtime.group(source,[target],skill)
     if down:=rule.get('speed_down'):
-        runtime.buff(target,'initiative',-down,rounds,skill)
+        runtime.buff(target,'initiative',-down-mount_bonus(source,skill),rounds,skill)
     if down:=rule.get('spell_power_down'):
         runtime.buff(target,'RoleSpellMastery',-down,rounds,skill)
+        if extra:=mount_bonus(source,skill):runtime.buff(target,'mount_immortal_practice',-extra,rounds,skill)
     if down:=rule.get('human_power_down'):
         runtime.buff(target,'RoleControl',-down,rounds,skill)
+        if extra:=mount_bonus(source,skill):runtime.buff(target,'mount_human_practice',-extra,rounds,skill)
     if down:=rule.get('element_resistance_down'):
-        for field in ELEMENT:runtime.buff(target,field,-down,rounds,skill)
+        for field in ELEMENT:runtime.buff(target,field,-down-mount_bonus(source,skill),rounds,skill)
     runtime.end()
 
 

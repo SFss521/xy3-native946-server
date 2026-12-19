@@ -21,7 +21,7 @@ NEW_ROLE_Y = 122
 
 
 class Characters:
-    storage_version = 4
+    storage_version = 7
 
     def __init__(self, database, *, trial_server=False):
         self.database = database
@@ -65,10 +65,22 @@ class Characters:
             friend_schema(db)
             from native946_mail import schema as mail_schema
             mail_schema(db)
+            from native946_fixed_recruit import schema as recruit_schema
+            recruit_schema(db)
+            from native946_forum import schema as forum_schema
+            forum_schema(db)
             from native946_race_fabao import schema as race_fabao_schema
             race_fabao_schema(db)
             from native946_race_fabao_cultivation import schema as race_cultivation_schema
             race_cultivation_schema(db)
+            from native946_guardian_furnace import schema as furnace_schema
+            furnace_schema(db)
+            from native946_trial_gift import schema as trial_schema
+            trial_schema(db)
+            from native946_realm_membership import schema as membership_schema
+            membership_schema(db)
+            from native946_replays import schema as replay_schema
+            replay_schema(db)
             from native946_consignment import schema as card_schema
             card_schema(db)
             from native946_guilds import schema as guild_schema
@@ -137,6 +149,11 @@ class Characters:
                 (owner, name, role_id, role["race"], role["sex"], int(time()),
                  NEW_ROLE_MAP if newbie else START_MAP, NEW_ROLE_X if newbie else START_X,
                  NEW_ROLE_Y if newbie else START_Y))
+            # Only this insertion proves an opening balance. A retry for an
+            # existing character returns above and must preserve its history.
+            from native946_role_systems import save, state_schema
+            state_schema(db)
+            save(db, cursor.lastrowid, 'activity_reserve_exp', {'user_exp': 0, 'summon_exp': 0})
             if newbie:
                 from native946_campaign import start_new_character
                 start_new_character(db,cursor.lastrowid)
@@ -205,6 +222,14 @@ class Characters:
             result = db.execute("INSERT OR IGNORE INTO battle_results VALUES(?,?,?,?,?,?,?)",
                                 (battle_id, owner, character_id, int(victory), experience, gold, int(time())))
             if result.rowcount:
+                from native946_featured_signin import bonus
+                from native946_membership_rewards import bonus as member_bonus
+                from native946_trial_gift import boost as trial_bonus
+                extra=bonus(db,character_id,experience)+member_bonus(db,character_id,owner,experience,int(time()))+trial_bonus(db,character_id,experience,'UserExpEff')
+                if extra:
+                    experience+=extra
+                    db.execute('UPDATE battle_results SET experience=? WHERE battle_id=? AND character_id=?',
+                               (experience,battle_id,character_id))
                 db.execute("UPDATE characters SET experience=experience+?,gold=gold+? WHERE id=? AND owner=?",
                            (experience, gold, character_id, owner))
                 if db.execute("SELECT 1 FROM sqlite_master WHERE name='native_equipment' AND type='table'").fetchone():

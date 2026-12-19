@@ -8,7 +8,7 @@ import native946_guardian_chamber as guardian_chamber
 
 STARTER_TYPE = 3197  # SUMMON_CALC_LIST and SHAPE_INFO: 猴儿精, native shape 3143.
 ATTRS = ('cor', 'mag', 'strength', 'speed')
-WIRE_VERSION = 23
+WIRE_VERSION = 25
 LEVEL_EXPERIENCE_FACTOR = 40
 STAGE_LEVEL_CAPS = (100, 120, 140)
 SANCTIFICATION_LEVEL_CAP = 185  # 化境守护样本仍以185作为基础等级，境阶单独显示。
@@ -208,6 +208,8 @@ class Summons:
             row['initiative']+=row['initiative']*row.get('RoleSpeedPercent',0)//1000
             from native946_mount_combat import decorate as mount_bonuses
             mount_bonuses(db, self.progression.cid, row)
+            from native946_canjun_roster import decorate as canjun_bonuses
+            canjun_bonuses(db,row)
         row['hp'] = min(row['hp'], row['hpmax'])
         row['mp'] = min(row['mp'], row['mpmax'])
         return row
@@ -267,6 +269,8 @@ class Summons:
             column = 'fight' if operation in (1, 2) else 'show'
             value = int(operation in (1, 3))
             if value:
+                from native946_canjun_roster import leader
+                if leader(db,sid):raise ValueError('该守护正在参军，请先解除依附。')
                 db.execute(f'UPDATE summons SET {column}=0 WHERE character_id=?', (self.progression.cid,))
             db.execute(f'UPDATE summons SET {column}=? WHERE id=?', (value, sid))
 
@@ -276,6 +280,8 @@ class Summons:
         cid = self.progression.cid
         with self.progression.transaction() as db:
             pet = self._owned(db, sid)
+            from native946_canjun_roster import bound, UNBOUND
+            if bound(db,sid):raise ValueError(UNBOUND)
             if sid in records(db, cid, 'summon'):
                 raise ValueError('加锁的守护无法放生，请先解锁。')
             if pet['type'] in PROTECTED_RELEASE_TYPES:
@@ -440,7 +446,8 @@ class Summons:
                     pills._save(db,sid,updated)
                 NewNeidan(self).settle(db,sid,victory,pill_experience)
                 if victory:
-                    self.add_experience(db, sid, experience)
+                    from native946_trial_gift import boost as trial_bonus
+                    self.add_experience(db, sid, experience+trial_bonus(db,self.progression.cid,experience,'SummonExpEff'))
                     from native946_skillbooks import SkillBooks
                     SkillBooks(self).add_experience(db, sid, experience if stunt_experience is None else stunt_experience)
 
@@ -479,14 +486,9 @@ class Summons:
                 from native946_neidan_legacy import LegacyNeidan
                 LegacyNeidan(self).use(sid,item_id)
                 return
-            if item is not None and item['type']==47100:
-                from native946_mall_uses import consume
-                expires=db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(item_id,)).fetchone()
-                if expires and 0<expires[0]<=time():raise ValueError('兽元丹已到期。')
-                from native946_neidan import MAX_SUMMON_EXPERIENCE
-                if s['experience']+200000>MAX_SUMMON_EXPERIENCE:raise ValueError('请先消化当前守护经验。')
-                consume(db,item)
-                self.add_experience(db,sid,200000)
+            from native946_guardian_xp_forge import DIRECT_USE_TYPES, use_experience
+            if item is not None and item['type'] in DIRECT_USE_TYPES:
+                use_experience(self, db, s, item)
                 return
             from native946_neidan import ENERGY_ITEM_TYPE,ITEM_TYPES,NewNeidan
             if item is not None and (item['type'] in ITEM_TYPES or item['type']==ENERGY_ITEM_TYPE):
@@ -518,6 +520,7 @@ class Summons:
                       FanjiCount=s.get('book_counter_count',0))
         values['FatalRate']+=s.get('book_fatal',0)*10
         values.update(ReSeal=s.get('book_reseal',0)*10,ReDisorder=s.get('book_redisorder',0)*10,ReFaint=s.get('book_refaint',0)*10)
+        for key,bonus in s.get('canjun_resists',{}).items():values[key]=values.get(key,0)+bonus
         return packet(717,['number','summon_resist'],[sid,values])
 
     @staticmethod
@@ -526,7 +529,7 @@ class Summons:
         return dict(Id=s['id'], SId=str(s['id']), Mark=s.get('mark','{}'), Type=s['type'], ShowType=s['show_type'],
                     Name=s['name'], Grade=s['level'], Race=native['race'], Kind=native['kind'], ValueType=s['direction'],
                     Rei=s['rebirth'], Fly=s['ascension'], Feng=s['sanctification'],
-                    Fight=s['fight'], Show=s['show'], CanTrade=int(s.get('can_trade',False)),Lock=s.get('lock',0),Wildness=int(s.get('grant_key','').startswith('capture:')),
+                    Fight=s['fight'], Show=s['show'], Canjun=s.get('canjun',0), CanTrade=int(s.get('can_trade',False)),Lock=s.get('lock',0),Wildness=int(s.get('grant_key','').startswith('capture:')),
                     Color1=s.get('color1',0),Color2=s.get('color2',0),Color3=s.get('color3',0),Halo=s.get('halo',0),FootHalo=s.get('foot_halo',0),
                     LockBlockTime=s.get('lock_block_time',0),WeaponColor=s['weapon_color'])
 
@@ -570,12 +573,21 @@ class Summons:
                          'Ini'+name+'Adj':value,'Ini'+name+'AdjMax':maximum})
         return packet(708, ['number', 'summon_baseinfo'], [sid, data])
 
+    def display_order(self, db, ids):
+        from native946_role_systems import state
+        saved=state(db,self.progression.cid,'guardian_list_order').get('ids',[])
+        owned=set(ids)
+        return list(dict.fromkeys([*(sid for sid in saved if sid in owned),*ids]))
+
     def sync(self, pets=None):
         if pets is None:pets = self.snapshot()
         # Native init() updates the status HUD before inserting a fighting
         # guardian into its lookup table. Seed resting entries and full stats
         # first, then enable battle/display state through their native packets.
-        records = [dict(self.list_record(s), Fight=0, Show=0) for s in pets]
+        by_id={s['id']:s for s in pets}
+        with self.progression.transaction(write=False) as db:
+            order=self.display_order(db,list(by_id))
+        records = [dict(self.list_record(by_id[sid]), Fight=0, Show=0) for sid in order]
         from native946_guardian_equipment import equipment_page
         from native946_progression import DATA as PROGRESSION_DATA
         score = max((s['score'] for s in pets), default=0)

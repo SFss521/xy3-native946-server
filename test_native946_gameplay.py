@@ -421,6 +421,15 @@ class GameplayTests(unittest.TestCase):
         character = self.characters.list("owner946")[0]
         self.assertEqual((character["experience"], character["gold"]), (20, 5))
 
+    def test_native_force_pve_exit_finishes_training_once(self):
+        entered=self.game.begin_battle()
+        self.assertIn(packet(3493,[],[]),entered)
+        self.call(3494)
+        self.call(3494)
+        self.assertIsNone(self.game.battle)
+        role=self.characters.list('owner946')[0]
+        self.assertEqual((role['experience'],role['gold']),(0,0))
+
     def test_escape_returns_without_reward(self):
         self.game.begin_battle()
         self.call(2178, number(2))

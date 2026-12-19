@@ -92,6 +92,11 @@ def nearby(game, radius):
 
 
 def scene_packets(game, force=False):
+    from native946_liunian_tower import scene_packets as tower_packets
+    return (*timed_packets(game,force),*tower_packets(game,force))
+
+
+def timed_packets(game, force=False):
     previous = getattr(game, '_timed_activity_npc', None)
     entrance = nearby(game, 72)
     if not force and previous == entrance:

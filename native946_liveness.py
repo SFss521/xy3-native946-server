@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from native946_role_systems import save, state
 
 
-WIRE_VERSION = 1
+WIRE_VERSION = 3
 
 # Local scoring. Completing the full school daily unlocks the first tier.
 ACTIVITY_POINTS = {
@@ -29,9 +29,11 @@ def day_start():
     return datetime.now(DAY_ZONE).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def score(db, cid, day):
+def score(db, cid, day, *, until=None):
     start = int(day.timestamp())
     end = int((day + timedelta(days=1)).timestamp())
+    if until is not None:
+        end = min(end, until)
     # NPC settlements write both receipts together. Use the settlement time so
     # existing wins can count today and patrol's first fight cannot earn points.
     counts = db.execute(
@@ -53,7 +55,21 @@ def total(by_activity):
 
 def balances(db, cid, day=None):
     balance = state(db, cid, SYSTEM, dict(points=0, energy=INITIAL_ENERGY, guide_done=False))
-    stamp = (day if day is not None else day_start()).date().isoformat()
+    today = (day if day is not None else day_start()).date()
+    stamp = today.isoformat()
+    monday = (today - timedelta(days=today.weekday())).isoformat()
+    if balance.get('week') != monday:
+        last = balance.get('day', '')
+        claimed = sum(TIERS[t]['points'] for t in set(balance.get('claimed', [])) if t in TIERS)
+        # Old files only retained the last day's individual claims. Reconstruct
+        # the week only when its total is uniquely determined by those records.
+        if not balance['points'] or (last and last < monday):
+            earned = 0
+        elif last == monday or (monday <= last <= stamp and balance['points'] == claimed):
+            earned = claimed
+        else:
+            earned = None
+        balance.update(week=monday, week_points=earned)
     if balance.get('day') != stamp:
         balance.update(day=stamp, claimed=[], rest=0, escort=0, bounty=0)
     return balance
@@ -73,6 +89,8 @@ def award(db, cid, day, threshold):
     reward = TIERS[threshold]
     for key, amount in reward.items():
         balance[key] = balance.get(key, 0) + amount
+    if balance['week_points'] is not None:
+        balance['week_points'] += reward['points']
     balance.update(claimed=[*claimed, threshold], guide_done=True)
     save(db, cid, SYSTEM, balance)
     return reward, balance

@@ -6,7 +6,7 @@ from native946_codec import packet, text_notice
 
 
 RECRUITER = (2052, 3443)  # 唐人茶楼·智黎华
-REFERENCE_WIRE_VERSION = 3
+REFERENCE_WIRE_VERSION = 8
 MIN_LEVEL = 50
 MASTER, FELLOW, APPLICANT, ALL = 2, 19, 20, 26
 CORE_GROUP=21
@@ -15,8 +15,8 @@ CORE_GROUP=21
 FOUNDING_CASH=2000
 FOUNDING_CAPACITY=40
 DISBAND_SECONDS=24*3600
-REQUESTS = {1107, 1108, 1109, 1111, 1112, 1119, 1125, 1126, 1129, 1130, 1131, 1135, 1136, 1137, 1140, 4961, 4971}
-WRITES = {1107, 1108, 1109, 1111, 1119, 1135, 1136}
+REQUESTS = {1107, 1108, 1109, 1111, 1112, 1119, 1122, 1125, 1126, 1129, 1130, 1131, 1132, 1133, 1134, 1135, 1136, 1137, 1140, 3384, 3385, 3386, 4961, 4971}
+WRITES = {1107, 1108, 1109, 1111, 1119, 1132, 1134, 1135, 1136, 3385}
 FLAG_WIRE = ('fixed_array', 'number', 8)
 AUTHORITY_WIRE = ('array', 'number')
 RECEIVE_MEMBER, REMOVE_MEMBER = 3, 4
@@ -48,6 +48,33 @@ def schema(db):
     db.execute('CREATE TABLE IF NOT EXISTS native_guild_sequence (singleton INTEGER PRIMARY KEY CHECK(singleton=1),last_id INTEGER NOT NULL)')
     db.execute('INSERT OR IGNORE INTO native_guild_sequence VALUES(1,0)')
     _upgrade_waiting_foundings(db,int(time()))
+    message_schema(db)
+
+
+def message_schema(db):
+    from native946_guild_exchange import schema as exchange_schema
+    exchange_schema(db)
+    from native946_guild_redpacks import schema as redpack_schema
+    redpack_schema(db)
+    db.execute('''CREATE TABLE IF NOT EXISTS native_guild_name_history (
+        id INTEGER PRIMARY KEY, guild_id INTEGER NOT NULL REFERENCES native_guilds(id) ON DELETE CASCADE,
+        old_name TEXT NOT NULL, changed_by TEXT NOT NULL, changed_at INTEGER NOT NULL)''')
+    db.execute('CREATE INDEX IF NOT EXISTS native_guild_history_order ON native_guild_name_history(guild_id,id)')
+    db.execute('''CREATE TABLE IF NOT EXISTS native_guild_mutes (
+        character_id INTEGER PRIMARY KEY REFERENCES native_guild_members(character_id) ON DELETE CASCADE)''')
+    db.execute('''CREATE TABLE IF NOT EXISTS native_guild_messages(
+        author INTEGER PRIMARY KEY REFERENCES native_guild_members(character_id) ON DELETE CASCADE,
+        title TEXT NOT NULL, body TEXT NOT NULL, posted INTEGER NOT NULL)''')
+
+
+def message_list(db, guild):
+    result = []
+    for row in db.execute('''SELECT c.id,c.name,p.title,p.posted FROM native_guild_messages p
+            JOIN native_guild_members m ON m.character_id=p.author JOIN characters c ON c.id=p.author
+            WHERE m.guild_id=? ORDER BY p.posted DESC,c.id LIMIT 254''',(guild,)):
+        stamp = datetime.fromtimestamp(row['posted'],timezone(timedelta(hours=8)))
+        result.append(dict(id=row['id'],name=row['name'],title=row['title'],time=stamp.strftime('%Y-%m-%d %H:%M')))
+    return packet(1085,[('array','org_msg')],[result])
 
 
 def _membership(db, cid):
@@ -109,12 +136,18 @@ def _near_recruiter(game):
     if npc['scene_id']!=RECRUITER[0]:raise ValueError('请前往唐人茶楼找智黎华。')
 
 
+def guild_name(raw_name):
+    name=raw_name.decode('gb18030')
+    if not 4<=len(raw_name)<=14 or not all(ch.isalnum() for ch in name):
+        raise ValueError('帮派名称须为 4 至 14 字节的文字或字母数字。')
+    return name
+
+
 def _found(db, cid, raw_name, raw_tenet, now):
     from native946_refinement import debit
 
-    name=raw_name.decode('gb18030');tenet=raw_tenet.decode('gb18030').strip()
-    if not 4<=len(raw_name)<=14 or not all(ch.isalnum() for ch in name):
-        raise ValueError('帮派名称须为 4 至 14 字节的文字或字母数字。')
+    name=guild_name(raw_name)
+    tenet=raw_tenet.decode('gb18030').strip()
     if not tenet or len(tenet)>250 or '#' in tenet or any(not ch.isprintable() for ch in tenet):
         raise ValueError('请填写有效的帮派宗旨。')
     level=db.execute('SELECT level FROM characters WHERE id=?',(cid,)).fetchone()[0]
@@ -133,6 +166,18 @@ def introduction(game, nid, action):
     npc = NpcServices(game).validate(nid)
     if (npc['scene_id'], nid) != RECRUITER:
         raise ValueError('请前往唐人茶楼找智黎华。')
+    if action in ('deposit','confirm_deposit','buy_goods','sell_goods'):
+        from native946_guild_exchange import at_npc
+        return at_npc(game,action)
+    if action=='redpack':
+        from native946_guild_redpacks import open_panel
+        return open_panel(game)
+    if action=='messages':
+        with game.progression.transaction(write=False) as db:
+            member = _membership(db,game.progression.cid)
+            if not member:
+                raise ValueError('请先加入帮派。')
+            return message_list(db,member['guild_id'])
     if action=='create':
         return packet(1071,[],[])
     if action!='list':raise ValueError('帮派引荐操作无效。')
@@ -143,7 +188,7 @@ def introduction(game, nid, action):
     return packet(1065, [('array', 'org_data')], [rows])
 
 
-def _notify_after_commit(game, replies, recipients, message):
+def _notify_after_commit(game, replies, recipients, message, *, refresh_bag=False):
     def deliver():
         service = game.party_service
         with service.lock:
@@ -151,6 +196,8 @@ def _notify_after_commit(game, replies, recipients, message):
                 other = service.online(cid)
                 if other is not None:
                     service.enqueue(other, text_notice(message))
+        if refresh_bag:
+            return (*game.progression.item_packets(),*replies)
         return replies
     return game.defer_packets(deliver, fallback=replies)
 
@@ -189,12 +236,18 @@ def _member_list(db, game, membership, list_id):
                           'FROM native_guild_members m JOIN characters c ON c.id=m.character_id '
                           'WHERE m.guild_id=? AND (?=? OR m.member_group=?) ORDER BY m.office,c.id LIMIT 254',
                           (guild, list_id, ALL, list_id))
+    muted = {row[0] for row in db.execute('SELECT m.character_id FROM native_guild_mutes m JOIN native_guild_members g '
+                                          'ON m.character_id=g.character_id WHERE g.guild_id=?',(guild,))}
+    from native946_guild_exchange import roster_credits
+    balances=roster_credits(db,guild) if list_id!=APPLICANT else {}
+    achievements=dict(db.execute('SELECT a.cid,a.amount FROM native_guild_blueprint_achievements a JOIN native_guild_members m ON m.character_id=a.cid WHERE m.guild_id=?',(guild,))) if list_id!=APPLICANT else {}
     out = []
     for r in rows:
         cid = r['id']
         online = game.party_service.online(cid) is not None
-        out.append(dict(id=cid, name=r['name'], grade=r['level'], icon=r['role_id'], race=r['race'], sex=r['sex'],
-                        office=r['office'], group=r['member_group'], declaration=r['declaration'], join_time=r['joined'],
+        credit,weekly=balances.get(cid,(0,0))
+        out.append(dict(id=cid,achievement=achievements.get(cid,0),contribution=credit,history_cont=credit,week_cont=weekly, name=r['name'], grade=r['level'], icon=r['role_id'], race=r['race'], sex=r['sex'],
+                        office=r['office'], group=r['member_group'], muteorg=int(cid in muted), declaration=r['declaration'], join_time=r['joined'],
                         showid=identity(db, cid)['showid'], offline_time='在线' if online else '离线'))
     return packet(1084, ['number', ('array', 'org_member_info')], [list_id, out])
 
@@ -210,7 +263,8 @@ def authority_list(member):
 
 
 def org_detail(db, guild):
-    from native946_guild_construction import _buildings, fund_limit, member_capacity, resources
+    from native946_guild_construction import _buildings, member_capacity, resources
+    from native946_guild_exchange import fund_ceiling
 
     detail = _organizations(db, guild).fetchone()
     if detail is None:
@@ -220,19 +274,61 @@ def org_detail(db, guild):
     now = int(time())
     info = dict(detail, creater_name=detail['founder_name'],
                 member_max_count=member_capacity(buildings, detail['capacity'], now),
-                fund=held['fund'], max_fund=fund_limit(buildings, now),
+                fund=held['fund'], max_fund=fund_ceiling(db,guild),
                 science=held['science'], science_grade=held['science_grade'])
     return info
+
+
+def name_history(db,guild):
+    from native946_story_comments import table_wire
+    records=[]
+    for row in db.execute('SELECT old_name,changed_by,changed_at FROM native_guild_name_history '
+                          'WHERE guild_id=? ORDER BY id DESC LIMIT 200',(guild,)):
+        stamp=datetime.fromtimestamp(row['changed_at'],timezone(timedelta(hours=8)))
+        records.append(dict(OrgName=row['old_name'],UserName=row['changed_by'],Time=stamp.strftime('%Y-%m-%d %H:%M')))
+    return packet(3383,['string'],[table_wire(records)])
+
+
+def rename(db,game,member,new_name):
+    from native946_inventory_features import consume
+    from native946_mall_checkout import rows
+    cid=member['character_id']
+    if new_name==member['name']:
+        raise ValueError('新帮名与现名相同。')
+    if db.execute('SELECT 1 FROM native_guilds WHERE name=?',(new_name,)).fetchone():
+        raise ValueError('这个帮派名称已被使用。')
+    for letter in rows(db,cid,(47192,)):
+        try:
+            consume(db,cid,letter['id'])
+        except ValueError:
+            continue
+        break
+    else:
+        raise ValueError('背包中需要一封可用的帮派改名信函。')
+    guild=member['guild_id']
+    db.execute('INSERT INTO native_guild_name_history(guild_id,old_name,changed_by,changed_at) VALUES(?,?,?,?)',
+               (guild,member['name'],game.character['name'],int(time())))
+    db.execute('UPDATE native_guilds SET name=? WHERE id=?',(new_name,guild))
+    recipients=[row[0] for row in db.execute('SELECT character_id FROM native_guild_members WHERE guild_id=? AND character_id<>?',(guild,cid))]
+    message=f"{member['name']}已更名为{new_name}。"
+    return _notify_after_commit(game,(name_history(db,guild),text_notice(message)),recipients,message,refresh_bag=True)
 
 
 def receive(game, mid, reader):
     cid = game.character['id']
     if game.battle:
         raise ValueError('请先结束战斗。')
-    target = reader.integer() if mid in (1107, 1108, 1109, 1111, 1131, 1135, 1136, 1137, 1140, 4961, 4971) else 0
-    extra = reader.integer() if mid in (1109,1135,4971) else 0
+    target = reader.integer() if mid in (1107, 1108, 1109, 1111, 1131, 1135, 1136, 1137, 1132, 1133, 1134, 1140, 4961, 4971) else 0
+    extra = reader.integer() if mid in (1109,1134,1135,4971) else 0
     appointment = reader.integer() if mid == 1109 else 0
     declaration = reader.string().decode('gb18030') if mid == 1107 else ''
+    if mid == 3385:
+        new_name=guild_name(reader.string())
+    if mid == 1132:
+        from native946_friends import clean_text
+        title, body = clean_text(reader.string(),40), clean_text(reader.string(),1000)
+        if len(title)>20 or len(body)>500:
+            raise ValueError('帮派留言主题最多20字，正文最多500字。')
     if mid == 1111:
         authorities = {reader.integer() for _ in range(reader.take(1)[0])}
         if authorities - {RECEIVE_MEMBER, REMOVE_MEMBER}:
@@ -282,19 +378,57 @@ def receive(game, mid, reader):
         leader = member['master'] == cid
         office = MASTER if leader else member['office']
         accept, remove = member_rights(member)
-        if mid == 1125:
-            info = org_detail(db, guild)
+        if mid==3386:
+            return name_history(db,guild)
+        if mid in (3384,3385):
+            if not leader:raise ValueError('只有帮主可以为帮派改名。')
+            if mid==3384:return packet(3382,[],[])
+            return rename(db,game,member,new_name)
+        if mid in (1122,1125):
             core=[dict(row) for row in db.execute('''SELECT c.id,c.name,c.role_id icon,m.office title
                     FROM native_guild_members m JOIN characters c ON c.id=m.character_id
                     WHERE m.guild_id=? AND m.member_group=? ORDER BY m.office,c.id''',(guild,CORE_GROUP))]
+            if mid == 1122:
+                counts = {(r[0],r[1]):r[2] for r in db.execute('SELECT member_group,office,count(*) FROM native_guild_members '
+                          'WHERE guild_id=? GROUP BY member_group,office',(guild,))}
+                departments = [[counts.get((group,rank),0) for rank in range(7,10)] for group in range(22,26)]
+                return packet(1073,[('array','org_core_member')]+[('fixed_array','number',3)]*4,[core,*departments])
+            from native946_guild_exchange import resource_rows
+            info = org_detail(db, guild)
             return packet(3506, ['org_detail', ('array', 'string'), ('array', 'org_core_member'),
-                                 ('array', 'org_resource_info'), 'number'], [info, [], core, [], 0])
+                                 ('array', 'org_resource_info'), 'number'], [info, [], core, resource_rows(db,guild), 0])
         if mid == 1126:
             return packet(1078, ['number']*3, [office, accept, remove])
+        if mid == 1132:
+            if target != cid:
+                raise ValueError('只能编辑自己的帮派留言。')
+            db.execute('''INSERT INTO native_guild_messages VALUES(?,?,?,?)
+                ON CONFLICT(author) DO UPDATE SET title=excluded.title,body=excluded.body,posted=excluded.posted
+                WHERE title<>excluded.title OR body<>excluded.body''',(cid,title,body,int(time())))
+            return message_list(db,guild)
+        if mid == 1133:
+            other = _membership(db,target)
+            if not other or other['guild_id']!=guild:
+                raise ValueError('该角色不在本帮。')
+            msg=db.execute('SELECT body FROM native_guild_messages WHERE author=?',(target,)).fetchone()
+            return packet(1086,['number','string'],[target,msg[0] if msg else ''])
+        if mid == 1134:
+            other = _membership(db,target)
+            if not leader or target==cid or extra not in (0,1) or not other or other['guild_id']!=guild:
+                raise ValueError('只有帮主可对本帮其他成员设置禁言。')
+            if extra:
+                db.execute('INSERT OR IGNORE INTO native_guild_mutes VALUES(?)',(target,))
+            else:
+                db.execute('DELETE FROM native_guild_mutes WHERE character_id=?',(target,))
+            return _notify_after_commit(game,packet(1087,['number','number'],[target,extra]),[target],
+                                        '你已被帮主禁言。' if extra else '帮主已解除你的禁言。')
         if mid == 1129:
+            from native946_guild_exchange import credits
+            from native946_guild_warehouse import achievement
+            contribution=credits(db,cid)[0]
             joined = datetime.fromtimestamp(member['joined'], timezone(timedelta(hours=8))).strftime('%Y-%m-%d')
             return packet(1082, ['string', 'string'] + ['number']*8,
-                          [member['name'], joined, office, member['member_group'], 0, 0, 0, 0, 0, 0])
+                          [member['name'], joined, office, member['member_group'], achievement(db,cid), contribution, 0, 0, 0, 0])
         if mid == 1130:
             return packet(1083, ['byte']*4, [0, int(remove), int(leader), int(accept)])
         if mid == 1131:

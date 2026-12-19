@@ -24,14 +24,17 @@ GEAR_RULES={
 GEAR_OPERATIONS={2767:('shenbing',False),2768:('shenbing',True),2770:('xianqi',False),
                  2771:('xianqi',True),3424:('jing',False),3425:('jing',True)}
 DISASSEMBLY={2766:'shenbing',2769:'xianqi'}
-WRITES={2981,*GEAR_OPERATIONS,*DISASSEMBLY,*STELLAR_WRITES}
+WRITES={3037,288,2981,*GEAR_OPERATIONS,*DISASSEMBLY,*STELLAR_WRITES}
 NATIVE_PREVIEW_REQUESTS={281,282,287,288,4587,4591}
-REQUESTS=WRITES | NATIVE_PREVIEW_REQUESTS | STELLAR_REQUESTS
+MATERIAL_LIST=4456
+REQUESTS=WRITES | NATIVE_PREVIEW_REQUESTS | STELLAR_REQUESTS | {MATERIAL_LIST}
 # Wire operations from COMMON_CONST in bin_script.wdf, block f006b779.
 NATIVE_PREVIEWS={
-    'fairy_compose': (203, 3, '仙器合成暂未开放结算。1→2阶需8点灵气和和田玉，2→3阶需8点和珊瑚玉，'
-                           '3→4阶需6点和鬼血石，4→5阶需3点和玉祖精华。'),
-    'fairy_recast': (203, 4, '仙器重洗暂未开放结算。悔梦石更改同阶仙器种类并清除炼化，超级悔梦石保留种类、阶数和炼化。'),
+    'fairy_fill': (203, 1, '每件同阶仙器提供一点灵气。灌灵免费，八荒遗风与后续产物按本服规则绑定。'),
+    'fairy_merge': (203, 2, '同阶且未满的两个八荒遗风可免费合并，合计不能超出本阶所需灵气。'),
+    'fairy_compose': (203, 3, '充满灵气后与对应宝玉打造。二至五阶依次消耗8、8、6、3点灵气，打造金额分别为四、八、十二、十六万两，产物为本角色可穿的随机同阶仙器。'),
+    'fairy_recast': (203, 4, '本服重洗每次十万两。悔梦石和洗心石随机更换同部位、同阶的仙器并清除炼化；洗心石使成品绑定。超级悔梦石保留名称、阶数和炼化，抽取该名称下的另一种仙器。'),
+    'fairy_six': (203, 5, '本服六阶合成消耗两件五阶仙器、一份仙器精魂、一枚旷世晶石和五十万两。以第一栏仙器的角色与部位确定产物并保留炼化；绑定材料会使成品绑定。'),
     'crown_upgrade': (202, 4, '神兵冠饰升阶可查看材料与费用，原版升阶结算暂未开放。'),
     'ring_upgrade': (202, 7, '可查看神兵戒指的属性和升阶材料，原版升阶结算暂未开放。'),
 }
@@ -63,6 +66,8 @@ ORDINARY_SLOTS={1:3,2:4,3:2,4:1,5:5}
 
 
 def schema(db):
+    from native946_fairy_spirit import schema as vessel_schema
+    vessel_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS native_refinement (
         item_id INTEGER PRIMARY KEY REFERENCES inventory(id) ON DELETE CASCADE,
         character_id INTEGER NOT NULL REFERENCES characters(id),
@@ -175,7 +180,7 @@ class Refinement:
             guardian_pages=[r[0] for r in db.execute('SELECT DISTINCT i.page FROM inventory i JOIN native_guardian_equipment e ON e.item_id=i.id '
                                                      'WHERE i.character_id=?',(self.p.cid,))]
             allowed=(*allowed,*EQUIP_PAGES,*guardian_pages)
-        if row is None or row['page'] not in allowed or row['expires'] and row['expires']<=time():
+        if row is None or row['page'] not in allowed or 0<row['expires']<=time():
             raise ValueError('装备或材料不在有效背包或异宝匣中。')
         require_unlocked(db,self.p.cid,iid)
         return row
@@ -230,13 +235,16 @@ class Refinement:
 
         if mid in (287,288):
             code=reader.integer()
-            reader.integer()
-            reader.integer()
+            main_id,material_id=reader.integer(),reader.integer()
             reader.finish()
-            operation={3:'fairy_compose',4:'fairy_recast'}.get(code)
+            operation={1:'fairy_fill',2:'fairy_merge',3:'fairy_compose',4:'fairy_recast'}.get(code)
             if not operation or self.gear_session('xianqi').get('preview')!=operation:
                 raise ValueError('请先在崔无眠处打开对应的窗口。')
-            return text_notice(NATIVE_PREVIEWS[operation][2])
+            if code==4:
+                from native946_fairy_forge import recast
+                return recast(self,mid,main_id,material_id,self.game.npc_service_session)
+            from native946_fairy_spirit import receive as spirit
+            return spirit(self,mid,code,main_id,material_id,self.game.npc_service_session)
 
         iid=reader.integer()
         operation='ring_upgrade' if mid in (4587,4591) else 'crown_upgrade'
@@ -546,6 +554,12 @@ class Refinement:
         if mid in STELLAR_REQUESTS:
             from native946_stellar_refinement import StellarRefinement
             return StellarRefinement(self.game).receive(mid,reader)
+        if mid==MATERIAL_LIST:
+            from native946_fairy_spirit import material_window
+            return material_window(self,reader)
+        if mid==3037:
+            from native946_fairy_forge import grade_six
+            return grade_six(self,reader)
         if mid in NATIVE_PREVIEW_REQUESTS:
             return self.native_preview(mid,reader)
         if mid in GEAR_OPERATIONS:

@@ -4,6 +4,39 @@ from pathlib import Path
 from time import time
 from native946_codec import packet
 DATA=json.loads(Path(__file__).with_name('native946_inventory_features_data.json').read_text('utf8'))
+for _kind,_meta in json.loads(Path(__file__).with_name('native946_trial_gift_data.json').read_text('utf8'))['items'].items():DATA['items'].setdefault(_kind,_meta)
+from native946_mall_mounts import DATA as MOUNT_STORE_DATA
+DATA['items'].update(MOUNT_STORE_DATA['fragments'])
+from native946_daily_contracts import ITEMS as DAILY_CONTRACT_ITEMS
+DATA['items'].update(DAILY_CONTRACT_ITEMS)
+from native946_fairy_catalog import MATERIALS as FAIRY_MATERIALS
+DATA['items'].update(FAIRY_MATERIALS)
+DATA['items'].update(json.loads(Path(__file__).with_name('native946_guild_exchange_data.json').read_text('utf8'))['items'])
+for _kind,_meta in json.loads(Path(__file__).with_name('native946_home_furnace_data.json').read_text('utf8'))['items'].items():
+    DATA['items'].setdefault(_kind,_meta)
+for _kind,_furniture in json.loads(Path(__file__).with_name('native946_human_furniture_data.json').read_text('utf8'))['items'].items():
+    DATA['items'].setdefault(_kind,_furniture['meta'])
+for _kind,_meta in json.loads(Path(__file__).with_name('native946_house_treasures_data.json').read_text('utf8'))['items'].items():
+    DATA['items'].setdefault(_kind,_meta)
+for _kind,_meta in json.loads(Path(__file__).with_name('native946_garment_palettes.json').read_text('utf8'))['materials'].items():
+    DATA['items'].setdefault(_kind,_meta)
+for _kind,_meta in json.loads(Path(__file__).with_name('native946_battle_pass_data.json').read_text('utf8'))['items'].items():
+    DATA['items'].setdefault(_kind,_meta)
+HOUSING_DATA=json.loads(Path(__file__).with_name('native946_community_data.json').read_text('utf8'))
+DATA['items']['45170']=HOUSING_DATA['deed']
+DATA['items']['6102']=HOUSING_DATA['sea_deed']
+DATA['items'].update(json.loads(Path(__file__).with_name('native946_garden_data.json').read_text('utf8'))['items'])
+from native946_legacy_transform import ITEMS as LEGACY_ITEMS, REQUESTS as LEGACY_REQUESTS, WRITES as LEGACY_WRITES
+DATA['items'].update(LEGACY_ITEMS)
+_new_lottery_items=json.loads(Path(__file__).with_name('native946_new_guardian_lottery_data.json').read_text('utf8'))['items']
+for _kind,_meta in _new_lottery_items.items():DATA['items'].setdefault(_kind,_meta)
+_benefit_items=json.loads(Path(__file__).with_name('native946_server_benefits_data.json').read_text('utf8'))['items']
+for _kind,_meta in _benefit_items.items():DATA['items'].setdefault(_kind,_meta)
+_farm_items=json.loads(Path(__file__).with_name('native946_farm_data.json').read_text('utf8'))['items']
+for _kind,_meta in _farm_items.items():DATA['items'].setdefault(_kind,_meta)
+_sign_items=json.loads(Path(__file__).with_name('native946_signin_data.json').read_text('utf8'))['items']
+for _kind,_meta in _sign_items.items():DATA['items'].setdefault(_kind,_meta)
+DATA['items'].update(json.loads(Path(__file__).with_name('native946_marriage_items.json').read_text('utf8')))
 RULES=DATA['local_rules']
 SANJIE_ITEMS=json.loads(Path(__file__).with_name('native946_sanjie_data.json').read_text('utf8'))['items']
 for _kind,_meta in SANJIE_ITEMS.items():DATA['items'].setdefault(_kind,_meta)
@@ -34,6 +67,9 @@ for _kind,_meta in GROUP_PRIZES.items():DATA['items'].setdefault(_kind,_meta)
 for _kind,_meta in GROUP_POLICY['prize_materials'].items():DATA['items'].setdefault(_kind,_meta)
 from native946_role_systems import REQUESTS as ROLE_REQUESTS,WRITES as ROLE_WRITES,ITEM_TYPES as ROLE_ITEMS,DATA as ROLE_DATA
 from native946_role_artifacts import BOX_RULES
+from native946_artifact_training import POWDERS
+_shop_items = json.loads(Path(__file__).with_name('native946_shop_review_data.json').read_text('utf8'))['items']
+DATA['items'].update({str(kind): _shop_items[str(kind)] for kind in POWDERS})
 from native946_skill6 import ITEM as SKILL6_ITEM, MANUAL as SKILL6_MANUAL, PASSIVE_WASH_MATERIALS
 for _kind,_meta in ROLE_DATA['items'].items():DATA['items'].setdefault(_kind,_meta)
 for _kind,_meta in HERO_DATA['food_items'].items():DATA['items'].setdefault(_kind,_meta)
@@ -44,7 +80,8 @@ for _kind in map(str, PASSIVE_WASH_MATERIALS):
     DATA['items'].setdefault(_kind, _wash_items[_kind])
 REQUESTS=set(range(3464,3471))|{3574,3575,3576,3587,3588,3589,3590,3592,3593,4317,4318,5201,5202,5205,5206}
 WRITES=(REQUESTS-{3465,3466,3467,3469})|HERO_WRITES|ROLE_WRITES
-REQUESTS=REQUESTS|HERO_REQUESTS|ROLE_REQUESTS
+WRITES.update(LEGACY_WRITES)
+REQUESTS=REQUESTS|HERO_REQUESTS|ROLE_REQUESTS|LEGACY_REQUESTS
 ITEM_TYPES={int(k) for k in DATA['transform_cards']}|set(range(47448,47471))|{int(k) for k in DATA['fish']['fishes']}|{47512,47513,47514,45671}|{int(k) for k in DATA['glyph_slots']}|EXTRA_POINT_ITEMS
 ITEM_TYPES|=ROLE_ITEMS
 ITEM_TYPES.update(BOX_RULES)
@@ -74,18 +111,22 @@ def consume(db,cid,iid,count=1,*,fish=False):
     else:db.execute('UPDATE inventory SET amount=amount-? WHERE id=? AND character_id=?',(count,iid,cid))
     return item
 
-def give(db,p,kind,count=1,*,destinations=None):
+# A negative expiry binds this instance to its owner without imposing a use deadline.
+PERMANENT_BINDING = -1
+
+def give(db,p,kind,count=1,*,destinations=None,bound=False):
     from native946_mall_bags import pages
     from native946_inventory_locks import records
     if str(kind) not in DATA['items'] or type(count) is not int or count<1:raise ValueError('奖励物品定义无效。')
     capacity=destinations if destinations is not None else {page:24 for page in pages(db,p.cid)}
     if not capacity:raise ValueError('请先装备有空间的鱼篓。')
     locked=records(db,p.cid);maximum=DATA['items'][str(kind)]['max_stack']
+    expiry=PERMANENT_BINDING if bound else 0
     stacks=db.execute('SELECT i.id,i.page,i.slot,i.amount FROM inventory i '
                       'LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
                       'LEFT JOIN native_market_holds h ON h.kind=1 AND h.asset=i.id '
-                      'WHERE i.character_id=? AND i.type=? AND coalesce(e.expires,0)=0 AND h.asset IS NULL '
-                      'ORDER BY i.page,i.slot',(p.cid,kind)).fetchall()
+                      'WHERE i.character_id=? AND i.type=? AND coalesce(e.expires,0)=? AND h.asset IS NULL '
+                      'ORDER BY i.page,i.slot',(p.cid,kind,expiry)).fetchall()
     for row in stacks:
         if row['page'] not in capacity or row['slot']>capacity[row['page']] or row['id'] in locked:continue
         add=min(count,max(0,maximum-row['amount']))
@@ -96,11 +137,16 @@ def give(db,p,kind,count=1,*,destinations=None):
         for slot in range(1,limit+1):
             if (page,slot) in used:continue
             add=min(maximum,count)
-            db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',(p.cid,kind,page,slot,add));count-=add
+            iid=db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,?)',(p.cid,kind,page,slot,add)).lastrowid
+            if bound:db.execute('INSERT INTO cosmetic_expiry(item_id,expires) VALUES(?,?)',(iid,expiry))
+            count-=add
             if not count:return
     raise ValueError('物品存储空间不足，请先整理。')
 
 def receive(game,mid,r):
+    if mid in LEGACY_REQUESTS:
+        from native946_legacy_transform import receive as legacy_receive
+        return legacy_receive(game,mid,r)
     if mid in ROLE_REQUESTS:
         from native946_role_systems import receive as role_receive
         return role_receive(game,mid,r)

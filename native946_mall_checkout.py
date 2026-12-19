@@ -21,7 +21,7 @@ def rows(db,cid,kinds):
     from native946_mall_bags import pages
     normal=pages(db,cid)
     return list(db.execute('SELECT i.* FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.character_id=? AND i.page IN ('+
-                           ','.join('?' for _ in normal)+') AND i.type IN ('+','.join('?' for _ in kinds)+') AND (e.expires IS NULL OR e.expires=0 OR e.expires>?) ORDER BY coalesce(e.expires,0),i.id',(cid,*normal,*kinds,int(time()))))
+                           ','.join('?' for _ in normal)+') AND i.type IN ('+','.join('?' for _ in kinds)+') AND (e.expires IS NULL OR e.expires<=0 OR e.expires>?) ORDER BY coalesce(e.expires,0),i.id',(cid,*normal,*kinds,int(time()))))
 
 def eligible(kind,catalog,uses):
     key=str(kind);meta=catalog['wearables'].get(key,{})

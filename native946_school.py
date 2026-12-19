@@ -133,7 +133,7 @@ def available_supply(db,cid,item):
     allowed = pages(db,cid)
     result = []
     for row in db.execute('SELECT i.* FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id '
-                          'WHERE i.character_id=? AND i.type=? AND (coalesce(e.expires,0)=0 OR e.expires>?) '
+                          'WHERE i.character_id=? AND i.type=? AND (coalesce(e.expires,0)<=0 OR e.expires>?) '
                           'ORDER BY i.page,i.slot',(cid,item,int(time()))):
         if row['page'] not in allowed:
             continue
@@ -497,6 +497,8 @@ class School:
         return self.game.defer_packets(lambda:(packet(1183,['string'],['dlg_npc_chat']),reply,*self.game.sync_progression()))
 
     def fly_home(self,requested=None,*,stunt=None):
+        from native946_escort_daily import require_flight_available
+        require_flight_available(self.game)
         snapshot = self.progression.snapshot()
         owned=snapshot['school']
         branch=base_school(owned)
@@ -536,6 +538,8 @@ class School:
         return packet(1762,['number','string',('array','number')],[scene,lua_data(points),[2] if points else []])
 
     def fly_to(self, scene, nid, destination):
+        from native946_escort_daily import require_flight_available
+        require_flight_available(self.game)
         from native946_map import load_map
         from native946_world import world
 
@@ -585,6 +589,44 @@ class School:
         if not row or row['branch']!=base_school(school(db,cid)):
             raise ValueError('当前没有这项可以办理的师门寻物。')
         return row
+
+    def pharmacy_selection(self, goods):
+        from native946_npc_quests import Quests
+        from native946_role_growth import school
+
+        row = Quests(self.game).active('school')
+        if not row or row['supply_item'] not in SUPPLY_MEDICINES or str(row['supply_item']) not in goods:
+            return None
+        cid = self.progression.cid
+        with self.progression.transaction(write=False) as db:
+            if row['branch'] != base_school(school(db,cid)):
+                return None
+            held = sum(item['amount'] for item in available_supply(db,cid,row['supply_item']))
+        missing = row['supply_amount'] - held
+        return (row['id'],row['supply_item'],missing) if missing > 0 else None
+
+    def finish_supply_purchase(self, task_id):
+        from native946_navigation import npc_auto_trace
+        from native946_npc_services import NpcServices
+
+        session = NpcServices(self.game)._session('medicine')
+        selection = session.get('school_supply')
+        if not selection or selection[0] != task_id or not session.get('school_supply_bought'):
+            raise ValueError('请先在济世堂购买本环需要的药品。')
+        cid = self.progression.cid
+        with self.progression.transaction(write=False) as db:
+            row = self.supply_task(db,task_id)
+            if row['supply_item'] != selection[1]:
+                raise ValueError('本环寻物已变更，请重新打开药店。')
+            held = sum(item['amount'] for item in available_supply(db,cid,row['supply_item']))
+            if held < row['supply_amount']:
+                raise ValueError('本环所需药品数量不足，请补齐后再回师父处交付。')
+        reply = npc_auto_trace(row['scene'],row['x'],row['y'],row['npc'],row['name'])
+        self.game.npc_service_session = None
+        if auto := getattr(self.game,'_auto_school',None):
+            auto['route'] = ('task',task_id,bool(row['patrol_first_battle']))
+            auto['route_retry'] = monotonic()+30
+        return reply
 
     def submit_supply(self, session_id, option):
         from native946_npc_services import NpcServices
@@ -749,6 +791,11 @@ class School:
                     return quests.execute(row['npc'],action)
                 return ()
             if objective == 'supply':
+                shop_session = self.game.npc_service_session or {}
+                selection = shop_session.get('school_supply')
+                if (selection and selection[0] == row['id'] and now < shop_session['expires']
+                        and at_target(self.supply_shop_target(),12)):
+                    return ()
                 with self.progression.transaction(write=False) as db:
                     have = sum(item['amount'] for item in available_supply(db,self.progression.cid,row['supply_item']))
                 if have < row['supply_amount']:

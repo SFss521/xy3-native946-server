@@ -158,6 +158,9 @@ def offline_id(iid):
 
 
 def finish_session(db_path,cid,*,login=False):
+    if not login:
+        from native946_gathering import departing
+        departing(db_path,cid)
     with transaction(db_path) as db:
         row=db.execute('SELECT until FROM native_stalls WHERE cid=?',(cid,)).fetchone()
     if row and (login or not row[0]):

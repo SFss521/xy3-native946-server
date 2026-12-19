@@ -21,6 +21,8 @@ BASE = 8_800_000
 ID_RANGE = 100_000
 LEVEL = 50
 PAGE_SIZE = 6
+STAR_TITLE_GAME = 101
+STAR_TITLE_STATUS = 1491
 LOW_STAR_SHOP = {'source':'本服规则', 'ranks':(1,2,3), 'cash_per_rank':800}
 
 
@@ -286,6 +288,7 @@ class Constellations:
             choices = [('查看星宿称谓历程',dict(kind='constellation',op='list',page=0))]
             if npc == 4285:
                 choices.append(('购买低级星符（本服）',dict(kind='constellation',op='sigil_shop',page=0)))
+            choices.append(('打开原版称谓查询',dict(kind='constellation',op='native_titles')))
             return NpcServices(self.g)._menu(npc,'星宿称谓按击败记录解锁，祖老天师负责领奖。'
                 '#r本服规则。野外星宿掉落单体星符的概率为20%，群星符另有掉落条件。'
                 '#r使用前请前往道具所示地图。',choices)
@@ -299,6 +302,28 @@ class Constellations:
         if (page+1)*PAGE_SIZE<len(DATA['titles']):
             choices.append(('下一页',dict(kind='constellation',op='list',page=page+1)))
         return NpcServices(self.g)._menu(npc,'星宿称谓历程。',choices)
+
+    def native_titles(self):
+        from native946_story_comments import table_wire
+
+        with self.p.transaction(write=False) as db:
+            finished = completed(db,self.p.cid,include_history=True)
+            earned = {int(title):True for title,rule in DATA['titles'].items() if not need(rule,finished)}
+        return self.g.close_npc_dialogue(), packet(1319,['number','string'],[STAR_TITLE_GAME,table_wire(earned)])
+
+    def title_status(self, reader):
+        from native946_story_comments import table_wire
+
+        title = reader.integer()
+        reader.finish()
+        rule = DATA['titles'].get(str(title))
+        if not rule:
+            raise ValueError('该称谓不属于本服已接通的天罡地煞星历程。')
+        with self.p.transaction(write=False) as db:
+            missing = set(need(rule,completed(db,self.p.cid,include_history=True)))
+        ranks = {step-1000:True for step in rule['steps'] if step>=1000 and step not in missing}
+        specific = {step:True for step in rule['steps'] if step<1000 and step not in missing}
+        return packet(1320,['number','string','string'],[title,table_wire(ranks),table_wire(specific)])
 
     def sigil_shop(self, npc, action):
         from native946_afei_society import spend_cash
@@ -337,6 +362,8 @@ class Constellations:
         if location not in NPCS:
             raise ValueError('请找陆伯言或祖老天师。')
         op = action['op']
+        if op == 'native_titles':
+            return self.native_titles()
         if op in ('sigil_shop','sigil_buy'):
             return self.sigil_shop(npc,action)
         with self.p.transaction() as db:

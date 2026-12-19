@@ -6,12 +6,20 @@ from native946_friends import BLOCKED, NORMAL, CUSTOM_GROUPS
 from native946_storage import transaction
 
 
-REQUESTS = frozenset(range(926, 931))
+from native946_reward_mail import REQUESTS as REWARD_REQUESTS
+
+REQUESTS = frozenset(range(926, 931)) | {111,1518,1519,1520} | REWARD_REQUESTS
 NORMAL_MESSAGE = 1
 AUTOMATIC_MESSAGE = 7
 
 
 def schema(db):
+    from native946_reward_mail import schema as reward_schema
+    from native946_farm_settlement import schema as farm_periods_schema
+    from native946_weekly_blessing import schema as weekly_blessing_schema
+    weekly_blessing_schema(db)
+    reward_schema(db)
+    farm_periods_schema(db)
     db.execute('''CREATE TABLE IF NOT EXISTS native_player_mail (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         sender INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
@@ -20,6 +28,8 @@ def schema(db):
         content TEXT NOT NULL,
         sent INTEGER NOT NULL,
         CHECK(sender <> receiver))''')
+    db.execute('''CREATE TABLE IF NOT EXISTS native_postbox_read (
+        mail_id INTEGER PRIMARY KEY REFERENCES native_player_mail(id) ON DELETE CASCADE)''')
     db.execute('CREATE INDEX IF NOT EXISTS native_player_mail_recipient ON native_player_mail(receiver,kind,sender,id)')
     db.execute('''CREATE TABLE IF NOT EXISTS native_player_mail_preferences (
         character_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
@@ -39,12 +49,14 @@ def preferences(db, cid):
 
 def initial_packets(game):
     cid = game.character['id']
+    from native946_farm_settlement import check
+    rewards=check(game,login=True)
     with transaction(game.characters.database) as db:
         auto, deny = preferences(db, cid)
         pending = db.execute('SELECT kind,sender FROM native_player_mail WHERE receiver=? GROUP BY kind,sender ORDER BY min(id)',
                              (cid,)).fetchall()
         return (packet(922, ['number', 'string'], [int(bool(auto)), auto]),
-                packet(923, ['number'], [deny]), *(notice(sender, kind) for kind, sender in pending))
+                packet(923, ['number'], [deny]), *(notice(sender, kind) for kind, sender in pending),*rewards)
 
 
 def message_text(raw):
@@ -62,9 +74,81 @@ def blocked(db, receiver, sender):
 class Mail:
     def __init__(self, service, game):
         self.service = service
+        self.game = game
         self.cid = game.character['id']
 
+    def private_chat(self, reader):
+        from native946_nice_ids import identity
+        from native946_role_growth import jing
+
+        channel, recipient = reader.integer(), reader.integer()
+        raw, links = reader.string(), reader.string()
+        reader.finish()
+        if channel != 1 or recipient == self.cid:
+            raise ValueError('请选择其他玩家作为私聊对象。')
+        if links not in (b'', b'{}') or b'#' in raw or len(raw) > 512:
+            raise ValueError('当前私聊支持普通文字，最多 512 字节。')
+        body = message_text(raw)
+        peer = self.service.online(recipient)
+        sender = self.service.online(self.cid)
+        if peer is None or sender is None:
+            raise ValueError('对方当前无法接收私聊。')
+        with transaction(self.service.database) as db:
+            if blocked(db, recipient, self.cid) or blocked(db, self.cid, recipient):
+                raise ValueError('对方当前无法接收私聊。')
+            display_id = identity(db, self.cid)['showid']
+            realm = jing(db, self.cid)['level']
+        reply = packet(94, ['number', 'number', 'string', 'number', 'string', 'string',
+                            'string', 'number', 'byte', 'number', 'byte'],
+                       [channel, self.cid, sender.character['name'], recipient, peer.character['name'],
+                        body, '{}', display_id, int(display_id != self.cid), realm, 0])
+        self.service.enqueue(peer, reply)
+        return reply
+
+    def postbox(self, mid, reader):
+        if mid == 1519:
+            reader.finish()
+            with transaction(self.service.database) as db:
+                rows = db.execute('''SELECT m.id,m.sent,c.name,c.role_id,r.mail_id FROM native_player_mail m
+                    JOIN characters c ON c.id=m.sender LEFT JOIN native_postbox_read r ON r.mail_id=m.id
+                    WHERE m.receiver=? ORDER BY m.id DESC LIMIT 254''', (self.cid,)).fetchall()
+            self.game._postbox_slots = tuple(row['id'] for row in rows)
+            letters = [dict(type=2,icon=row['role_id'],time=row['sent'],read=int(row['mail_id'] is not None),
+                            title='来自'+row['name']+'的留言') for row in rows]
+            return packet(1516,[('array','post_info')],[letters])
+        slots = getattr(self.game,'_postbox_slots',())
+        selected = list(reader.take(reader.take(1)[0])) if mid == 1518 else list(reader.take(1))
+        reader.finish()
+        if not selected or len(set(selected)) != len(selected) or any(not 1 <= i <= len(slots) for i in selected):
+            raise ValueError('邮件列表已变化，请重新打开收件箱。')
+        with transaction(self.service.database,write=True) as db:
+            if mid == 1520:
+                i=selected[0]
+                row=db.execute('''SELECT m.content,m.sent,c.name FROM native_player_mail m
+                    JOIN characters c ON c.id=m.sender WHERE m.receiver=? AND m.id=?''',(self.cid,slots[i-1])).fetchone()
+                if not row:
+                    raise ValueError('邮件已移除，请重新打开收件箱。')
+                db.execute('INSERT OR IGNORE INTO native_postbox_read VALUES(?)',(slots[i-1],))
+                return packet(1517,['byte','byte','string','string','number','string'],
+                    [i,len(slots),row['name'],'来自'+row['name']+'的留言',row['sent'],row['content'].replace('#','＃')])
+            for i in selected:
+                removed=db.execute('DELETE FROM native_player_mail WHERE receiver=? AND id=?',(self.cid,slots[i-1]))
+                if not removed.rowcount:
+                    raise ValueError('选中的邮件已有变化，请重新打开收件箱。')
+        # The old interface identifies letters by their position. Close its snapshot
+        # after deleting so a repeated byte index can never select a different letter.
+        self.game._postbox_slots=()
+        return (packet(1183,['string'],['dlg_read_post']),packet(1183,['string'],['dlg_post_recv_list']),
+                text_notice('选中的邮件已删除，可重新打开收件箱。'))
+
     def receive(self, mid, reader):
+        if mid in REWARD_REQUESTS:
+            from native946_reward_mail import receive
+            return receive(self.game,mid,reader)
+        if mid in (1518,1519,1520):
+            return self.postbox(mid,reader)
+        if mid == 111:
+            return self.private_chat(reader)
         if mid == 926:
             enabled, raw = reader.integer(), reader.string()
             reader.finish()

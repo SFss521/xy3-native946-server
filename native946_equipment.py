@@ -29,9 +29,15 @@ CRAFTING_F1_PERCENT = frozenset(
 CBG_GEAR = json.loads(Path(__file__).with_name('native946_fairy_cbg.json').read_text('utf8'))
 COMPLETION['items'].update(VERIFIED_GEAR['items'])
 COMPLETION['items'].update(CBG_GEAR['items'])
+from native946_fairy_catalog import ITEMS as FAIRY_ITEMS, MATERIALS as FAIRY_MATERIALS, bases as fairy_bases
+for _kind,_meta in FAIRY_MATERIALS.items():
+    COMPLETION['items'].setdefault(_kind,_meta)
+for _kind,_item in FAIRY_ITEMS.items():
+    COMPLETION['items'].setdefault(_kind,_item['meta'])
 COMPLETION['ring_variants'] = VERIFIED_GEAR['ring_variants']
 DIVINE_RING_TYPES = frozenset((*COMPLETION['ring'].values(), *map(int, COMPLETION['ring_variants'])))
 FAIRY_BASE = VERIFIED_GEAR['fairy']
+FAIRY_PROFILES = fairy_bases(FAIRY_BASE,CBG_GEAR['fairy'],DATA['rare_equipment'])
 FAIRY_BASE_BY_HELP = {row['help_id']: row for row in FAIRY_BASE.values()}
 DATA['crafting']['profiles'].update(COMPLETION['ordinary_profiles'])
 DATA['version']+=':'+GROWTH_RULES['version']
@@ -129,29 +135,36 @@ def schema(db):
 
 
 def fairy_base(kind, grade, slot):
-    base = FAIRY_BASE.get(str(kind)) or CBG_GEAR['fairy'].get(str(kind))
+    base = FAIRY_PROFILES.get(str(kind))
     if base and (base['grade'], base['slot']) == (grade, slot):
         return base
     return None
 
 
 def apply_fairy_base(kind, base, requirements, properties, has_presets=False):
+    if ('help_id' not in base and str(kind) not in CBG_GEAR['fairy'] and
+            requirements.get('realm_fairy_type')!=kind and properties):
+        return properties
     requirements.pop('native_help', None)
     requirements.pop('cbg_fairy_type', None)
+    requirements.pop('realm_fairy_type', None)
     # A listing proves one base combination. Preserve a different saved roll.
     if properties != base['properties'] and (has_presets or ('source' in base and properties)):
         return properties
     if 'help_id' in base:
         requirements['native_help'] = base['help_id']
-    else:
+    elif str(kind) in CBG_GEAR['fairy']:
         requirements['cbg_fairy_type'] = kind
+    else:
+        requirements['realm_fairy_type'] = kind
     return base['properties'].copy()
 
 
 def fairy_profile(requirements):
     if requirements.get('kind') == '仙器':
         return (FAIRY_BASE_BY_HELP.get(requirements.get('native_help'))
-                or CBG_GEAR['fairy'].get(str(requirements.get('cbg_fairy_type'))))
+                or CBG_GEAR['fairy'].get(str(requirements.get('cbg_fairy_type')))
+                or FAIRY_PROFILES.get(str(requirements.get('realm_fairy_type'))))
     return None
 
 
@@ -262,7 +275,7 @@ def laoqiu_reward_profiles(role, direction):
 
 def profile_requirements(profile):
     requirements=dict(profile['need'],level=profile['level'],rebirth=profile['rebirth'])
-    for key in ('ascension','sanctification','native_race','native_help','kind','level_exempt','sanjie_suit','display_percent'):
+    for key in ('ascension','sanctification','native_race','native_help','kind','level_exempt','sanjie_suit','display_percent','realm_fairy_type'):
         if key in profile:requirements[key]=profile[key]
     return requirements
 
@@ -379,7 +392,9 @@ def wear_issues(snapshot, instance, slot, *, page=None):
     from native946_characters import ROLES
     role=ROLES[str(snapshot['role_id'])]['name']
     role_tags=set(instance['role'].replace('、',',').split(','))
-    if not role_tags.intersection((role,'男' if snapshot['sex']==1 else '女','通用','全部','')):
+    race=ROLES[str(snapshot['role_id'])]['race']
+    race_name={1:'人族',2:'妖族',3:'仙族',7:'巫族'}.get(race)
+    if not role_tags.intersection((role,'男' if snapshot['sex']==1 else '女',race_name,'通用','全部','')):
         yield 'role', '装备角色要求不匹配。'
     need=instance['requirements']
     if need.get('accessory_wear_pending'):

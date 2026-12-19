@@ -1,0 +1,1134 @@
+{
+ "source": "946 configs.wdf 中 info_new72_transform、info_72_transform 和 info_item，按道具编号关联。",
+ "local_rules": {
+  "label": "本服旧版七十二变独立修炼，每升一级需要对应人物等级和目标等级乘100现金。造卡每张消耗1体力，体力上限100，每分钟恢复1点；不扣现金。使用卡片按物品使用等级校验；变身消耗1张卡，持续一小时。神秘卡每档选择一种。",
+  "upgrade_cash_per_level": 100,
+  "seconds": 3600,
+  "max_level": 225,
+  "make_stamina": 1,
+  "stamina_max": 100,
+  "stamina_seconds": 60
+ },
+ "cards": {
+  "6138": {
+   "name": "蝴蝶卡",
+   "kind": 1,
+   "skill": 1,
+   "shape": 2003,
+   "level": 5,
+   "old_skill": 1,
+   "item": {
+    "name": "蝴蝶卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着蝴蝶的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6139": {
+   "name": "鹦鹉卡",
+   "kind": 1,
+   "skill": 1,
+   "shape": 2004,
+   "level": 10,
+   "old_skill": 1,
+   "item": {
+    "name": "鹦鹉卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着鹦鹉的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6140": {
+   "name": "龙虾卡",
+   "kind": 1,
+   "skill": 10,
+   "shape": 2001,
+   "level": 15,
+   "old_skill": 10,
+   "item": {
+    "name": "龙虾卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着龙虾的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6141": {
+   "name": "巨蟹卡",
+   "kind": 1,
+   "skill": 10,
+   "shape": 2002,
+   "level": 20,
+   "old_skill": 10,
+   "item": {
+    "name": "巨蟹卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着巨蟹的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6142": {
+   "name": "突厥弩手卡",
+   "kind": 1,
+   "skill": 30,
+   "shape": 2005,
+   "level": 25,
+   "old_skill": 30,
+   "item": {
+    "name": "突厥弩手卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着突厥弩手的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6143": {
+   "name": "波斯刀客卡",
+   "kind": 1,
+   "skill": 30,
+   "shape": 2006,
+   "level": 30,
+   "old_skill": 30,
+   "item": {
+    "name": "波斯刀客卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着波斯刀客的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6144": {
+   "name": "芦花卡",
+   "kind": 1,
+   "skill": 50,
+   "shape": 2026,
+   "level": 35,
+   "old_skill": 50,
+   "item": {
+    "name": "芦花卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着芦花的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6145": {
+   "name": "突厥刀客卡",
+   "kind": 1,
+   "skill": 50,
+   "shape": 2027,
+   "level": 40,
+   "old_skill": 50,
+   "item": {
+    "name": "突厥刀客卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着突厥刀客的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6146": {
+   "name": "蚌精卡",
+   "kind": 1,
+   "skill": 50,
+   "shape": 2022,
+   "level": 45,
+   "old_skill": 50,
+   "item": {
+    "name": "蚌精卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着蚌精的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6147": {
+   "name": "巡海夜叉卡",
+   "kind": 1,
+   "skill": 50,
+   "shape": 2023,
+   "level": 50,
+   "old_skill": 50,
+   "item": {
+    "name": "巡海夜叉卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着巡海夜叉的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6148": {
+   "name": "龟丞相卡",
+   "kind": 1,
+   "skill": 80,
+   "shape": 2061,
+   "level": 55,
+   "old_skill": 80,
+   "item": {
+    "name": "龟丞相卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着龟丞相的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6149": {
+   "name": "螺精卡",
+   "kind": 1,
+   "skill": 80,
+   "shape": 2024,
+   "level": 60,
+   "old_skill": 80,
+   "item": {
+    "name": "螺精卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着螺精的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6150": {
+   "name": "龙鬼卡",
+   "kind": 1,
+   "skill": 80,
+   "shape": 2014,
+   "level": 65,
+   "old_skill": 80,
+   "item": {
+    "name": "龙鬼卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着龙鬼的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6151": {
+   "name": "尾生卡",
+   "kind": 1,
+   "skill": 80,
+   "shape": 2015,
+   "level": 70,
+   "old_skill": 80,
+   "item": {
+    "name": "尾生卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着尾生的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6152": {
+   "name": "酒鬼卡",
+   "kind": 1,
+   "skill": 100,
+   "shape": 2016,
+   "level": 75,
+   "old_skill": 100,
+   "item": {
+    "name": "酒鬼卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着酒鬼的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6153": {
+   "name": "赌鬼卡",
+   "kind": 1,
+   "skill": 100,
+   "shape": 2017,
+   "level": 80,
+   "old_skill": 100,
+   "item": {
+    "name": "赌鬼卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着赌鬼的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6154": {
+   "name": "醒狮卡",
+   "kind": 1,
+   "skill": 100,
+   "shape": 2018,
+   "level": 85,
+   "old_skill": 100,
+   "item": {
+    "name": "醒狮卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着醒狮的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6155": {
+   "name": "五色神牛卡",
+   "kind": 1,
+   "skill": 100,
+   "shape": 2047,
+   "level": 90,
+   "old_skill": 100,
+   "item": {
+    "name": "五色神牛卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着五色神牛的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6156": {
+   "name": "女娲后裔卡",
+   "kind": 1,
+   "skill": 120,
+   "shape": 2048,
+   "level": 95,
+   "old_skill": 120,
+   "item": {
+    "name": "女娲后裔卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着女娲后裔的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6157": {
+   "name": "九色鹿卡",
+   "kind": 1,
+   "skill": 120,
+   "shape": 2049,
+   "level": 100,
+   "old_skill": 120,
+   "item": {
+    "name": "九色鹿卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着九色鹿的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6158": {
+   "name": "麒麟卡",
+   "kind": 1,
+   "skill": 120,
+   "shape": 2050,
+   "level": 105,
+   "old_skill": 120,
+   "item": {
+    "name": "麒麟卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着麒麟的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6159": {
+   "name": "凤凰卡",
+   "kind": 1,
+   "skill": 120,
+   "shape": 2051,
+   "level": 110,
+   "old_skill": 120,
+   "item": {
+    "name": "凤凰卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着凤凰的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6160": {
+   "name": "仙鹤卡",
+   "kind": 1,
+   "skill": 150,
+   "shape": 2052,
+   "level": 115,
+   "old_skill": 150,
+   "item": {
+    "name": "仙鹤卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着仙鹤的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6161": {
+   "name": "虎先锋卡",
+   "kind": 1,
+   "skill": 150,
+   "shape": 2037,
+   "level": 120,
+   "old_skill": 150,
+   "item": {
+    "name": "虎先锋卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着虎先锋的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6162": {
+   "name": "鸟精卡",
+   "kind": 1,
+   "skill": 150,
+   "shape": 2038,
+   "level": 125,
+   "old_skill": 150,
+   "item": {
+    "name": "鸟精卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着鸟精的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6163": {
+   "name": "熊罴卡",
+   "kind": 1,
+   "skill": 150,
+   "shape": 2039,
+   "level": 130,
+   "old_skill": 150,
+   "item": {
+    "name": "熊罴卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着熊罴的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6164": {
+   "name": "道童卡",
+   "kind": 1,
+   "skill": 180,
+   "shape": 2042,
+   "level": 135,
+   "old_skill": 180,
+   "item": {
+    "name": "道童卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着道童的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6165": {
+   "name": "人参娃娃卡",
+   "kind": 1,
+   "skill": 180,
+   "shape": 2044,
+   "level": 140,
+   "old_skill": 180,
+   "item": {
+    "name": "人参娃娃卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着人参娃娃的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6166": {
+   "name": "骷髅怪卡",
+   "kind": 1,
+   "skill": 180,
+   "shape": 2045,
+   "level": 145,
+   "old_skill": 180,
+   "item": {
+    "name": "骷髅怪卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着骷髅怪的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6167": {
+   "name": "高丽侍卫卡",
+   "kind": 1,
+   "skill": 180,
+   "shape": 2083,
+   "level": 150,
+   "old_skill": 180,
+   "item": {
+    "name": "高丽侍卫卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着高丽侍卫的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6168": {
+   "name": "垂云叟卡",
+   "kind": 1,
+   "skill": 200,
+   "shape": 2102,
+   "level": 155,
+   "old_skill": 200,
+   "item": {
+    "name": "垂云叟卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着垂云叟的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6169": {
+   "name": "马面卡",
+   "kind": 1,
+   "skill": 200,
+   "shape": 2057,
+   "level": 160,
+   "old_skill": 200,
+   "item": {
+    "name": "马面卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着马面的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6170": {
+   "name": "善财龙女卡",
+   "kind": 1,
+   "skill": 200,
+   "shape": 2062,
+   "level": 165,
+   "old_skill": 200,
+   "item": {
+    "name": "善财龙女卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着善财龙女的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6171": {
+   "name": "黄风怪卡",
+   "kind": 1,
+   "skill": 200,
+   "shape": 2036,
+   "level": 170,
+   "old_skill": 200,
+   "item": {
+    "name": "黄风怪卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着黄风怪的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "6172": {
+   "name": "冰雪之魂卡",
+   "kind": 1,
+   "skill": 200,
+   "shape": 2076,
+   "level": 175,
+   "old_skill": 200,
+   "item": {
+    "name": "冰雪之魂卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着冰雪之魂的精魄。#r【种类】变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45103": {
+   "name": "毕方卡",
+   "kind": 2,
+   "skill": 100,
+   "shape": 4397,
+   "level": 100,
+   "old_skill": null,
+   "item": {
+    "name": "毕方卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着毕方的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45104": {
+   "name": "突厥弩王卡",
+   "kind": 2,
+   "skill": 100,
+   "shape": 4399,
+   "level": 100,
+   "old_skill": null,
+   "item": {
+    "name": "突厥弩王卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着突厥弩王的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45105": {
+   "name": "波斯刺客卡",
+   "kind": 2,
+   "skill": 100,
+   "shape": 4400,
+   "level": 100,
+   "old_skill": null,
+   "item": {
+    "name": "波斯刺客卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着波斯刺客的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45106": {
+   "name": "合浦珠仙卡",
+   "kind": 2,
+   "skill": 100,
+   "shape": 4403,
+   "level": 100,
+   "old_skill": null,
+   "item": {
+    "name": "合浦珠仙卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着合浦珠仙的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45107": {
+   "name": "万年虾王卡",
+   "kind": 2,
+   "skill": 120,
+   "shape": 4398,
+   "level": 120,
+   "old_skill": null,
+   "item": {
+    "name": "万年虾王卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着万年虾王的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45108": {
+   "name": "梵天罗刹卡",
+   "kind": 2,
+   "skill": 120,
+   "shape": 4404,
+   "level": 120,
+   "old_skill": null,
+   "item": {
+    "name": "梵天罗刹卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着梵天罗刹的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45109": {
+   "name": "玄龟仙人卡",
+   "kind": 2,
+   "skill": 120,
+   "shape": 4405,
+   "level": 120,
+   "old_skill": null,
+   "item": {
+    "name": "玄龟仙人卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着玄龟仙人的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45110": {
+   "name": "嗜血妖螺卡",
+   "kind": 2,
+   "skill": 120,
+   "shape": 4406,
+   "level": 120,
+   "old_skill": null,
+   "item": {
+    "name": "嗜血妖螺卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着嗜血妖螺的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45111": {
+   "name": "幽冥赌魔卡",
+   "kind": 2,
+   "skill": 150,
+   "shape": 4408,
+   "level": 150,
+   "old_skill": null,
+   "item": {
+    "name": "幽冥赌魔卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着幽冥赌魔的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45112": {
+   "name": "突厥武圣卡",
+   "kind": 2,
+   "skill": 150,
+   "shape": 4402,
+   "level": 150,
+   "old_skill": null,
+   "item": {
+    "name": "突厥武圣卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着突厥武圣的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45113": {
+   "name": "忘忧杜康卡",
+   "kind": 2,
+   "skill": 150,
+   "shape": 4407,
+   "level": 150,
+   "old_skill": null,
+   "item": {
+    "name": "忘忧杜康卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着忘忧杜康的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45114": {
+   "name": "灵花水仙卡",
+   "kind": 2,
+   "skill": 150,
+   "shape": 4401,
+   "level": 150,
+   "old_skill": null,
+   "item": {
+    "name": "灵花水仙卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着灵花水仙的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45115": {
+   "name": "小雷震子卡",
+   "kind": 2,
+   "skill": 180,
+   "shape": 4412,
+   "level": 180,
+   "old_skill": null,
+   "item": {
+    "name": "小雷震子卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着小雷震子的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45116": {
+   "name": "护山熊王卡",
+   "kind": 2,
+   "skill": 180,
+   "shape": 4413,
+   "level": 180,
+   "old_skill": null,
+   "item": {
+    "name": "护山熊王卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着护山熊王的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45117": {
+   "name": "炼丹灵童卡",
+   "kind": 2,
+   "skill": 180,
+   "shape": 4414,
+   "level": 180,
+   "old_skill": null,
+   "item": {
+    "name": "炼丹灵童卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着炼丹灵童的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45118": {
+   "name": "万年尸魔卡",
+   "kind": 2,
+   "skill": 180,
+   "shape": 4415,
+   "level": 180,
+   "old_skill": null,
+   "item": {
+    "name": "万年尸魔卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着万年尸魔的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45119": {
+   "name": "补天灵娲卡",
+   "kind": 2,
+   "skill": 200,
+   "shape": 4409,
+   "level": 200,
+   "old_skill": null,
+   "item": {
+    "name": "补天灵娲卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着补天灵娲的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45120": {
+   "name": "云生兽卡",
+   "kind": 2,
+   "skill": 200,
+   "shape": 4410,
+   "level": 200,
+   "old_skill": null,
+   "item": {
+    "name": "云生兽卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着云生兽的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45121": {
+   "name": "青鸾卡",
+   "kind": 2,
+   "skill": 200,
+   "shape": 4411,
+   "level": 200,
+   "old_skill": null,
+   "item": {
+    "name": "青鸾卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着青鸾的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45122": {
+   "name": "血披冰魄卡",
+   "kind": 2,
+   "skill": 200,
+   "shape": 4416,
+   "level": 200,
+   "old_skill": null,
+   "item": {
+    "name": "血披冰魄卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着血披冰魄的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45123": {
+   "name": "五叶卡",
+   "kind": 2,
+   "skill": 205,
+   "shape": 2100,
+   "level": 205,
+   "old_skill": null,
+   "item": {
+    "name": "五叶卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着五叶的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45124": {
+   "name": "颜如玉卡",
+   "kind": 2,
+   "skill": 205,
+   "shape": 2101,
+   "level": 205,
+   "old_skill": null,
+   "item": {
+    "name": "颜如玉卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着颜如玉的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45125": {
+   "name": "浪淘沙卡",
+   "kind": 2,
+   "skill": 205,
+   "shape": 2103,
+   "level": 205,
+   "old_skill": null,
+   "item": {
+    "name": "浪淘沙卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着浪淘沙的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45126": {
+   "name": "范式之魂卡",
+   "kind": 2,
+   "skill": 205,
+   "shape": 2104,
+   "level": 205,
+   "old_skill": null,
+   "item": {
+    "name": "范式之魂卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着范式之魂的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45127": {
+   "name": "霸王卡",
+   "kind": 2,
+   "skill": 210,
+   "shape": 2012,
+   "level": 210,
+   "old_skill": null,
+   "item": {
+    "name": "霸王卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着霸王的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45128": {
+   "name": "虞姬卡",
+   "kind": 2,
+   "skill": 210,
+   "shape": 2013,
+   "level": 210,
+   "old_skill": null,
+   "item": {
+    "name": "虞姬卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着虞姬的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45129": {
+   "name": "蛟龙卡",
+   "kind": 2,
+   "skill": 205,
+   "shape": 2030,
+   "level": 205,
+   "old_skill": null,
+   "item": {
+    "name": "蛟龙卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着蛟龙的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45130": {
+   "name": "善财童子卡",
+   "kind": 2,
+   "skill": 210,
+   "shape": 2368,
+   "level": 210,
+   "old_skill": null,
+   "item": {
+    "name": "善财童子卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着善财童子的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45131": {
+   "name": "雪飘飘卡",
+   "kind": 2,
+   "skill": 210,
+   "shape": 2509,
+   "level": 210,
+   "old_skill": null,
+   "item": {
+    "name": "雪飘飘卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着雪飘飘的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45132": {
+   "name": "玉兔卡",
+   "kind": 2,
+   "skill": 210,
+   "shape": 2070,
+   "level": 210,
+   "old_skill": null,
+   "item": {
+    "name": "玉兔卡",
+    "icon": 2034,
+    "desc": "这张卡片中封印着玉兔的精魄。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45867": {
+   "name": "托塔天王卡",
+   "kind": 2,
+   "skill": 220,
+   "shape": 2064,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "托塔天王卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为托塔天王。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45868": {
+   "name": "巨灵神卡",
+   "kind": 2,
+   "skill": 220,
+   "shape": 2066,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "巨灵神卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为巨灵神。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45869": {
+   "name": "白鹤仙人卡",
+   "kind": 2,
+   "skill": 220,
+   "shape": 2398,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "白鹤仙人卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为白鹤仙人。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45870": {
+   "name": "禺狨王卡",
+   "kind": 2,
+   "skill": 220,
+   "shape": 4540,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "禺狨王卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为禺狨王。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "45871": {
+   "name": "蛟魔王卡",
+   "kind": 2,
+   "skill": 220,
+   "shape": 4539,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "蛟魔王卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为蛟魔王。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46570": {
+   "name": "女娲元灵卡",
+   "kind": 2,
+   "skill": 225,
+   "shape": 4535,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "女娲元灵卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为女娲元灵。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46571": {
+   "name": "牛魔王卡",
+   "kind": 2,
+   "skill": 225,
+   "shape": 4537,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "牛魔王卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为牛魔王。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46572": {
+   "name": "灵宝幻神卡",
+   "kind": 2,
+   "skill": 225,
+   "shape": 4570,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "灵宝幻神卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为灵宝幻神。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46573": {
+   "name": "吴回卡",
+   "kind": 2,
+   "skill": 225,
+   "shape": 4557,
+   "level": 220,
+   "old_skill": null,
+   "item": {
+    "name": "吴回卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为吴回。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46746": {
+   "name": "云鹏王卡",
+   "kind": 2,
+   "skill": 215,
+   "shape": 4583,
+   "level": 215,
+   "old_skill": null,
+   "item": {
+    "name": "云鹏王卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为云鹏王。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46747": {
+   "name": "弥勒佛卡",
+   "kind": 2,
+   "skill": 215,
+   "shape": 4549,
+   "level": 215,
+   "old_skill": null,
+   "item": {
+    "name": "弥勒佛卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为弥勒佛。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46748": {
+   "name": "铁扇公主卡",
+   "kind": 2,
+   "skill": 215,
+   "shape": 4538,
+   "level": 215,
+   "old_skill": null,
+   "item": {
+    "name": "铁扇公主卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为铁扇公主。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46749": {
+   "name": "玉面公主卡",
+   "kind": 2,
+   "skill": 215,
+   "shape": 4542,
+   "level": 215,
+   "old_skill": null,
+   "item": {
+    "name": "玉面公主卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为玉面公主。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46750": {
+   "name": "三昧火灵卡",
+   "kind": 2,
+   "skill": 215,
+   "shape": 4541,
+   "level": 215,
+   "old_skill": null,
+   "item": {
+    "name": "三昧火灵卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为三昧火灵。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  },
+  "46751": {
+   "name": "小钻风卡",
+   "kind": 2,
+   "skill": 215,
+   "shape": 4587,
+   "level": 215,
+   "old_skill": null,
+   "item": {
+    "name": "小钻风卡",
+    "icon": 2034,
+    "desc": "使用这张卡片，可变身为小钻风。#r【种类】神秘变身卡（右键点击使用）",
+    "max_stack": 99
+   }
+  }
+ }
+}

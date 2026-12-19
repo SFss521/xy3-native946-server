@@ -21,7 +21,7 @@ ICON = 17
 ICONS = (GUARDIAN_LOTTERY_ICON, ICON, ANNIVERSARY_CARDS_ICON, CLASSIFIED_MALL_ICON)
 if PLAYER_MARKET_RULES['auction_single_zone']:
     ICONS += (125,)
-ICON_LIST_VERSION = 4
+ICON_LIST_VERSION = 6
 REQUESTS = {2574, 2575, 2576}
 WRITES = REQUESTS
 
@@ -71,12 +71,19 @@ class GrowthBattle:
         return packet(2573, [("array", "number"), "byte"], [statuses, flag])
 
     def entry_packets(self):
-        if getattr(self.g, "growth_battle_icon_version", 0) == ICON_LIST_VERSION:
+        from native946_new_guardian_lottery import ICON as new_lottery_icon,active
+        season_open=active()
+        from native946_server_benefits import menu_icons
+        from time import time
+        benefits=menu_icons(time())
+        version=(ICON_LIST_VERSION,season_open,benefits)
+        if getattr(self.g, "growth_battle_icon_version", 0) == version:
             return ()
-        self.g.growth_battle_icon_version = ICON_LIST_VERSION
+        self.g.growth_battle_icon_version = version
+        icons=(*ICONS,*([new_lottery_icon] if season_open else []),*benefits)
         # The native panel replaces all of its server icons on each list.
         return packet(1206, [("array", "number"), ("array", "number"), ("array", "string")],
-                      [list(ICONS), [0] * len(ICONS), [""] * len(ICONS)]),
+                      [list(icons), [0] * len(icons), [""] * len(icons)]),
 
     def claim_first_charge(self):
         if self.g.battle:

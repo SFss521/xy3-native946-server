@@ -1,11 +1,14 @@
 """The four 946 Today's Recommendations lists and daily liveness rewards."""
 from datetime import datetime, timedelta
+from secrets import randbelow
+from time import monotonic
 
 from native946_codec import packet, screen_notice, text_notice
 from native946_liveness import ACTIVITY_POINTS, TIERS, award, balances, daily_claims, day_start, score, total
 
-WIRE_VERSION = 3
-REQUESTS={1450,1400,4310}
+WIRE_VERSION = 6
+REQUESTS={1450,1400,1983,1984,4310}
+LATEST_ACTIVITIES = ('school', 'treasure', 'ghost', 'king', 'lotus', 'heaven', 'sanjie')
 CLAIM_REWARD = 1400
 
 
@@ -144,16 +147,31 @@ class TaskRecommendations:
         from native946_daily_content import exchange_balance
         from native946_npc_quests import ACTIVITIES,day_key
         from native946_training import grade_number
+        from native946_daily_quiz import LIMIT as QUIZ_LIMIT, progress as quiz_progress
+        from native946_palace_errand import progress as palace_progress
+        from native946_trade_run import REQUIRED_GRADE as TRADE_GRADE, REQUIRED_LIVENESS as TRADE_LIVENESS
+
+        from native946_daily_contracts import money_choice
+        from native946_escort_daily import LIMIT as ESCORT_LIMIT
+        from native946_liveness import balances
+        from native946_xiliang_bounty import daily_limit as bounty_limit, progress as bounty_progress
 
         s=self.p.snapshot()
-        grouped=self.g.party_service.team(self.p.cid) is not None
         with self.p.transaction(write=False) as db:
+            team=self.g.party_service.team(self.p.cid,db)
+            grouped=team is not None
+            choice=money_choice(db,self.p.cid)
+            max_escorts=ESCORT_LIMIT+balances(db,self.p.cid)['escort']
+            bounty=bounty_progress(db,self.p.cid)
+            max_bounties=bounty_limit(db,self.p.cid)
             if by_activity is None:
                 by_activity = score(db, self.p.cid, day_start())
             sanjie_balance=exchange_balance(db,self.p.cid)
             progress={r['kind']:dict(r) for r in db.execute(
                 'SELECT kind,accepted,completed FROM native_npc_activity_progress WHERE character_id=? AND day=?',
                 (self.p.cid,day_key()))}
+            quiz = quiz_progress(db,self.p.cid)
+            palace = palace_progress(db,self.p.cid)
         result=[]
         for kind,meta in ACTIVITIES.items():
             if kind=='lotus_help':continue
@@ -190,7 +208,146 @@ class TaskRecommendations:
             done=str(accepted)+'/'+str(RULE['weekly_chains']),active='0',status=1,icon_list='{}',
             desc='飞升160级后在长安白居士处单人领取。每环经验与通宝，完成300环获得额外现金与道具。'+
                  ('当前第'+str(chain['ring'])+'环。' if chain else '')))
+        result.extend((
+            activity_row('宫廷任务','条件不足' if grouped else '日常任务','每日',
+                         '宫城易公公领取单人差事，办妥后回宫交差。',f'{palace["completed"]}次','0'),
+            activity_row('大理寺每日答题','已完成' if quiz['answered'] >= QUIZ_LIMIT else '日常任务','每日',
+                         '长安李洛封或登录领奖界面的每日答题。',f'{quiz["answered"]}/{QUIZ_LIMIT}','0'),
+        ))
+        trade = s['trade_run']
+        trade_status = '条件不足'
+        if trade['status'] == 'completed':
+            trade_status = '已完成'
+        elif trade['status'] == 'active':
+            trade_status = '进行中'
+        elif choice!='escort' and not grouped and grade_number(s,s['cultivation_state']) >= TRADE_GRADE and total(by_activity) >= TRADE_LIVENESS:
+            trade_status = '日常任务'
+        result.append(activity_row('跑商任务',trade_status,'每日','长安钱多多。飞升140级，单人，今日240活跃度。'
+                                   '在七城交易，达到银票目标后回钱多多处交差。',
+                                   '1/1' if trade['status']=='completed' else '0/1','0'))
+        escort=s['escort_daily']
+        can_escort=(choice!='trade' and s['level']>=40 and (not grouped or team['leader_id']==self.p.cid)
+                    and escort['taken']<max_escorts)
+        route_status='进行中' if escort.get('task') else ('日常任务' if can_escort else '条件不足')
+        result.append(activity_row('保镖',route_status,'每日',
+            '长安赛天威。40、80、120级路线，领取即与跑商每日二选一。',f'{escort["finished"]}/{max_escorts}','0'))
+        can_bounty=(grouped and len(team['members'])>=3 and grade_number(s,s['cultivation_state'])>=10140
+                    and bounty['completed']<max_bounties)
+        bounty_status='进行中' if s['xiliang_bounty'] else ('日常任务' if can_bounty else '条件不足')
+        result.append(activity_row('西梁赏金',bounty_status,'每日',
+            '至少三名飞升140级角色组队，队长向西梁物资官领取。',f'{bounty["completed"]}/{max_bounties}','0'))
         return result
+
+    def latest_activities(self):
+        from native946_daily_content import exchange_balance
+        from native946_npc_quests import ACTIVITIES, day_key
+        from native946_school import PRIMARY_MASTERS, base_school
+        from native946_training import grade_number
+        from native946_world import world
+        from native946_daily_quiz import NPC as QUIZ_NPC, LIMIT as QUIZ_LIMIT, progress as quiz_progress
+        from native946_palace_errand import GIVER as PALACE_GIVER
+        from native946_trade_run import GIVER as TRADE_GIVER, REQUIRED_GRADE, REQUIRED_LIVENESS, progress as trade_progress
+        from native946_daily_contracts import money_choice
+        from native946_escort_daily import GIVER as ESCORT_GIVER, LIMIT as ESCORT_LIMIT
+        from native946_liveness import balances
+        from native946_xiliang_bounty import GIVER as BOUNTY_GIVER, daily_limit as bounty_limit, progress as bounty_progress
+
+        with self.p.transaction(write=False) as db:
+            s = self.p._snapshot(db)
+            day = day_key()
+            accepted = {r['kind']: r['accepted'] for r in db.execute(
+                'SELECT kind,accepted FROM native_npc_activity_progress WHERE character_id=? AND day=?',
+                (self.p.cid, day))}
+            team = self.g.party_service.team(self.p.cid, db)
+            grouped = team is not None
+            choice = money_choice(db,self.p.cid)
+            can_escort = (choice!='trade' and s['level']>=40 and (not grouped or team['leader_id']==self.p.cid)
+                          and (s['escort_daily'].get('task') or
+                               s['escort_daily']['taken']<ESCORT_LIMIT+balances(db,self.p.cid)['escort']))
+            can_bounty = s['xiliang_bounty'] or (grouped and len(team['members'])>=3 and
+                          grade_number(s,s['cultivation_state'])>=10140 and
+                          bounty_progress(db,self.p.cid)['completed']<bounty_limit(db,self.p.cid))
+            tokens = exchange_balance(db, self.p.cid)
+            quiz = quiz_progress(db,self.p.cid)
+            can_trade = (
+                choice!='escort' and not grouped and grade_number(s,s['cultivation_state']) >= REQUIRED_GRADE
+                and trade_progress(db,self.p.cid)['status'] != 'completed'
+                and total(score(db,self.p.cid,day_start())) >= REQUIRED_LIVENESS
+            )
+        out = {}
+        active = {row['kind'] for row in s.get('npc_quests',())}
+        for index, kind in enumerate(LATEST_ACTIVITIES, 1):
+            rule = ACTIVITIES[kind]
+            if (s['level'] < rule['level'] or s['ascension'] < rule['ascension']
+                    or rule['limit'] and accepted.get(kind,0) >= rule['limit'] and kind not in active):
+                continue
+            if kind == 'lotus' and (grouped or tokens < rule['cost_sanjie']
+                                    or grade_number(s,s['cultivation_state']) < rule['min_grade']):
+                continue
+            if kind == 'treasure' and grouped:
+                continue
+            if kind == 'school':
+                if grouped:
+                    continue
+                where = PRIMARY_MASTERS.get(base_school(s['school']))
+            else:
+                where = rule['giver']
+            if not where:
+                continue
+            site, nid = where
+            npc = world().npc(site,nid)
+            if npc:
+                out[index] = (rule['name'], site, nid, npc)
+        shortcuts = (
+            (8,'宫廷任务',PALACE_GIVER,not grouped),
+            (9,'大理寺每日答题',QUIZ_NPC,quiz['answered'] < QUIZ_LIMIT),
+            (10,'两仪幻境',(2001,6711),s['level'] >= 80 and not grouped),
+            (11,'探秘水帘洞',(2011,5718),True),
+            (12,'藏宝图兑换',(2001,1154),True),
+            (13,'星宿称谓与星符',(2001,4285),s['level'] >= 50),
+            (14,'跑商任务',TRADE_GIVER,can_trade),
+            (15,'保镖',ESCORT_GIVER,can_escort),
+            (16,'西梁赏金',BOUNTY_GIVER,can_bounty),
+        )
+        for index,name,(scene,nid),available in shortcuts:
+            if available and (npc := world().npc(scene,nid)):
+                out[index] = (name,scene,nid,npc)
+        return out
+
+    def latest(self):
+        activities = self.latest_activities()
+        self.g.latest_recommendation_offer = (monotonic()+600, frozenset(activities))
+        # The 946 Lua receiver for 1972 returns before it uses any rows.
+        choices = [(f'{name}（{npc["name"]}）', dict(kind='latest_tasks', index=index))
+                   for index, (name, _, _, npc) in activities.items()]
+        choices.append(('连续登录领奖', dict(kind='latest_tasks', index=0)))
+        self.g.dialog_actions = [action for _, action in choices]
+        prompt = ('选择任务后可自动寻路。接引人会说明领取条件。' if activities
+                  else '当前没有符合条件的任务推荐。')
+        return self.g.menu(prompt, [label for label, _ in choices], 0x61000000 + randbelow(0x1000000))
+
+    def choose_latest(self, index):
+        if index == 0:
+            from native946_daily_login_rewards import open_panel
+            return open_panel(self.g)
+        reply = self.visit_latest(index)
+        return self.g.close_npc_dialogue(), reply
+
+    def visit_latest(self,index):
+        from native946_map import load_map
+        from native946_navigation import npc_auto_trace
+
+        offer = getattr(self.g,'latest_recommendation_offer',None)
+        if not offer or monotonic() >= offer[0] or index not in offer[1]:
+            raise ValueError('请先打开最新推荐并选择列表中的任务。')
+        if self.g.battle is not None:
+            raise ValueError('请先结束战斗再前往任务接引人。')
+        activity = self.latest_activities().get(index)
+        if not activity:
+            raise ValueError('任务条件已变化，请重新打开最新推荐。')
+        _, scene, nid, npc = activity
+        x, y = load_map(scene).nearest_walkable(npc['x']//20, npc['y']//20)
+        return npc_auto_trace(scene,x,y,nid,npc['name'])
 
     def panel(self, tab, day):
         with self.p.transaction(write=False) as db:
@@ -240,6 +397,12 @@ class TaskRecommendations:
 
     def receive(self,mid,reader):
         if mid not in REQUESTS:return False,None
+        if mid==1984:
+            reader.finish()
+            return True,self.latest()
+        if mid==1983:
+            index=reader.integer();reader.finish()
+            return True,self.visit_latest(index)
         if mid==4310:
             reader.finish()
             return True,packet(4309,[('array','pair_string')],[[]])

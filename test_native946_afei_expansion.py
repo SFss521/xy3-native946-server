@@ -1,5 +1,6 @@
 """946 dialogue, battle, item and persistence checks for the Afei features."""
 from datetime import datetime
+from time import time
 import unittest
 from unittest.mock import patch
 
@@ -199,6 +200,308 @@ class AfeiExpansionTests(unittest.TestCase):
         self.choose(self.a, nid, self.label(self.a, nid, '提取商铺收入'))
         self.assertEqual(self.gold(self.a), 1099)
 
+    def test_housing_deed_registration_visiting_and_private_gate(self):
+        from native946_community import CITY,CLERK,DEED,GUIDE,MERCHANT,SCENE,SIGN_BASE,sign_point
+        from test_native946_observed_requests import fields
+        from native946_mount_spaces import space_kind
+        a,b=self.a,self.b
+        self.near(a,CITY,MERCHANT)
+        with a.progression.transaction() as db:
+            db.execute('UPDATE characters SET level=65')
+            db.execute('INSERT OR REPLACE INTO native_npc_quest_wallet VALUES(?,100)',(a.progression.cid,))
+        self.choose(a,MERCHANT,self.label(a,MERCHANT,'100三界令兑换人间房契'))
+        self.assertEqual(len(self.items(a,DEED)),1)
+        self.near(a,CITY,CLERK);self.near(b,CITY,CLERK)
+        packet=self.choose(a,CLERK,self.label(a,CLERK,'选择家园住址'))[-1]
+        self.assertEqual(fields(packet,1723,['number',('array','shequ'),'number','number'])[1][0]['maxnum'],60)
+        self.assertEqual(mid(self.call(a,1744,1)[-1]),1725)
+        self.call(a,1742,1,8)
+        self.assertEqual(mid(self.call(b,1742,1,8)[-1]),98)
+        self.assertEqual(mid(self.call(a,1742,1,8)[-1]),1025)
+        self.choose(a,CLERK,self.label(a,CLERK,'房屋搬迁并入住'))
+        self.assertEqual(self.items(a,DEED),[])
+        self.assertEqual(mid(self.call(a,1759,1)[-1]),1723)
+        self.near(b,CITY,GUIDE)
+        self.choose(b,GUIDE,self.label(b,GUIDE,'查找社区并进入'))
+        result=self.call(b,1746,a.progression.cid)[-1]
+        view=['number',('array','shequ'),'number','number','number','string']
+        self.assertIn('8号',fields(result,1724,view)[-1])
+        self.assertEqual(fields(self.call(b,1760,1)[-1],1724,view)[4],a.progression.cid)
+        self.assertEqual(fields(self.call(b,1745)[-1],1724,view)[4],0)
+        self.assertIn(1719,[mid(k) for k in self.call(b,1740,1)])
+        self.assertEqual(b.character['map_id'],SCENE)
+        lots=fields(self.call(b,1755)[-1],1736,[('array','land'),'number','string','string'])[0]
+        self.assertEqual([(r['id'],r['ownerid']) for r in lots],[(8,a.progression.cid)])
+        data=self.call(b,736,a.progression.cid)[-1]
+        self.assertEqual(fields(data,691,['number','string','number','string','number','number','string','string','string','number','number','string'])[2],8)
+        self.call(b,1751,a.progression.cid)
+        self.assertNotEqual((b.character['x'],b.character['y']),sign_point(8))
+        with a.progression.transaction() as db:
+            give(db,a.progression,45219);give(db,b.progression,45219)
+        self.call(b,1751,a.progression.cid)
+        self.assertEqual(self.items(b,45219),[])
+        self.assertEqual((b.character['x'],b.character['y']),sign_point(8))
+        self.call(b,1757,1,8)
+        self.assertEqual(menu(self.call(b,1034,SIGN_BASE+8)[-1])[1],[])
+        self.call(a,1757,1,8)
+        self.assertEqual((a.character['x'],a.character['y']),sign_point(8))
+        self.choose(a,SIGN_BASE+8,self.label(a,SIGN_BASE+8,'进入自己的庭院'))
+        self.assertEqual(space_kind(a.character['map_id']),'home')
+        with a.progression.transaction(write=False) as db:
+            self.assertEqual(db.execute('SELECT owner FROM native_mount_spaces WHERE scene=?',(a.character['map_id'],)).fetchone()[0],a.progression.cid)
+
+    def test_housing_reselection_sea_deed_and_reservation_migration(self):
+        from native946_community import CITY,CLERK,DEED,DAY,schema
+        a=self.a;p=a.progression;self.near(a,CITY,CLERK)
+        with p.transaction() as db:
+            db.execute('UPDATE characters SET level=65,gold=49999 WHERE id=?',(p.cid,))
+        with patch('native946_community.time',return_value=1800000000):
+            self.call(a,1742,1,8)
+            def state():
+                with p.transaction(write=False) as db:
+                    return tuple(db.execute('SELECT land,occupied,expires FROM native_housing_lots WHERE owner=?',(p.cid,)).fetchone())
+            self.assertEqual(state(),(8,0,1800000000+2*DAY))
+            self.choose(a,CLERK,self.label(a,CLERK,'房屋搬迁并入住'))
+            self.assertEqual(state()[1],0)
+            with p.transaction() as db:give(db,p,6102)
+            self.choose(a,CLERK,self.label(a,CLERK,'房屋搬迁并入住'))
+            self.assertEqual((state()[1],self.items(a,6102)),(1,[]))
+            self.call(a,1742,1,9);self.choose(a,CLERK,2)
+            self.assertEqual((self.gold(a),state()[:2],self.items(a,DEED)),(49999,(8,1),[]))
+            with p.transaction() as db:db.execute('UPDATE characters SET gold=50000 WHERE id=?',(p.cid,))
+            self.call(a,1742,1,9);self.choose(a,CLERK,2);self.choose(a,CLERK,2)
+            self.assertEqual((self.gold(a),state(),len(self.items(a,DEED))),(0,(9,0,1800000000+2*DAY),1))
+            with p.transaction() as db:
+                db.execute('DROP TABLE native_housing_history')
+                db.execute('UPDATE native_housing_lots SET expires=expires-?',(DAY,))
+                schema(db);schema(db)
+                self.assertEqual(db.execute('SELECT count(*) FROM native_housing_history WHERE owner=?',(p.cid,)).fetchone()[0],1)
+            self.assertEqual(state(),(9,0,1800000000+2*DAY))
+
+    def test_native_garden_lifecycle_and_friend_privacy(self):
+        from native946_community import CITY,SCENE,SIGN_BASE,sign_point
+        from native946_garden import RULE,ENTITY_BASE,keeper_point,grid
+        from native946_mount_spaces import transfer
+        from native946_role_systems import state,save
+        from test_native946_observed_requests import fields
+        a,b=self.a,self.b;p=a.progression;other=b.progression
+        with p.transaction() as db:
+            db.execute('INSERT INTO native_housing_lots(land,owner,expires,occupied) VALUES(8,?,0,1)',(p.cid,))
+            db.execute('UPDATE characters SET gold=100000')
+            give(db,other,45219)
+            give(db,p,45176,3);give(db,p,45191,2);give(db,p,45181,1);give(db,p,45179,1)
+        self.near(a,CITY,4671)
+        catalog=self.choose(a,4671,self.label(a,4671,'购买庭院种子'))
+        self.choose(a,4671,self.label(a,4671,'甘草种子',look=False,replies=catalog))
+        self.assertEqual(self.items(a,45176)[0][1],4)
+        sid_before=a.character['map_id'];transfer(a,'home');sid=a.character['map_id']
+        self.assertNotEqual(sid,sid_before)
+        self.assertEqual(fields(self.call(a,1747)[-1],1726,[('array','number')]),[[1,2]])
+        with patch('native946_garden.time',return_value=1800000000) as clock:
+            iid=self.items(a,45176)[0][0]
+            self.call(a,807,1,iid);self.assertEqual(self.items(a,45176)[0][1],4)
+            self.position(a,sid,*keeper_point(a,915001))
+            self.call(a,807,1,iid);self.call(a,807,1,iid)
+            self.assertEqual(self.items(a,45176)[0][1],3)
+            self.call(a,807,2,iid);self.call(a,807,3,iid)
+            self.assertEqual(self.items(a,45176)[0][1],2)
+            ay=ax=None
+            for x in range(22,38):
+                for y in range(20,34):
+                    if grid(x*20+10,y*20+10) and load_map(sid).walkable(x,y):ax,ay=x,y;break
+                if ax is not None:break
+            self.position(a,sid,ax,ay)
+            chicken=self.items(a,45181)[0][0];self.call(a,807,5,chicken)
+            self.assertEqual(len(self.items(a,45181)),1)
+            self.call(a,807,ax*1000+ay,chicken);self.assertFalse(self.items(a,45181))
+            with p.transaction() as db:
+                r=db.execute('SELECT * FROM native_garden_species WHERE owner=? AND place=1',(p.cid,)).fetchone()
+                nid=ENTITY_BASE+r['id']
+                db.execute('INSERT INTO native_contacts(character_id,target_id,group_id) VALUES(?,?,1),(?,?,1)',(p.cid,other.cid,other.cid,p.cid))
+            self.call(b,1757,1,8)
+            self.choose(b,SIGN_BASE+8,self.label(b,SIGN_BASE+8,'进好友庭院帮忙照料'))
+            self.assertEqual(b.character['map_id'],sid)
+            for game in (a,b):self.position(game,sid,*load_map(sid).nearest_walkable(r['x']//20,r['y']//20))
+            self.assertEqual(mid(self.call(b,1743,nid)[-1]),1721)
+            self.call(b,1741,nid,6);self.call(b,1741,nid,1);self.call(b,1741,nid,1)
+            with p.transaction() as db:
+                self.assertEqual(db.execute('SELECT cares,quality FROM native_garden_species WHERE id=?',(r['id'],)).fetchone()[:],(1,115))
+                self.assertEqual(state(db,other.cid,'tianji')['vim'],100)
+            fertilizer=self.items(a,45191)[0][0];self.call(a,807,nid,fertilizer);self.call(a,807,nid,fertilizer)
+            self.assertEqual(self.items(a,45191)[0][1],1)
+            clock.return_value+=2*RULE['stage_seconds']
+            self.call(b,1741,nid,5)
+            with p.transaction() as db:self.assertEqual(db.execute('SELECT count(*) FROM native_garden_store').fetchone()[0],0)
+            self.call(a,1741,nid,5);self.call(a,1741,nid,5)
+            with p.transaction() as db:
+                stored=db.execute('SELECT * FROM native_garden_store').fetchone()
+                self.assertEqual((stored['owner'],stored['quality']),(p.cid,115))
+            self.position(a,sid,*keeper_point(a,915001))
+            self.assertEqual(mid(self.choose(a,915001,self.label(a,915001,'查看培养产物'))[-1]),1737)
+            self.call(a,1756,1,stored['id']);self.call(a,3447,1)
+            self.assertEqual(len(self.items(a,45195)),1)
+            self.near(a,CITY,5094)
+            self.assertEqual(mid(self.choose(a,5094,self.label(a,5094,'加工庭院产物'))[-1]),1733)
+            iid=self.items(a,45195)[0][0]
+            preview=fields(self.call(a,1748,iid,0)[-1],1727,['number']*4)
+            self.assertEqual(preview[1],5);self.call(a,1748,iid,1);self.call(a,1748,iid,1)
+            self.assertEqual(self.items(a,preview[0])[0][1],5)
+            self.assertEqual(self.items(a,45195),[])
+            with p.transaction() as db:db.execute('UPDATE native_contacts SET group_id=2 WHERE character_id=?',(p.cid,))
+            self.assertEqual(mid(self.call(b,1743,nid+1)[-1]),98)
+            with p.transaction() as db:
+                db.execute('UPDATE native_contacts SET group_id=1 WHERE character_id=?',(p.cid,))
+                save(db,p.cid,'human_garden',dict(plant_xp=150))
+            self.position(a,sid,*keeper_point(a,915001))
+            for i in range(3):
+                self.choose(a,915001,self.label(a,915001,'查看种植数量'))
+                before=self.gold(a);self.call(a,1758);self.call(a,1758)
+                self.assertEqual(self.gold(a),before-(i+2)*RULE['till_cash_per_grade'])
+            self.assertEqual(fields(self.call(a,1747)[-1],1726,[('array','number')])[0],[1,3,4,5,6,7,8])
+            opts=self.call(a,237,45179);self.assertEqual(mid(opts[-1]),1025)
+            self.choose(a,p.cid,1);self.assertEqual(self.items(a,45179),[])
+            clock.return_value+=RULE['golden_seconds']
+            self.position(b,sid,*load_map(sid).nearest_walkable(57,46))
+            self.call(b,1741,nid+1,5)
+            self.call(a,3446,1);self.call(a,3446,1)
+            with p.transaction() as db:
+                self.assertEqual(db.execute('SELECT count(*) FROM native_garden_store WHERE owner=?',(p.cid,)).fetchone()[0],0)
+                self.assertEqual(state(db,other.cid,'human_garden')['kindness'],2)
+
+    def test_all_garden_species_and_atomic_store_capacity(self):
+        from native946_garden import SPECIES,keeper_point,DATA,ENTITY_BASE
+        from native946_mount_spaces import transfer
+        from native946_role_systems import save
+        from native946_mall_bags import pages
+        from test_native946_observed_requests import fields
+        a=self.a;p=a.progression
+        with p.transaction() as db:
+            db.execute('INSERT INTO native_housing_lots(land,owner,expires,occupied) VALUES(4,?,0,1)',(p.cid,))
+            save(db,p.cid,'human_garden',dict(plant_xp=350,animal_xp=350,tilled=8))
+            for k in SPECIES:give(db,p,k)
+        transfer(a,'home');sid=a.character['map_id']
+        for k,s in SPECIES.items():
+            with self.subTest(k=k):
+                x,y=keeper_point(a,915000+s['category']);self.position(a,sid,x,y)
+                if k in (45179,47058,47060,47061):
+                    opts=self.call(a,237,k)
+                    self.assertEqual(mid(opts[-1]),1025)
+                    self.choose(a,p.cid,1)
+                else:
+                    self.call(a,807,1 if s['category']==1 else x*1000+y,self.items(a,k)[0][0])
+                self.assertEqual(self.items(a,k),[])
+                with p.transaction() as db:
+                    row=db.execute('SELECT * FROM native_garden_species WHERE owner=?',(p.cid,)).fetchone()
+                    self.assertEqual(row['seed'],k)
+                    db.execute('UPDATE native_garden_species SET mature=? WHERE id=?',(int(time())-2,row['id']))
+                self.position(a,sid,*load_map(sid).nearest_walkable(row['x']//20,row['y']//20))
+                self.call(a,1741,ENTITY_BASE+row['id'],5)
+        with p.transaction() as db:
+            rows=db.execute('SELECT crop,quality FROM native_garden_store WHERE owner=?',(p.cid,)).fetchall()
+            self.assertEqual({r['crop'] for r in rows},{s['crop'] for s in SPECIES.values()})
+            self.assertTrue(all(r['quality']==100 for r in rows))
+            bagpages=sorted(pages(db,p.cid));used={tuple(r) for r in db.execute('SELECT page,slot FROM inventory WHERE character_id=?',(p.cid,))}
+            free=[(q,j) for q in bagpages for j in range(1,25) if (q,j) not in used]
+            fill=[db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,45170,?,?,1)',(p.cid,q,j)).lastrowid for q,j in free[1:]]
+        self.position(a,sid,*keeper_point(a,915001));self.call(a,3447,1)
+        with p.transaction() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM native_garden_store WHERE owner=?',(p.cid,)).fetchone()[0],14)
+            self.assertEqual(db.execute('SELECT count(*) FROM native_garden_quality').fetchone()[0],0)
+            db.executemany('DELETE FROM inventory WHERE id=?',[(i,) for i in fill])
+        self.assertEqual(fields(self.call(a,3447,1)[-1],1737,[('array','shequ_store_item'),'number']),[[],1])
+        self.position(a,sid,*keeper_point(a,915002));self.call(a,3446,2)
+        with p.transaction() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM native_garden_store WHERE owner=?',(p.cid,)).fetchone()[0],0)
+            self.assertEqual(db.execute('SELECT count(*) FROM native_garden_quality').fetchone()[0],7)
+
+    def test_public_yard_events_kindness_and_house_notes(self):
+        from native946_garden import ENTITY_BASE,keeper_point
+        from native946_community import CITY,CLERK,SCENE,SIGN_BASE,sign_point
+        from native946_mount_spaces import transfer
+        from native946_codec import packet
+        from native946_role_systems import state,save
+        from test_native946_observed_requests import fields
+        a,b=self.a,self.b;p=a.progression;visitor=b.progression
+        with p.transaction() as db:
+            db.execute('INSERT INTO native_housing_lots(land,owner,expires,occupied) VALUES(8,?,0,1)',(p.cid,))
+            give(db,p,45176);give(db,visitor,45219)
+            save(db,visitor.cid,'human_garden',dict(kindness=99))
+        transfer(a,'home');sid=a.character['map_id']
+        self.position(a,sid,*keeper_point(a,915001));self.call(a,807,1,self.items(a,45176)[0][0])
+        panel=['number']*5+[('array','shequ_event_item')]+['number']*3
+        fresh=fields(self.call(b,1754,1,1)[-1],1732,panel)
+        self.assertEqual((fresh[3],fresh[4],fresh[5][0]['userid'],fresh[5][0]['eventid']),(99,100,p.cid,1))
+        self.assertEqual(fields(self.call(b,1754,2,1)[-1],1732,panel)[5],[])
+        self.assertEqual(fields(self.call(b,1750)[-1],1728,[('array','shequ_friend_event')]),[[]])
+        self.call(b,1757,1,8);self.assertFalse(self.items(b,45219))
+        self.choose(b,SIGN_BASE+8,self.label(b,SIGN_BASE+8,'进庭院帮忙处理社区事件'))
+        self.assertEqual(b.character['map_id'],sid)
+        self.position(b,sid,*keeper_point(b,915001))
+        with p.transaction(write=False) as db:nid=ENTITY_BASE+db.execute('SELECT id FROM native_garden_species').fetchone()[0]
+        self.call(b,1741,nid,1)
+        self.assertEqual(fields(self.call(b,1754,1,1)[-1],1732,panel)[3],100)
+        self.call(b,1752);self.call(b,1752)
+        self.assertEqual(len(self.items(b,45191))+len(self.items(b,45192)),1)
+        with p.transaction() as db:
+            self.assertEqual(state(db,visitor.cid,'human_garden')['kindness'],0)
+            db.execute('INSERT INTO native_contacts(character_id,target_id,group_id) VALUES(?,?,1),(?,?,1)',(p.cid,visitor.cid,visitor.cid,p.cid))
+            db.execute('UPDATE native_garden_species SET care_at=0')
+        friends=fields(self.call(b,1750)[-1],1728,[('array','shequ_friend_event')])[0]
+        self.assertEqual(friends,[dict(friendid=p.cid,creaturetype=1,event=2)])
+        self.assertEqual(fields(self.call(b,1754,2,1)[-1],1732,panel)[5][0]['userid'],p.cid)
+        for g in (b,a):self.position(g,SCENE,*sign_point(8))
+        def body(g,mid_,kinds,args):
+            data=packet(mid_,kinds,args)
+            return g.receive(mid_,MessageReader(data[3:]))
+        menu=self.choose(b,SIGN_BASE+8,self.label(b,SIGN_BASE+8,'写门牌留言'))[-1]
+        formats=[('array','npc_chat'),('array','string'),('array','number'),'number','number']
+        token=fields(menu,1023,formats)[3]
+        body(b,1033,[('array','string'),'number'],[['已帮忙浇水。'],token])
+        notes=[('array','shequ_message'),'number','number','number']
+        view=fields(self.choose(a,SIGN_BASE+8,self.label(a,SIGN_BASE+8,'查看门牌留言簿'))[-1],1729,notes)
+        self.assertEqual((view[0][0]['content'],view[3]),('已帮忙浇水。',1))
+        delete=['number','number',('array','number')];args=[1,8,[view[0][0]['time']]]
+        body(b,1753,delete,args);body(a,1753,delete,args);body(a,1753,delete,args)
+        with p.transaction(write=False) as db:self.assertEqual(db.execute('SELECT count(*) FROM native_housing_notes').fetchone()[0],0)
+        self.near(a,CITY,CLERK);self.call(a,1742,1,8);self.choose(a,CLERK,2)
+        with p.transaction(write=False) as db:
+            until=db.execute('SELECT reopen FROM native_housing_cooldowns WHERE land=8').fetchone()[0]
+            self.assertTrue(6*3600-2<=until-int(time())<=24*3600)
+        self.near(b,CITY,CLERK)
+        self.call(b,1742,1,8)
+        with p.transaction(write=False) as db:self.assertEqual(db.execute('SELECT count(*) FROM native_housing_lots').fetchone()[0],0)
+        with patch('native946_community.time',return_value=until):self.call(b,1742,1,8)
+        with p.transaction(write=False) as db:self.assertEqual(db.execute('SELECT owner FROM native_housing_lots WHERE land=8').fetchone()[0],visitor.cid)
+
+    def test_housing_auction_refunds_outbid_then_settles_once(self):
+        from native946_community import CITY,CLERK,DEED,FENG,DAY,expire
+        a,b=self.a,self.b
+        for g in (a,b):
+            self.near(g,CITY,CLERK)
+            with g.progression.transaction() as db:
+                db.execute('UPDATE characters SET level=80,gold=50000 WHERE id=?',(g.progression.cid,))
+                give(db,g.progression,DEED)
+        with patch('native946_community.time',return_value=1800000000) as clock:
+            self.assertEqual(mid(self.choose(a,CLERK,self.label(a,CLERK,'竞拍四十一号风水宝地'))[-1]),1722)
+            self.call(a,1761,1,FENG,10000)
+            self.assertEqual(self.gold(a),40000)
+            self.call(b,1761,1,FENG,12000)
+            self.assertEqual((self.gold(a),self.gold(b)),(50000,38000))
+            self.call(b,1761,1,FENG,12000)
+            self.assertEqual(self.gold(b),38000)
+            self.call(b,1761,1,FENG,13000)
+            self.assertEqual(self.gold(b),37000)
+            self.call(b,1742,1,1)
+            clock.return_value+=DAY
+            with b.progression.transaction() as db:
+                expire(db,int(clock.return_value));expire(db,int(clock.return_value))
+                row=db.execute('SELECT owner,land,deposit FROM native_housing_lots').fetchone()
+                self.assertEqual(tuple(row),(b.progression.cid,FENG,13000))
+            clock.return_value+=2*DAY
+            with b.progression.transaction() as db:
+                expire(db,int(clock.return_value));expire(db,int(clock.return_value))
+            self.assertEqual(self.gold(b),50000)
+
     def test_marriage_both_confirm_and_offline_divorce_clears_both(self):
         scene, nid = 2081, 6753
         self.near(self.a, scene, nid)
@@ -207,6 +510,7 @@ class AfeiExpansionTests(unittest.TestCase):
             self.b.character['sex'] = 3-self.a.character['sex']
             db.execute('UPDATE characters SET sex=? WHERE id=?', (self.b.character['sex'], self.b.progression.cid))
             db.execute('UPDATE characters SET gold=? WHERE id=?', (3_000_000,self.a.progression.cid))
+            db.execute('INSERT INTO native_dating_flowers VALUES(?,?,?,?,?,0)',('2026-12-01',self.a.progression.cid,self.b.progression.cid,5,3))
         self.team()
         self.choose(self.a, nid, self.label(self.a, nid, '发出结婚请求'))
         self.assertEqual(self.gold(self.a), 3_000_000)
@@ -214,6 +518,12 @@ class AfeiExpansionTests(unittest.TestCase):
         self.assertEqual(self.gold(self.a), 3_000_000-MARRY_CASH)
         with self.a.progression.transaction(write=False) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM native_afei_marriage').fetchone()[0], 2)
+            before=db.execute('SELECT experience FROM characters WHERE id=?',(self.a.progression.cid,)).fetchone()[0]
+        self.near(self.a,scene,1043)
+        self.choose(self.a,1043,self.label(self.a,1043,'领取送花喜庆经验'))
+        self.choose(self.a,1043,self.label(self.a,1043,'领取送花喜庆经验'))
+        with self.a.progression.transaction(write=False) as db:
+            self.assertEqual(db.execute('SELECT experience FROM characters WHERE id=?',(self.a.progression.cid,)).fetchone()[0],before+500)
         self.svc.detach(self.b.progression.cid)
         nid = 6755
         self.near(self.a, scene, nid)

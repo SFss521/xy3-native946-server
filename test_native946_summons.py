@@ -102,8 +102,9 @@ class SummonTests(unittest.TestCase):
         with self.game.progression.transaction() as db:
             db.execute('UPDATE summons SET id=100000 WHERE id=?',(sid,))
             # Leave one valid guardian in place and reserve the next slot for a hero.
+            db.execute("UPDATE sqlite_sequence SET seq=100000 WHERE name='characters'")
             other=self.characters.create('owner946','编号避让',702)
-            db.execute('UPDATE characters SET id=100001 WHERE id=?',(other['id'],))
+            self.assertEqual(other['id'],100001)
         valid_before=self.s.get(valid)
         reloaded=Summons(self.game.progression)
         self.assertEqual(reloaded.get(valid),valid_before)

@@ -1,0 +1,18 @@
+{
+  "source": "946 客户端 common/common_const.lua、40bfa39f 月卡帮助以及经授权的本服规则",
+  "local_rules": "本服游戏免费在线，月卡以已结算的有经验胜场和已通关剧情折算游戏点，不接真实充值。每个已结算胜场1点，每章首通30点。消费点计入会员积分。持有效年卡可看本服旧会员页。一个账号同时使用一种卡，年卡有效14期。自动续期在下次登录或打开月卡时兑换当期；离线期间不补扣。",
+  "win_points": 1,
+  "chapter_points": 30,
+  "period_days": 30,
+  "year_periods": 14,
+  "prices": {
+    "month_card_price": 600,
+    "month_card_gift": 200,
+    "mini_month_card_price": 300,
+    "mini_month_card_gift": 75,
+    "mini_month_card_up_price": 300,
+    "mini_month_card_up_gift": 125,
+    "year_card_price": 7200,
+    "year_card_gift": 2800
+  }
+}
