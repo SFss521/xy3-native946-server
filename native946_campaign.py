@@ -450,7 +450,7 @@ class Campaign:
     def state(self):return self.p.snapshot()
     def near(self,target):
         c=self.g.character
-        return c['map_id']==target['scene'] and max(abs(c['x']-target['x']),abs(c['y']-target['y']))<=12
+        return c['map_id']==target['scene']
     def validate_npc(self,nid):
         from native946_world import world
         from native946_gameplay import TRAINER_ID
@@ -478,7 +478,11 @@ class Campaign:
     def refreshed(self,text,*,screen=False):
         self.p._cached_snapshot=None
         notice = screen_notice if screen else text_notice
-        return self.g.defer_packets(lambda:(*self.g.sync_progression(),notice(text)))
+        # 转生/飞升/封圣就发生在这里，必须同时刷新场景外观：客户端只有收到
+        # 重建后的角色对象才会换名牌字体颜色并画出封圣徽章，否则要重登才出现。
+        from native946_cosmetics import Cosmetics
+        return self.g.defer_packets(lambda:(*self.g.sync_progression(),
+                                           *Cosmetics(self.g).visual_packets(),notice(text)))
     def eligibility(self,c,s):
         if c['id']=='newbie':return True,''
         if c['id'] in TRIALS:

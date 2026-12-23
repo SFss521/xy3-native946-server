@@ -99,6 +99,24 @@ def label(point):
     return f"{world().scene(scene)['scene_name']}（{x}，{y}）"
 
 
+def official_flag_desc(remaining, points_json):
+    """官服飞行旗 tooltip 动态段（Client 已静态渲染白色基础说明）。
+
+    格式：#Y还能使用N次#n，随后每行 #R{序号}.{地图} {x},{y}#n（英文逗号、空格）。
+    仅飞行旗悬浮说明使用；面板 label() 仍保留中文括号格式。
+    """
+    try:
+        points = json.loads(points_json) if points_json else []
+    except (TypeError, ValueError):
+        points = []
+    lines = [f'#Y还能使用{remaining}次#n']
+    for index, point in enumerate(points, 1):
+        scene, x, y = point[0], point[1], point[2]
+        name = world().scene(scene)['scene_name']
+        lines.append(f'#R{index}.{name} {x},{y}#n')
+    return '#r'.join(lines)
+
+
 def save(db, item, remaining, points, remark):
     db.execute('INSERT INTO native_flight_flags VALUES(?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET '
                'remaining=excluded.remaining, points=excluded.points, remark=excluded.remark',

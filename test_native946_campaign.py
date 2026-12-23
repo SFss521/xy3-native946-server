@@ -347,11 +347,11 @@ class CampaignTests(unittest.TestCase):
                 cost = level_up_cost(cap - 1, cap, cultivation={'rebirth': rebirth})
                 with self.p.transaction() as db:
                     db.execute('UPDATE cultivation_state SET rebirth=? WHERE character_id=?', (rebirth, self.p.cid))
-                    db.execute('UPDATE characters SET level=?,experience=? WHERE id=?', (cap - 1, 10000000, self.p.cid))
+                    db.execute('UPDATE characters SET level=?,experience=? WHERE id=?', (cap - 1, cost + 5000, self.p.cid))
                 self.assertEqual(self.g.auto_level(), 1)
                 self.assertTrue(self.send(748).startswith(message_id(98)))
                 saved = self.p.snapshot()
-                self.assertEqual((saved['level'], saved['experience']), (cap, 10000000 - cost))
+                self.assertEqual((saved['level'], saved['experience']), (cap, 5000))
                 self.assertEqual(current(saved)['chapter'], 'newbie')
 
     def test_review_chapter_award_requires_completed_group_and_remembers_each_claim(self):
@@ -791,6 +791,10 @@ class CultivationQuestTests(unittest.TestCase):
                 if key == '222374':
                     self.assertEqual(level_cap(saved), 180)
                     self.assertEqual((saved['level'], saved['experience']), (160, 20000))
+                    # 飞升 160→161 已按《大话3等级经验表》取值，先把经验补到一级的量。
+                    with self.p.transaction() as db:
+                        db.execute('UPDATE characters SET experience=? WHERE id=?',
+                                   (level_up_cost(160, 161, cultivation=saved) + 20000, self.p.cid))
                     self.send(748)
                     self.assertEqual(self.p.snapshot()['level'], 161)
 

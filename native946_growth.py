@@ -53,6 +53,15 @@ def guardian_growth(row):
     level,rebirth,fly=row['level'],row.get('rebirth',0),row.get('ascension',0)
     effective_level=max(level,100 if rebirth==1 else 120 if rebirth==2 else 0,
                         140 if fly==1 else 0)
+    if kind==13:
+        # 珍稀守护（官方 2024-08-28 公告）：0 级成长 1.2，满级叠完等级加成到 1.5，
+        # 之后每次进阶固定 +0.05，最高 2.0。它不能吃金柳露/龙骨，也不吃转生、飞升。
+        # 底子固定按 1.2 起算：老档里 `growth_base` 还是 1.0（1000）的，不迁数据
+        # 也要显示 1.5，而不是 1.3。超出 1.2 的部分才是进阶加出来的。
+        base=1200
+        rank=min(10*(effective_level//5),300)
+        extra=max(0,row['growth_base']-1200)
+        return min(base+rank+extra,2000)
     high_factor=40 if kind==3 else 27 if kind==5 else 19
     value=min(row['growth_base']+10*(effective_level//5)+50*fly,
               native['growr_max']+high_factor*row.get('high_growth',0))

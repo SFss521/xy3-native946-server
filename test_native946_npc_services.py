@@ -71,6 +71,14 @@ class NpcServiceTests(unittest.TestCase):
         self.assertEqual((session,close),(4002,1))
         self.assertEqual(self.game.dialog_actions,[1,2,3,4,5,6])
 
+    def test_npc_dialogue_opens_from_anywhere_in_scene(self):
+        """点 NPC 打开对话不再要求贴近站位。"""
+        self.approach(2001, 4002)
+        self.game.character.update(x=600, y=600)
+        chat, options, session, close = menu(self.send(1034, 4002))
+        self.assertEqual(options, ['五指山','傲来海滩','花果山','西市','宫城','乌斯藏'])
+        self.assertEqual((session, close), (4002, 1))
+
     def test_native_negative_one_cancel_closes_without_transport_or_option(self):
         self.approach(2001,4002);self.send(1034,4002);before=dict(self.game.character)
         self.assertEqual(mid(self.choose(4002,255)),1183)
@@ -92,7 +100,7 @@ class NpcServiceTests(unittest.TestCase):
                 scene = tier['targets'][0]['scene_id']
                 self.assertTrue(load_map(scene).walkable(*arrival))
                 self.approach(2001, 4198)
-                self.assertEqual(menu(self.send(1034, 4198)), ([('可传送：', 0)], options, 4198, 1))
+                self.assertEqual(menu(self.send(1034, 4198)), ([('可传送：', 4198)], options, 4198, 1))
                 replies = self.choose(4198, choice)
                 self.assertEqual([mid(p) for p in replies[:2]], [1183, 1606 if scene==2001 else 1597])
                 saved = self.characters.list(self.game.character['owner'])[0]
@@ -100,7 +108,7 @@ class NpcServiceTests(unittest.TestCase):
                 self.assertIsNone(self.send(1645, 4198, choice))
                 self.assertEqual(self.characters.list(self.game.character['owner'])[0], saved)
 
-    def test_qiguan_close_and_out_of_range_keep_position(self):
+    def test_qiguan_close_and_distance_free_route_request(self):
         for choice in (8, 255):
             self.approach(2001, 4198)
             self.send(1034, 4198)
@@ -112,9 +120,9 @@ class NpcServiceTests(unittest.TestCase):
             self.assertEqual(self.game.character, before)
             self.assertIsNone(self.choose(4198, 1))
         self.approach(2001, 4002)
-        before = dict(self.game.character)
-        self.assertEqual(mid(self.send(1645, 4198, 1)), 98)
-        self.assertEqual(self.game.character, before)
+        # 距离限制已取消：同场景内任意位置都能提交传送请求。
+        self.send(1645, 4198, 1)
+        self.assertEqual(self.game.character['map_id'], 2003)
 
     def test_stale_cancel_and_invalid_zero_cannot_select_first_option(self):
         self.approach(2001,4002);self.send(1034,4002)
@@ -134,7 +142,7 @@ class NpcServiceTests(unittest.TestCase):
                     _,options,session,close=menu(self.send(1034,nid))
                     self.assertTrue(options,(sid,nid,kind));self.assertEqual((session,close),(nid,1))
         self.assertEqual(set(counts),{'bank','pawnshop','medical','storage','medicine','merchant','gear_refinement',
-                                      'gear_bench','workshop','task_rules','cosmetic','shengzhu','school','nice_id',
+                                      'gear_bench','workshop','task_rules','cosmetic','shengzhu','school','zengzhi',
                                       'fobao','laoqiu'})
 
     def test_niceid_record_matches_original_table(self):
@@ -253,14 +261,12 @@ class NpcServiceTests(unittest.TestCase):
         s=Progression(self.path,'npc_owner',s['id']).snapshot()
         self.assertEqual((s['gold'],s['bank_balance']),(65,35))
 
-    def test_bank_wrong_operation_overdraft_expiry_distance_and_battle_do_not_write(self):
+    def test_bank_wrong_operation_overdraft_expiry_and_battle_do_not_write(self):
         self.money(100);self.open(2048,1280,1)
         for op,amount in [(2,1),(1,-1),(1,0),(1,101)]:self.assertEqual(mid(self.send(1350,op,amount)),98)
         self.assertIsNone(self.game.npc_service_session)
         self.open(2048,1280,1)
         self.game.npc_service_session['expires']=0
-        self.assertEqual(mid(self.send(1350,1,1)),98)
-        self.open(2048,1280,1);self.game.character.update(x=0,y=0)
         self.assertEqual(mid(self.send(1350,1,1)),98)
         self.open(2048,1280,1);self.game.battle={'phase':'input'}
         self.assertEqual(mid(self.send(1350,1,1)),98)
@@ -320,11 +326,10 @@ class NpcServiceTests(unittest.TestCase):
         self.assertEqual(s['hp'],min(s['hpmax'],501))
         self.assertFalse(any(i['id']==hp_item['id'] for i in s['items']))
 
-    def test_shop_rejects_spoofed_npc_items_amount_and_remote_purchase(self):
+    def test_shop_rejects_spoofed_npc_items_and_amount(self):
         self.money(100);self.open(2034,1271,1);before=self.rows()
         for args in [(1280,4000,1),(1271,6052,1),(1271,4000,501),(1271,4000,-1)]:
             self.assertEqual(mid(self.send(1716,*args)),98)
-        self.game.character.update(x=0,y=0);self.assertEqual(mid(self.send(1716,1271,4000,1)),98)
         self.assertEqual(self.rows(),before);self.assertEqual(self.game.progression.snapshot()['gold'],100)
 
     def test_partial_stack_changes_roll_back_if_purchase_needs_a_full_bag(self):

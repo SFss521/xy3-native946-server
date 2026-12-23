@@ -106,7 +106,7 @@ class SanjieWorkshopTests(TestCase):
         self.supply('护心镜', '领用普通升上品护心镜指引')
         self.supply('腰带', '领用上品升精致腰带指引')
 
-        expected = ('#W【等级需求】110', '#W【敏捷需求】139', '#Y防御+178 #Y敏捷+7', '#c808080[2]根骨+29', '【本机规则】')
+        expected = ('#W【等级需求】110', '#W【敏捷需求】139', '#Y防御+178 #Y敏捷+7', '#c808080[2]根骨+29', '【制作说明】')
         quote = self.quote(11942)
         self.assertTrue(all(term in quote for term in expected))
         self.assertIn('【品相】上品', quote)

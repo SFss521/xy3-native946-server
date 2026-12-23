@@ -99,4 +99,31 @@ class InventoryButtonTests(unittest.TestCase):
         self.send(g,799,1);self.assertEqual(g.progression.snapshot()['items'],before)
         self.assertEqual(mid(g.receive(3758,MessageReader(number(999999)+b'\0'))),98)
 
+    def test_regular_item_without_plan_omits_jing_plan_index(self):
+        """没有经脉/属性方案的普通物品不下发 JingPlanIndex，tooltip 才不会显示金色切换图标。
+
+        客户端 Lua 把数值 0 当真值：旧实现给所有物品下发 JingPlanIndex=0，导致每件
+        装备/道具的提示框标题旁都错误显示「方案切换」双箭头按钮（用户实测全带）。
+        """
+        from native946_lua_values import table
+        g=self.game()
+        p=g.receive(3758,MessageReader(number(1)+b'\1'+string_field('JingPlanIndex')))
+        self.assertEqual(mid(p),3756)
+        reader=MessageReader(p[3:])
+        self.assertEqual(reader.integer(),1)
+        payload=table(reader.string().decode('gb18030'))
+        self.assertNotIn('JingPlanIndex',payload)
+
+        # 真有双方案/激活方案的神器仍下发 JingPlanIndex，切换图标与功能保留。
+        g2=self.game()
+        with g2.progression.transaction() as db:
+            db.executemany('INSERT OR REPLACE INTO native_equipment_attribute_sets VALUES(?,?,?,?)',
+                           [(1,g2.progression.cid,1,'{}'),(1,g2.progression.cid,2,'{}')])
+            db.execute('INSERT OR REPLACE INTO native_equipment_active_attributes VALUES(?,?,?)',
+                       (1,g2.progression.cid,1))
+        p2=g2.receive(3758,MessageReader(number(1)+b'\1'+string_field('JingPlanIndex')))
+        self.assertEqual(mid(p2),3756)
+        r2=MessageReader(p2[3:]);r2.integer()
+        self.assertEqual(table(r2.string().decode('gb18030'))['JingPlanIndex'],1)
+
 if __name__=='__main__':unittest.main()

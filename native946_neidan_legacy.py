@@ -16,6 +16,31 @@ ACTIVE = set(SACRIFICE) | set(SPELLS)
 TEST_KIT_KINDS = (211,212,213,214,231,233,235)
 
 
+def ensure_kinds(db, cid):
+    """旧内丹物品统一是 6052「内丹」，具体种类只写在 legacy_neidan_items 里。
+
+    历史发放（GM/任务/商城）只插了 inventory 行，没写种类：客户端物品名只剩
+    「内丹」，右键报「这枚内丹的数值尚未接通」，内丹页也看不到「浩然正气」
+    「隔山打牛」这些具体内丹。这里按尚未使用的种类依次给它们补上 kind。
+    """
+    row = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='legacy_neidan_items'").fetchone()
+    if row is None:
+        return 0
+    missing = [r[0] for r in db.execute(
+        'SELECT i.id FROM inventory i LEFT JOIN legacy_neidan_items n ON n.item_id=i.id '
+        'WHERE i.character_id=? AND i.type=6052 AND n.item_id IS NULL ORDER BY i.id', (cid,))]
+    if not missing:
+        return 0
+    used = {r[0] for r in db.execute(
+        'SELECT n.kind FROM legacy_neidan_items n JOIN inventory i ON i.id=n.item_id '
+        'WHERE i.character_id=?', (cid,))}
+    order = [kind for kind in KINDS if kind not in used] or list(KINDS)
+    for index, item_id in enumerate(missing):
+        db.execute('INSERT INTO legacy_neidan_items(item_id,kind,level,rebirth,experience,expnext,energy) '
+                   'VALUES(?,?,0,0,0,40,6000)', (item_id, order[index % len(order)]))
+    return len(missing)
+
+
 def schema(db):
     db.executescript('''
       CREATE TABLE IF NOT EXISTS legacy_neidan (
@@ -192,6 +217,29 @@ def raw_list(db,sid):
     return [dict(r) for r in db.execute('SELECT * FROM legacy_neidan WHERE summon_id=? ORDER BY kind',(sid,))]
 
 
+def neidan_eff_packet(db,summon_id,fighter_id):
+    """2155 c_neidan_eff：守护战斗入场时在脚下挂内丹光环（原生特效）。
+
+    客户端链路（bin_source@Fighter.add_neidan / WarProcessor.do_neidan_eff）：
+    收到 2155 后对每个 {key=种类, value=阶段} 查 INFO_NEIDAN_RESOURCE_ID
+    （infos.wdf info_neidan_resource_id.lua，17 种 kind 全覆盖）取资源号，
+    画 status/%04d/1210.tcp 动画并按 OBJECT_Z_EDGE+1000 压在脚下。
+    - value 1..4 = 内丹转生次数 0..3：官方规则「每种光环根据内丹的转生次数
+      也会有不同的变化」（xy3.17173.com 守护系统全介绍，与官网一致）。
+    - 天/人/魔/修罗四界各一组造型，客户端拿到多颗内丹后每回合自动轮换光环，
+      这也是官方描述的「守护在每回合将变换内丹的光环」，不是异常。
+    - 只在战斗入场发一次：add_neidan 不清理旧动画，战斗中重发会叠加。
+    """
+    rows=db.execute('SELECT kind,rebirth FROM legacy_neidan WHERE summon_id=? ORDER BY kind',(summon_id,)).fetchall()
+    if not rows:
+        return None
+    pairs=[{'key':int(r['kind']),'value':int(r['rebirth'])+1} for r in rows
+           if int(r['kind']) in KINDS]
+    if not pairs:
+        return None
+    return packet(2155,['number',('array','pair_number')],[fighter_id,pairs])
+
+
 def after_drop(row):
     """Apply the level penalty without blocking or deleting remaining XP.
 
@@ -262,6 +310,7 @@ class LegacyNeidan:
         from native946_mall_bags import pages
         from native946_inventory_locks import require_unlocked
         with self.p.transaction() as db:
+            ensure_kinds(db,self.p.cid)
             pet=self.owned(db,sid)
             item=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',(item_id,self.p.cid)).fetchone()
             if item is None or item['page'] not in pages(db,self.p.cid):

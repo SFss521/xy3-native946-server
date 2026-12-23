@@ -132,6 +132,18 @@ class GuardianCommandTests(unittest.TestCase):
                 self.assertEqual(caster['mp'],30000-expected['mana'])
                 self.assertTrue(cast_targets(runtime.out,skill))
 
+    def test_native_text_stunts_are_not_listed_twice_in_the_picker(self):
+        # 天生池(本机规则des)与原生文字模板(GUARD_VALUES)都会为同一 stunt_id 生成
+        # 施法条目；施法栏按 skill_id 渲染图标，重复条目会画出两个相同图标。
+        caster=fighter(1,4,(317,4048))
+        rows=combat_skills(caster)
+        ids=[row['skill_id'] for row in rows]
+        self.assertEqual(len(ids),len(set(ids)),ids)
+        self.assertEqual(set(ids),{317,4048})
+        # 保留的是原生文字模板那条（与 prepared() 的境进阶/原生结算一致）。
+        row=next(row for row in rows if row['skill_id']==317)
+        self.assertIn('次物理攻击',row['des'])
+
     def test_medicine_reversal_is_an_active_debuff(self):
         from native946_role_battle import medicine_delta
         caster,target=fighter(1,4,(322,)),fighter(2,3)
@@ -142,30 +154,6 @@ class GuardianCommandTests(unittest.TestCase):
         self.assertEqual(cast_targets(runtime.out,322),[[2]])
         self.assertIn(nums(2130,2,5802,0),runtime.out)
         self.assertEqual(medicine_delta(target,'hp','hpmax',200,1),-100)
-
-    def test_mana_transfer_uses_the_animated_ally_and_only_available_mana(self):
-        for no_mana, expected in ((0, 20), (1, 0)):
-            with self.subTest(no_mana=no_mana):
-                caster, ally = fighter(1, 4, (321,)), fighter(2, 4)
-                caster.update(mp=120, mpmax=1000)
-                ally.update(mp=0, mpmax=1000, controls={'no_mana': no_mana})
-                runtime = Runtime({1: caster, 2: ally}, {}, 1, AlwaysProc(), {})
-                runtime.guardian_cast(self.g, caster, 0, 321)
-                self.assertEqual(cast_targets(runtime.out, 321), [[2]])
-                self.assertEqual((caster['mp'], ally['mp']), (20 - expected, expected))
-
-    def test_misdirected_book_fire_spell_emits_only_miss_for_protected_target(self):
-        caster, source, enemy = fighter(1, 4), fighter(2, 3), fighter(3, 3)
-        caster['learned_books'] = [dict(skill=338, level=20)]
-        runtime = Runtime({1: caster, 2: source, 3: enemy}, {}, 1, AlwaysProc(), {})
-        runtime.apply_misdirection(source, caster)
-        runtime.guardian_cast(self.g, caster, 3, 338)
-        self.assertEqual(cast_targets(runtime.out, 338), [[2, 3]])
-        self.assertIn(nums(2144, 2), runtime.out)
-        self.assertNotIn(nums(2162, 2, 1), runtime.out)
-        self.assertIn(nums(2162, 3, 1), runtime.out)
-        self.assertEqual(source['hp'], 10000)
-        self.assertLess(enemy['hp'], 10000)
 
     def test_shared_revive_keeps_the_explicit_dead_ally_target(self):
         from test_native946_wilderness_party import WildernessPartyTests

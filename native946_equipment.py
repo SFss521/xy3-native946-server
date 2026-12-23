@@ -27,8 +27,12 @@ CRAFTING_F1_PERCENT = frozenset(
     for profile in group['directions'].values() for row in profile['rows'] for choice in row if 'divisor' in choice
 )
 CBG_GEAR = json.loads(Path(__file__).with_name('native946_fairy_cbg.json').read_text('utf8'))
+_fairy_grades_path = Path(__file__).with_name('native946_fairy_grades.json')
+FAIRY_GRADES = (json.loads(_fairy_grades_path.read_text('utf8'))
+                if _fairy_grades_path.exists() else {'fairy': {}, 'items': {}})
 COMPLETION['items'].update(VERIFIED_GEAR['items'])
 COMPLETION['items'].update(CBG_GEAR['items'])
+COMPLETION['items'].update(FAIRY_GRADES['items'])
 from native946_fairy_catalog import ITEMS as FAIRY_ITEMS, MATERIALS as FAIRY_MATERIALS, bases as fairy_bases
 for _kind,_meta in FAIRY_MATERIALS.items():
     COMPLETION['items'].setdefault(_kind,_meta)
@@ -36,6 +40,7 @@ for _kind,_item in FAIRY_ITEMS.items():
     COMPLETION['items'].setdefault(_kind,_item['meta'])
 COMPLETION['ring_variants'] = VERIFIED_GEAR['ring_variants']
 DIVINE_RING_TYPES = frozenset((*COMPLETION['ring'].values(), *map(int, COMPLETION['ring_variants'])))
+SHENBING_HELP = COMPLETION.get('shenbing_help', {})
 FAIRY_BASE = VERIFIED_GEAR['fairy']
 FAIRY_PROFILES = fairy_bases(FAIRY_BASE,CBG_GEAR['fairy'],DATA['rare_equipment'])
 FAIRY_BASE_BY_HELP = {row['help_id']: row for row in FAIRY_BASE.values()}
@@ -51,16 +56,21 @@ ALIASES={'增加攻击':'攻击','增加气血':'最大气血','增加法力':'�
          '加强中毒几率':'加强中毒','加强蛊术伤害':'加强蛊术',
          '每回合回血':'回合回血','每回合回法':'回合回法','每回合自动回血':'回合回血','每回合自动回法':'回合回法',
          '物理反震几率':'反震率','物理反震程度':'反震程度','忽视抗混乱':'忽视抗混',
-         '忽视抗封印':'忽视抗封','忽视抗昏睡':'忽视抗睡',
+'忽视抗封印':'忽视抗封','忽视抗昏睡':'忽视抗睡',
+         '加强毒':'加强毒伤害',
          **{f'加强{label}法伤害':f'加强{label}法' for label in '风雷水火'}}
 ACCESSORY_ALIASES = {'气血':'最大气血','法力':'最大法力',
                      '降低物理伤害':'物理减伤','降低仙法伤害':'仙法减伤'}
 ACCESSORY_RESISTS = {'抗隔山':'ReGeshan','抗解体':'ReJieti',
                      '抗分光':'ReFenguang','抗青面':'ReQingmian'}
 FLAT_SECONDARY.update({'抗风法':'ReWind','抗火法':'ReFire','抗水法':'ReWater','抗雷法':'ReThunder'})
-FLAT_SECONDARY.update({'回合回血':'EquipHpRegen','回合法力':'EquipMpRegen','回合回法':'EquipMpRegen',
-                       '抗毒伤害':'EquipRePoisonDamage','抗浩然':'ReHaoran','抗天涯':'ReTianya',
+FLAT_SECONDARY.update({'法术连击次数':'SpellDoubleCount','仙法连击次数':'SpellDoubleCount',
+                       '回合回血':'EquipHpRegen','回合法力':'EquipMpRegen','回合回法':'EquipMpRegen',
+                       '抗毒伤害':'EquipRePoisonDamage','抗浩然':'ReHaoran',
                        '抗小楼':'ReXiaolou','混乱反震伤害':'DisorderReactDegree',
+                       # 绝世神器鉴定属性里的固定值词条（经典版 CBG 样本出现过的名称）。
+                       '抗解体':'ReJieti','每回合自动回气血上限':'EquipHpLimitRegen',
+                       '每回合自动回法力上限':'EquipMpLimitRegen','加强水上限':'EquipWaterHpLimit',
                        '仙法抗性':'EquipElementResist','加强仙法伤害':'EquipElementDamage'})
 PERCENT={'抗昏睡':'ReFaint','抗混乱':'ReDisorder','抗中毒':'RePoison','抗封印':'ReSeal',
          '抗火':'ReFire','抗风':'ReWind','抗水':'ReWater','抗雷':'ReThunder',
@@ -69,6 +79,8 @@ PERCENT={'抗昏睡':'ReFaint','抗混乱':'ReDisorder','抗中毒':'RePoison','
          '加强昏睡':'AddFaint','加强混乱':'AddDisorder','加强封印':'AddSeal','加强蛊术':'AddGushu',
          '加强中毒':'EquipPoisonHit','加强毒伤害':'EquipPoisonDamage','加强消融':'AddXiaorongRate',
          '加强再生':'XQAddCureHpP','加强震慑':'RoleLineupShock','抗震慑':'ReMpAbsorb','魔影神力':'RoleShadowPower',
+         '法术连击率':'SpellDoubleRate','仙法连击率':'SpellDoubleRate',
+         '法术躲闪':'SpellDodge','免疫一切伤害和法术':'GMImmune',
          '加强加攻':'RoleLineupAttackBuff','加强加防':'RoleLineupGuardBuff','加强加速':'RoleLineupSpeedBuff',
          '反震率':'EquipReflectChance','反震程度':'EquipReflectPower','仙法减伤':'ImmAbsorbDegree','物理减伤':'PhyAbsorbDegree',
          '火法反击几率':'DudsFireFanji','雷法反击几率':'DudsThunderFanji','风法反击几率':'DudsWindFanji',
@@ -103,12 +115,59 @@ SANJIE_PERCENT = {
     '附加风法攻击几率': 'SubWindRate',
 }
 
+# 官服 tooltip 显示规范（2026-12-18，按 8 张官服截图与 CBG equip_desc 真值统一）。
+# 属性加成行是「名称+数值」空格分隔、无【】方括号、数值带 +（负数带 -），
+# 百分比数值保留 1 位小数并带 %；抗混乱/抗封印/抗昏睡/抗中毒几率/加强消融
+# 等虽然在属性系统里是百分制，官服显示时不带 % 号。
+STAT_LABELS = {'连击率':'连击几率', '反击率':'反击几率', '致命率':'致命几率', '狂暴率':'狂暴几率',
+               '抗中毒':'抗中毒几率', **{f'抗{element}':f'抗{element}法' for element in '风雷水火'}}
+STATS_WITHOUT_PERCENT_SIGN = frozenset(
+    {'抗混乱', '抗封印', '抗昏睡', '抗中毒几率', '加强消融'})
+
+
+def stat_value(name, value, is_percent):
+    """官服单个属性数值：百分比 +N.N%，其余 +N（整数不带小数点）。"""
+    if is_percent and STAT_LABELS.get(name, name) not in STATS_WITHOUT_PERCENT_SIGN:
+        return f'{value:+.1f}%'
+    return f'{value:+g}'
+
+
+def stat_label_value(name, value, is_percent):
+    """官服属性词条（名称+数值），如 攻击+850 / 狂暴几率+13.0% / 抗混乱+13。"""
+    return STAT_LABELS.get(name, name) + stat_value(name, value, is_percent)
+
 
 def crown_stats(kind, grade):
-    help_id, role = CROWN_HELP[kind]
-    requirements = {'kind': '神兵', 'native_help': help_id, 'level': 30, 'rebirth': 0, '力量': 22 * grade}
-    properties = {'防御': 150 * grade, '抗混乱': 2 * grade, '抗封印': 2 * grade,
-                  '反震率': 8 * grade, '反震程度': 8 * grade}
+    info = SHENBING_HELP.get(str(kind))
+    if info is None and kind in CROWN_HELP:
+        help_id, role = CROWN_HELP[kind]
+        requirements = {'kind': '神兵', 'native_help': help_id, 'level': 30, 'rebirth': 0, '力量': 22 * grade}
+        properties = {'防御': 150 * grade, '抗混乱': 2 * grade, '抗封印': 2 * grade,
+                      '反震率': 8 * grade, '反震程度': 8 * grade}
+        return role, requirements, properties
+    if info is None:
+        raise KeyError(f'no crown stats for {kind}')
+    category = info['category']
+    help_id = info.get('help_id')
+    role = info['role']
+    need_str = info.get('need_str', 0)
+    if category == 'shengwu':
+        requirements = {'kind': '圣武', 'native_help': help_id, 'level': 30, 'rebirth': 0}
+        if need_str:
+            requirements['力量'] = need_str
+        properties = {ALIASES.get(a['name'], a['name']): a['value'] for a in info['attrs']}
+    elif category == 'cbg':
+        requirements = {'kind': '神兵', 'native_help': help_id, 'level': 30, 'rebirth': 0}
+        if need_str:
+            requirements['力量'] = need_str * grade
+        base_lvl = info.get('cbg_level', 1)
+        properties = {ALIASES.get(a['name'], a['name']): (a['value'] / base_lvl) * grade
+                      for a in info['attrs']}
+    else:
+        requirements = {'kind': '神兵', 'native_help': help_id, 'level': 30, 'rebirth': 0}
+        if need_str:
+            requirements['力量'] = need_str * grade
+        properties = {ALIASES.get(a['name'], a['name']): a['coef'] * grade for a in info['attrs']}
     return role, requirements, properties
 
 
@@ -132,10 +191,14 @@ def schema(db):
         db.execute("ALTER TABLE native_craft_orders ADD COLUMN result TEXT NOT NULL DEFAULT '{}'")
     from native946_shangyu import migrate_saved_pendants
     migrate_saved_pendants(db)
+    from native946_jueshi import schema as jueshi_schema
+    jueshi_schema(db)
 
 
 def fairy_base(kind, grade, slot):
-    base = FAIRY_PROFILES.get(str(kind))
+    base = (FAIRY_PROFILES.get(str(kind)) or FAIRY_BASE.get(str(kind))
+            or CBG_GEAR['fairy'].get(str(kind))
+            or FAIRY_GRADES['fairy'].get(str(kind)))
     if base and (base['grade'], base['slot']) == (grade, slot):
         return base
     return None
@@ -164,6 +227,7 @@ def fairy_profile(requirements):
     if requirements.get('kind') == '仙器':
         return (FAIRY_BASE_BY_HELP.get(requirements.get('native_help'))
                 or CBG_GEAR['fairy'].get(str(requirements.get('cbg_fairy_type')))
+                or FAIRY_GRADES['fairy'].get(str(requirements.get('cbg_fairy_type')))
                 or FAIRY_PROFILES.get(str(requirements.get('realm_fairy_type'))))
     return None
 
@@ -188,6 +252,56 @@ def records(db,cid):
                 if profile.get('reference_id') == value['reference_id'] and 'sanjie_suit' in profile:
                     need['sanjie_suit'] = profile['sanjie_suit']
         # Old saves keep their refinement, durability and wear conditions.
+        if value['requirements'].get('kind') == '绝世神器':
+            # 悬浮【神器技能】段由服务端下发（官服 CBG equip_desc 同段：
+            # `#cFF00FF【神器技能】` + 每行「技能名[等级]」）。
+            # 进阶开启的技能位由服务端自动领悟，这里补上还没写库的那些位（等级 0），
+            # 保证不进技能页也能在悬浮里看到全部技能。
+            import sqlite3
+
+            import native946_jueshi as jueshi
+            try:
+                stored = [dict(row) for row in jueshi.skill_rows(db, value['item_id'])]
+            except sqlite3.OperationalError:
+                stored = []
+            try:
+                reference = str(value['reference_id'])
+                catalog = jueshi.skill_catalog(reference)
+                positions = {int(skill): position for position, skill in catalog}
+                # 旧存档把「自身技能」写在 0 号槽，这里按目录重新落位，显示与技能页一致。
+                rows = {positions.get(int(row['skill_id']), int(row['slot']) + 1) - 1: row
+                        for row in stored}
+                for row in rows.values():
+                    native = jueshi._native_skill(int(row['skill_id'])).get('name')
+                    if native:
+                        row['name'] = native
+                rows = {key: row for key, row in rows.items() if 0 <= key < 3}
+                advance = jueshi.advance_of(reference, value['properties'])
+                unlocked = jueshi.skill_slots(advance)['total']
+                for position, skill_id in catalog:
+                    if position > unlocked or (position - 1) in rows:
+                        continue
+                    rows[position - 1] = dict(slot=position - 1, skill_id=skill_id, grade=0,
+                                              name=(jueshi._native_skill(skill_id).get('name')
+                                                    or '神器技能'))
+            except (KeyError, ValueError):
+                rows = {int(row['slot']): row for row in stored}
+            # 悬浮与技能页(2529)三格展示保持一致：中间格跟随当前激活技能
+            # （用户 2026-12-22 11:33 反馈：背包悬浮的神器技能没跟随打造/更换而替换，
+            #  仍显示旧固本——打造的技能排在 slot>=3，上面按目录落位时被 0..2 过滤丢弃）。
+            try:
+                # records() 可能跑在只读事务里（悬浮快照），只读查询 active_slot，
+                # 没有状态行时默认 0；不能调会建行的 _state()。
+                state_row = db.execute('SELECT active_slot FROM native_jueshi_state '
+                                       'WHERE item_id=?', (value['item_id'],)).fetchone()
+                active_slot = int(state_row['active_slot']) if state_row is not None else 0
+                known = {int(row['skill_id']) for row in rows.values()}
+                extra = [dict(row) for row in stored
+                         if int(row['skill_id']) not in known]   # 打造/更换出的技能行
+                display = jueshi.skill_display_rows(list(rows.values()) + extra, active_slot)
+                value['skills'] = [dict(row) for row in display if row is not None]
+            except (KeyError, ValueError, TypeError):
+                value['skills'] = [rows[key] for key in sorted(rows)]
         if value['requirements'].get('kind') == '仙器':
             base = fairy_base(kind, value['grade'], value['slot'])
             if base:
@@ -283,8 +397,10 @@ def profile_requirements(profile):
 def persist(db,cid,item_id,profile,properties):
     requirements=profile_requirements(profile)
     role=profile['role']
-    if (profile.get('kind') == '神兵' and profile['reference_id'] in CROWN_HELP
-            and profile['slot'] == 1 and 1 <= profile['grade'] <= 5):
+    if (profile.get('kind') == '神兵'
+            and (str(profile['reference_id']) in SHENBING_HELP or profile['reference_id'] in CROWN_HELP)
+            and profile['reference_id'] not in DIVINE_RING_TYPES
+            and 1 <= profile['grade'] <= 5):
         role,requirements,properties=crown_stats(profile['reference_id'],profile['grade'])
     if profile.get('kind') == '仙器':
         item = db.execute('SELECT type FROM inventory WHERE id=? AND character_id=?', (item_id, cid)).fetchone()
@@ -346,6 +462,9 @@ def bonuses(items,instances,page=1,*,sockets=None):
     for item_id, instance in worn:
         values=list(instance['properties'].items())
         requirements=instance.get('requirements', {})
+        if requirements.get('kind') == '绝世神器':
+            # 鉴定属性存在 requirements 里（悬浮【鉴定属性】与战斗加成共用同一份数据）。
+            values.extend((requirements.get('appraisal_properties') or {}).items())
         if 'accessory_percent' in requirements:
             accessory_values = []
             for name, value in values:
@@ -379,8 +498,11 @@ def bonuses(items,instances,page=1,*,sockets=None):
     return core,{key:round(value) for key,value in direct.items()},percent
 
 
-def validate_wear(snapshot,item,slot,*,page=None):
-    issue = next(wear_issues(snapshot, snapshot['equipment'].get(item['id']), slot, page=page), None)
+def validate_wear(snapshot,item,slot,*,page=None,instance=None):
+    # instance 用来校验「还在背包里、准备穿上的实例装备」：snapshot['equipment']
+    # 只有已经穿戴的物品，背包装备取不到实例就会被误判成部位不匹配。
+    worn = instance if instance is not None else snapshot['equipment'].get(item['id'])
+    issue = next(wear_issues(snapshot, worn, slot, page=page), None)
     if issue:
         raise ValueError(issue[1])
 
@@ -391,10 +513,17 @@ def wear_issues(snapshot, instance, slot, *, page=None):
         return
     from native946_characters import ROLES
     role=ROLES[str(snapshot['role_id'])]['name']
-    role_tags=set(instance['role'].replace('、',',').split(','))
+    role_tags={tag.strip() for tag in str(instance.get('role') or '').replace('、',',').split(',')}
+    sex=snapshot.get('sex')
+    gender='男' if sex==1 else '女' if sex==2 else None
     race=ROLES[str(snapshot['role_id'])]['race']
     race_name={1:'人族',2:'妖族',3:'仙族',7:'巫族'}.get(race)
-    if not role_tags.intersection((role,'男' if snapshot['sex']==1 else '女',race_name,'通用','全部','')):
+    # 性别是硬条件：角色标签同时含「男/女」和种族/角色名时，也不能用种族标签
+    # 绕过性别限制（如女性人族角色不能穿「男,人族」装备）。
+    if role_tags & {'男','女'} and gender not in role_tags:
+        yield 'role', '装备角色要求不匹配。'
+        return
+    if not role_tags.intersection((role,gender,race_name,'通用','全部','')):
         yield 'role', '装备角色要求不匹配。'
     need=instance['requirements']
     if need.get('accessory_wear_pending'):
@@ -423,45 +552,223 @@ def wear_issues(snapshot, instance, slot, *, page=None):
         yield 'balanced', '均衡装备需要两项基础能力达到'+str(need['balanced'])+'。'
 
 
+def release_role_mismatches(db, progression):
+    """登录时清理旧数据：装备页上角色/性别不符的装备移回已开启背包。
+
+    旧版 GM 工具把装备直接写进装备页 1/3/4，绕过了穿戴校验（女角色穿男装）。
+    返回被移回背包的件数；背包满时保留原位不阻断登录。
+    """
+    from native946_characters import ROLES
+    from native946_inventory import EQUIP_PAGES
+    from native946_mall_bags import pages
+    cid = progression.cid
+    row = db.execute('SELECT role_id,sex FROM characters WHERE id=?', (cid,)).fetchone()
+    if row is None:
+        return 0
+    role = ROLES[str(row['role_id'])]['name']
+    sex = row['sex']
+    gender = '男' if sex == 1 else '女' if sex == 2 else None
+    race_name = {1: '人族', 2: '妖族', 3: '仙族', 7: '巫族'}.get(ROLES[str(row['role_id'])]['race'])
+    allowed = {role, race_name, '通用', '全部', ''}
+    if gender:
+        allowed.add(gender)
+    rows = db.execute(
+        'SELECT i.id,i.page,i.slot,e.role FROM inventory i '
+        'JOIN native_equipment e ON e.item_id=i.id AND e.character_id=i.character_id '
+        'WHERE i.character_id=? AND i.page IN (?,?,?) ORDER BY i.page,i.slot',
+        (cid, *EQUIP_PAGES)).fetchall()
+    if not rows:
+        return 0
+    occupied = {(r['page'], r['slot']) for r in db.execute(
+        'SELECT page,slot FROM inventory WHERE character_id=?', (cid,)).fetchall()}
+    bag = pages(db, cid)
+    moved = 0
+    for item in rows:
+        tags = {tag.strip() for tag in str(item['role'] or '').replace('、', ',').split(',')}
+        if tags & {'男', '女'} and gender not in tags:
+            invalid = True
+        else:
+            invalid = not tags.intersection(allowed)
+        if not invalid:
+            continue
+        position = next(((page, slot) for page in bag for slot in range(1, 25)
+                         if (page, slot) not in occupied), None)
+        if position is None:
+            continue
+        db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?', (position[0], position[1], item['id']))
+        occupied.add(position)
+        moved += 1
+    return moved
+
+
+# 官服 meta 标签顺序中的属性需求标签：力量/根骨/灵性/敏捷 → 【力量需求】等。
+_REQUIREMENT_META_ORDER = ('力量', '根骨', '灵性', '敏捷')
+
+
 def property_lines(properties, percent):
-    return [f"【{name}】{value}{'%' if name in percent else ''}" for name,value in properties.items()]
+    """官服属性行：每个属性为「名称+数值」（无【】、带 +），保持调用方一处一行。"""
+    return [stat_label_value(name, value, name in percent) for name, value in properties.items()]
+
+
+def _attributes_line(properties, percent, *, color='#Y'):
+    """官服属性加成整行：#Y攻击+850 狂暴几率+13.0%#n（空格分隔、无【】、带 +）。"""
+    if not properties:
+        return ''
+    return color + ' '.join(stat_label_value(name, value, name in percent)
+                            for name, value in properties.items()) + '#n'
+
+
+def _level_requirement(need):
+    """官服【等级需求】：封圣/飞升前缀保留，末尾不带「级」字。"""
+    if not need.get('level'):
+        return ''
+    stage = '封圣' if need.get('sanctification') else '飞升' if need.get('ascension') else ''
+    return f"{stage}{need['level']}"
+
+
+# 绝世神器属性名即官服显示名，不套用作坊/仙器的 STAT_LABELS 映射与 PERCENT 集合；
+# 只有几率类按百分比显示（官服春秋戟：狂暴几率+3%），其余为整数（抗中毒+4、加强混乱+3）。
+JUESHI_PERCENT = frozenset({'狂暴几率', '致命几率', '连击几率', '反击几率', '狂暴率', '致命率',
+                            '连击率', '反击率'})
+
+
+def _durability_text(instance):
+    """官服耐久显示：当前/上限，万位以上加千分位（如 1000/1,000,000）。"""
+    durability = instance.get('durability')
+    if durability is None:
+        return None
+    def _fmt(n):
+        if isinstance(n, float) and n.is_integer():
+            n = int(n)
+        return f'{n:,}' if isinstance(n, int) and n >= 10000 else f'{n:g}' if isinstance(n, float) else str(n)
+    maximum = instance.get('max_durability')
+    return f'{_fmt(durability)}/{_fmt(maximum)}' if maximum else _fmt(durability)
+
+
+def _stat_entry(name, value, percent, *, percent_decimal=True, jueshi=False):
+    """单个属性词条，绝世神器用整数百分比，其余沿用官服一位小数规则。"""
+    if jueshi:
+        label, is_pct = name, name in JUESHI_PERCENT
+    else:
+        label = STAT_LABELS.get(name, name)
+        is_pct = (name in percent or ALIASES.get(name, name) in PERCENT)
+    if is_pct and label not in STATS_WITHOUT_PERCENT_SIGN:
+        return label + (f'{value:+.1f}%' if percent_decimal else f'{value:+g}%')
+    return label + f'{value:+g}'
+
+
+def jueshi_description(instance):
+    """绝世神器专用实例段，按官服春秋戟截图 1:1 的上下顺序与字体配色。
+
+    顺序：等级 →（额外需求：飞升/封圣）→ 等级需求 → X需求
+          →【基本属性】(黄标题+黄属性) →【鉴定属性】(绿标题+绿属性)。
+    颜色：meta 行白 #W；【基本属性】标题与属性黄 #Y；【鉴定属性】标题与属性绿 #G。
+    绝世神器没有【耐久】行，飞升单独成【额外需求】行而不并入【等级需求】；
+    百分比按官服整数显示（如 狂暴几率+3%），与作坊/仙器的 +6.0% 区分。
+    本服鉴定系统尚未开放，【鉴定属性】段仅在实例带有鉴定数据时显示。
+    """
+    need = instance['requirements']
+    properties = instance['properties']
+    percent = need.get('accessory_percent', PERCENT)
+
+    lines = [f"#W【等级】{instance['grade']}"]
+    if need.get('ascension'):
+        lines.append('#W【额外需求】飞升')
+    elif need.get('sanctification'):
+        lines.append('#W【额外需求】封圣')
+    if need.get('level'):
+        lines.append(f"#W【等级需求】{need['level']}")
+    if need.get('kind') == '绝世神器':
+        # 官服悬浮在「等级需求」下一行按进阶等级显示金色★（+1 一颗，依次类推）；
+        # 进阶等级由属性反推（属性 = base + step*advance），不另存字段。
+        import native946_jueshi as jueshi
+        stars = jueshi.advance_of(str(instance.get('reference_id', '')), properties)
+        if stars:
+            # 官服原始 equip_desc（CBG raw-kind30 样本）在「等级需求」下一行是
+            # #e972 内嵌图标，+1 一个，不是字体字符；#e972 由客户端贴图渲染成金色六角星。
+            lines.append('#e972' * stars + '#r')
+    for name in _REQUIREMENT_META_ORDER:
+        if need.get(name, 0):
+            lines.append(f'#W【{name}需求】{need[name]}')
+
+    if properties:
+        lines.append('#Y【基本属性】#n')
+        for name, value in properties.items():
+            lines.append('#Y' + _stat_entry(name, value, percent, percent_decimal=False, jueshi=True) + '#n')
+
+    appraisal = need.get('appraisal_properties') or need.get('鉴定属性') or instance.get('appraisal')
+    if appraisal:
+        lines.append('#G【鉴定属性】#n')
+        for name, value in appraisal.items():
+            lines.append('#G' + _stat_entry(name, value, percent, percent_decimal=False, jueshi=True) + '#n')
+    # 【神器技能】段：官服 CBG equip_desc 原文标题色 #cFF00FF，技能行同为品红
+    # （用户 2026-12-19 官服悬浮取色：#FF00FF，不是浅蓝）；还有技能位没开启时红字提示进阶+1。
+    import native946_jueshi as jueshi
+    reference = str(instance.get('reference_id', ''))
+    skills = instance.get('skills') or []
+    lines.append('#cFF00FF【神器技能】#n')
+    for row in skills:
+        lines.append(f'#cFF00FF{row["name"]}[{row["grade"]}]#n')
+    advance = jueshi.advance_of(reference, properties)
+    try:
+        pending = advance < len(jueshi.skill_catalog(reference))
+    except (KeyError, ValueError):
+        pending = False
+    if not skills or pending:
+        name = (jueshi.ITEMS.get(reference) or {}).get('name', '神器')
+        lines.append(f'#R{name}进阶+1后可领取新技能#n')
+    return '#r'.join(lines)
 
 
 def description(instance):
-    need=instance['requirements']
-    if instance.get('rule_version') == CRAFTING_SAMPLES['version']:
-        lines = [f"【等级】{instance['grade']}", f"【等级要求】{need['level']}"]
-        lines.extend(f"【{name}需求】{need[name]}" for name in CORE if need.get(name))
-        properties = ' '.join(f"{name}+{value}{'%' if name == '加强震慑' else ''}"
-                              for name, value in instance['properties'].items())
-        lines.append('#Y' + properties + '#n')
-        return '#r'.join(lines)
-    lines=['【装备等级】'+str(instance['grade']),'【装备角色】'+instance['role']]
+    """普通/作坊/神兵/仙器装备的实例属性段，格式按官服 tooltip 统一。
+
+    静态描述（【种类】/【装备角色】/【套装】/【不可交易】等）由物品表 desc
+    提供；这里只追加官服的实例段：坊间提示、meta 行、属性加成行。
+    """
+    need = instance['requirements']
+    if need.get('kind') == '绝世神器':
+        return jueshi_description(instance)
+    properties = instance['properties']
     percent = need.get('accessory_percent', (fairy_profile(need) or {}).get('percent', ()))
     if instance.get('rule_version') == CRAFTING_F1['version']:
         percent = CRAFTING_F1_PERCENT
     elif instance.get('rule_version') == CRAFTING_WITCH['version']:
         percent = need.get('display_percent', ())
+    elif instance.get('rule_version') == CRAFTING_SAMPLES['version']:
+        # 固定作坊样本：仅加强震慑百分制，其余按整数显示。
+        percent = {name for name in properties if name == '加强震慑'}
+
+    lines = []
+    # 官服从上到下顺序：等级 → 耐久 →（封印）→ 等级需求 → X需求 → 属性行。
+    # 字体颜色：meta 标签行白色 #W，属性加成行黄色 #Y（见 _attributes_line）。
+    lines.append(f"#W【等级】{instance['grade']}")
+    if not need.get('accessory_wear_pending') and (durability := _durability_text(instance)) is not None:
+        lines.append(f"#W【耐久】{durability}")
+    if seal := (need.get('seal') or need.get('封印') or instance.get('seal')):
+        lines.append(f"#W【封印】{seal}")
+    if level_req := _level_requirement(need):
+        lines.append(f'#W【等级需求】{level_req}')
+    for name in _REQUIREMENT_META_ORDER:
+        if need.get(name, 0):
+            lines.append(f'#W【{name}需求】{need[name]}')
+    if need.get('balanced'):
+        lines.append(f"#W【属性需求】两项基础能力达到{need['balanced']}")
     if need.get('kind') == '三界令套装':
-        percent = {name for name in instance['properties'] if name not in SANJIE_FLAT
+        percent = {name for name in properties if name not in SANJIE_FLAT
                    and (ALIASES.get(name, name) in PERCENT or name in SANJIE_PERCENT)}
-    lines.extend(property_lines(instance['properties'], percent))
-    lines.extend('【需要'+name+'】'+str(need[name]) for name in CORE if need.get(name,0))
-    if need.get('level'):
-        stage='封圣' if need.get('sanctification') else '飞升' if need.get('ascension') else ''
-        lines.append(f"【等级要求】{stage}{need['level']}级")
-    if need.get('balanced'):lines.append('【需要两项能力】'+str(need['balanced']))
-    if need.get('kind'):lines.append('【装备种类】'+need['kind'])
+    if properties:
+        lines.append(_attributes_line(properties, percent))
     if suit_id := need.get('sanjie_suit'):
         from native946_daily_content import SANJIE_SUITS
 
         suit = SANJIE_SUITS[str(suit_id)]
-        lines.append('【套装效果】'+suit['name'])
+        lines.append('#Y【套装效果】'+suit['name']+'#n')
         for count, effects in sorted(suit['thresholds'].items(), key=lambda tier: int(tier[0])):
             labels = []
             for name, (value, is_percent) in effects.items():
                 supported = suit_effect_supported(name)
                 unit = '点' if name == '加强水上限' else '%' if is_percent and name not in SANJIE_FLAT else ''
                 labels.append(f'{name}+{value:g}{unit}' + ('' if supported else '（待核）'))
-            lines.append(f'{count}件 ' + '、'.join(labels))
+            lines.append(f'#Y{count}件 ' + '、'.join(labels) + '#n')
     return '#r'.join(lines)

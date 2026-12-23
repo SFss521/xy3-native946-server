@@ -5,7 +5,7 @@ import unittest
 from local_accounts import LocalAccounts
 from native946_characters import Characters
 from native946_codec import number, packet
-from native946_gameplay import NativeGameplay, ENEMY_ID
+from native946_gameplay import NativeGameplay, ENEMY_ID, NON_PLAYER_NAME_TIER
 from native946_login import MessageReader, string_field
 from native946_progression import Progression
 from native946_summons import Summons
@@ -261,10 +261,13 @@ class SummonTests(unittest.TestCase):
         self.assertEqual((s['experience'],s['hp'],s['mp'],s['amity']),(25,50,20,1))
 
     def test_battle_experience_levels_at_threshold_and_rest_caps_vitals(self):
+        from native946_level_exp import guardian_cost
+
         sid=self.s.claim_starter()
+        need=guardian_cost(1,2)  # 守护 1-12 级用 2007 实测值：1→2 是 35 点
         with self.assertRaises(ValueError):self.s.level_up(sid)
-        self.s.settle(sid,'one',1,1,True,experience=39)
-        self.assertEqual((self.s.get(sid)['level'],self.s.get(sid)['experience']),(1,39))
+        self.s.settle(sid,'one',1,1,True,experience=need-1)
+        self.assertEqual((self.s.get(sid)['level'],self.s.get(sid)['experience']),(1,need-1))
         self.s.settle(sid,'two',1,1,True,experience=1)
         self.s.settle(sid,'two',1,1,True,experience=1)
         s=self.s.get(sid)
@@ -300,19 +303,25 @@ class SummonTests(unittest.TestCase):
         self.assertEqual((pet['level'],pet['experience'],pet['points']),(41,499984400,0))
         reply=self.call(748)
         pet=loaded.get(sid)
-        self.assertEqual((pet['level'],pet['experience'],pet['points']),(42,499982760,4))
+        from native946_level_exp import guardian_cost
+        self.assertEqual((pet['level'],pet['experience'],pet['points']),
+                         (42,499984400-guardian_cost(41,42),4))
         self.assertIn(packet(706,['number','summon'],[sid,loaded.info_record(pet)]),reply)
 
     def test_guardian_stage_never_bypasses_the_owner_level_limit(self):
+        from native946_level_exp import guardian_cost
+
         sid=self.s.claim_starter()
         p=self.game.progression
         with p.transaction() as db:
             db.execute('UPDATE characters SET level=31 WHERE id=?',(p.cid,))
         for rebirth,ascension,sanctification in ((0,0,0),(1,0,0),(2,0,0),(2,1,0),(2,1,1)):
             with self.subTest(rebirth=rebirth,ascension=ascension,sanctification=sanctification):
+                stage=dict(rebirth=rebirth,ascension=ascension,sanctification=sanctification)
                 with self.game.progression.transaction() as db:
-                    db.execute('UPDATE summons SET level=40,rebirth=?,ascension=?,sanctification=?,experience=10000 WHERE id=?',
-                               (rebirth,ascension,sanctification,sid))
+                    db.execute('UPDATE summons SET level=40,rebirth=?,ascension=?,sanctification=?,experience=? WHERE id=?',
+                               (rebirth,ascension,sanctification,
+                                guardian_cost(40,41,stage)+8400,sid))
                 reply=self.call(775,sid)
                 pet=self.s.get(sid)
                 self.assertEqual((pet['level'],pet['experience']),(41,8400))
@@ -323,6 +332,8 @@ class SummonTests(unittest.TestCase):
                 self.assertEqual(self.s.get(sid),pet)
 
     def test_guardian_battle_and_manual_leveling_stop_at_each_stage_cap(self):
+        from native946_level_exp import guardian_cost
+
         sid = self.s.claim_starter()
         p = self.game.progression
         with p.transaction() as db:
@@ -332,12 +343,14 @@ class SummonTests(unittest.TestCase):
         for rebirth, ascension, sanctification, cap in (
                 (0, 0, 0, 100), (1, 0, 0, 120), (2, 0, 0, 140), (2, 1, 0, 180), (2, 1, 1, 185)):
             with self.subTest(cap=cap):
+                stage = dict(rebirth=rebirth, ascension=ascension, sanctification=sanctification)
                 with p.transaction() as db:
                     db.execute('UPDATE summons SET level=?,rebirth=?,ascension=?,sanctification=?,experience=0 WHERE id=?',
                                (cap - 1, rebirth, ascension, sanctification, sid))
-                self.s.settle(sid, f'stage-cap-{cap}', 1, 1, True, experience=20000)
+                self.s.settle(sid, f'stage-cap-{cap}', 1, 1, True,
+                              experience=guardian_cost(cap - 1, cap, stage) + 5000)
                 pet = self.s.get(sid)
-                self.assertEqual((pet['level'], pet['experience']), (cap, 20000 - 40 * (cap - 1)))
+                self.assertEqual((pet['level'], pet['experience']), (cap, 5000))
                 with self.assertRaisesRegex(ValueError, f'{cap}级'):
                     self.s.level_up(sid)
                 self.assertFalse(self.s.reconcile_levels())
@@ -354,7 +367,9 @@ class SummonTests(unittest.TestCase):
         with p.transaction(write=False) as db:
             saved = db.execute('SELECT level,experience,cor,mag,strength,speed,points,hp,mp '
                                'FROM summons WHERE id=?', (sid,)).fetchone()
-        self.assertEqual(tuple(saved[:7]), (100, 41870, 100, 100, 100, 100, 400))
+        from native946_level_exp import guardian_cost
+        self.assertEqual(tuple(saved[:2]), (100, 70 + guardian_cost(100, 110)))
+        self.assertEqual(tuple(saved[2:7]), (100, 100, 100, 100, 400))
         pet = loaded.get(sid)
         self.assertEqual(tuple(saved[7:]), (pet['hpmax'], pet['mpmax']))
         self.assertFalse(loaded.reconcile_levels())
@@ -366,7 +381,9 @@ class SummonTests(unittest.TestCase):
         fighter=next(p for p in packets if p[:3]==b'\x00\x63\x08' and p[3:].startswith(number(sid)))
         r=MessageReader(fighter[3:]);self.assertEqual([r.integer() for _ in range(3)],[sid,3,3197])
         self.assertEqual(r.string().decode('gb18030'),'猴儿精')
-        self.assertEqual([r.integer() for _ in range(3)],[4,6,1])
+        # Rei / Fly / 名牌档位：非玩家单位统一用 NON_PLAYER_NAME_TIER（3），
+        # 免得守护/怪物跟玩家的 HERO_{rei}_0 名牌同色。
+        self.assertEqual([r.integer() for _ in range(3)],[4,6,NON_PLAYER_NAME_TIER])
 
     def test_both_orders_are_required_and_duplicate_is_noop(self):
         sid=self.s.claim_starter();self.game.begin_battle()

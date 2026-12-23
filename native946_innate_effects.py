@@ -16,6 +16,11 @@ XIANZHI_BAOHUN = 4806
 XIANZHI_SHIELD_ROUNDS = 3
 XIANZHI_REDUCTION_ROUNDS = 2
 XIANZHI_REDUCTION_PER_MILLE = 150
+# 4739 广庇天下：官方只给「可吸收 %d 伤害」，本机按守护基础气血的比例生成吸收值。
+# 与 4806 共用 stunt_scale 曲线，满成长时为 120%×scale/10000。
+GUANGBI_TIANXIA = 4739
+GUANGBI_SHIELD_BASE_POINTS = 12000
+WIND_REPEAT_BASE_PER_MILLE = 325
 WUDONG_INVISIBILITY_ROUNDS = 4
 JIUTIAN = 356
 JIUTIAN_LOCAL = GUARDIAN_RULES['skills'][str(JIUTIAN)]['local_battle_rule']
@@ -101,7 +106,7 @@ ACTIVE = {
     337: dict(targets=3, mana=100, element='water'),
     338: dict(targets=3, mana=100, element='fire'),
     339: dict(targets=3, mana=100, element='wind'),
-    346: dict(targets=3, mana=120, element='water_fire'),
+    346: dict(targets=3, mana=120, element='fire_water_fire'),
     348: dict(targets=3, mana=100, element='wind', heal=True),
     350: dict(targets=1, mana=80, element='support', team_buff='human_damage'),
     351: dict(targets=1, mana=80, element='support', team_buff='immortal_damage'),
@@ -119,7 +124,7 @@ ACTIVE = {
                         cooldown_rounds=CANSHENG_VERIFIED['cooldown_rounds'],
                         revive_targets=CANSHENG_LOCAL['ally_revive_targets'],
                         recovery_basis_points=CANSHENG_LOCAL['recovery_basis_points']),
-    4539: dict(targets=3, mana=120, element='water_fire'),
+    4539: dict(targets=3, mana=120, element='fire_water_fire'),
     4541: dict(targets=4, mana=120, element='fire'),
     4576: dict(targets=3, mana=80, element='physical'),
     4578: dict(targets=3, mana=80, element='physical'),
@@ -186,6 +191,14 @@ def skill_level(pet, skill):
     return max(1, entry.get('level', 1))
 
 
+def chengsheng_hits(level):
+    """乘胜追击(317)命中段数：2 次起、每 50 级 +1、4 次封顶。
+
+    面板显示与战斗结算共用这一条曲线，避免「面板写 4 次、实战只打 2 次」。
+    """
+    return min(4, 2 + int(level or 0) // 50)
+
+
 def active_rule(pet, skill, *, round_number=None):
     rule = ACTIVE.get(skill)
     if not rule or not has(pet, skill):
@@ -196,7 +209,33 @@ def active_rule(pet, skill, *, round_number=None):
     if pet['mp'] < rule['mana']:
         from native946_guardian_magic import InsufficientGuardianMana
         raise InsufficientGuardianMana()
+    if skill == 317:
+        # 段数随特技等级成长，与面板 native_guard_text 的口径一致；
+        # 返回副本以免污染共享的 ACTIVE[317]。
+        rule = dict(rule, hits=chengsheng_hits(skill_level(pet, skill)))
     return rule
+
+
+# 946 官方守护技能的目标是固定数（法术由法力决定，物理固定），
+# 官方描述里没有「熟练度增加目标数」这一条。本机此前按熟练度 100/160
+# 给所有技能（含物理伤害）追加目标是把内丹/法宝的「概率多一个目标」
+# 误做成了无条件成长，已按用户要求与官方描述整体撤销。
+TARGET_GROWTH_LEVELS = (100, 160)
+TARGET_GROWTH_EXEMPT = frozenset({4539, TIANHUO_LIAOYUAN, CANG_LANG, CANSHENG_YIJIU})
+
+
+def training_level(pet, skill):
+    records = pet.get('innate_training') or {}
+    row = records.get(skill) or records.get(str(skill)) or {}
+    return max(1, int(row.get('level', 1) or 1))
+
+
+def target_growth(pet, skill):
+    return 0
+
+
+def target_growth_text(pet, skill, rule):
+    return ''
 
 
 def target_count(pet, skill, rule):
@@ -207,7 +246,10 @@ def target_count(pet, skill, rule):
     if skill==4539:
         # Both leaderboard panels show five targets, including the peach with 4762.
         maximum=min(5,maximum+int(has(pet,ZHONGLING_YUXIU)))
+    if maximum >= 2:
+        maximum += target_growth(pet, skill)
     return maximum
+
 
 
 def stunt_scale(pet,kind):
@@ -239,7 +281,8 @@ def water_fire_damage(pet):
 def cold_values(pet):
     slow=min(3300,1500+pet.get('mpmax',0)//40)*stunt_scale(pet,4043)//10000
     slow=slow*(1000+pet.get('guardian_cold_bonus',0))//1000
-    return slow,min(2200,slow*2//3)
+    # 第二个值是 PVP 上限（千分比）：官方面板「不超过自身初始速度的 5%」。
+    return slow,50
 
 
 def tai_sui_values(pet):
@@ -359,8 +402,22 @@ def physical_per_mille(pet,skill):
     return 1000+(skill_level(pet,skill)-1)*20
 
 def elemental_base(pet,skill,multiplier=1):
-    base=max(1,pet.get('strength',pet.get('str',0))*2+pet.get('level',1)*10)
+    # 守护仙法基础伤害随灵性（mag）成长；物理攻击类走 book_combat 的攻击力曲线，
+    # 所以这里不再用力量（strength）当法术底数。
+    base=max(1,pet.get('mag',0)*2+pet.get('level',1)*10)
     return base*multiplier*physical_per_mille(pet,skill)//1000
+
+def physical_pill_followups(runtime, attacker, target):
+    """物理攻击类守护特技（乘胜追击等）命中后触发的附法内丹。
+
+    原生内丹说明都是「物理攻击时，有几率附加…」，所以物理特技命中同样
+    要能触发浩然正气/隔山打牛/大海无量等。走与普攻相同的 pet_passives，
+    只追加伤害与特效包，不开新的出手动作窗口。
+    """
+    if not attacker.get('neidan') or target.get('hp', 0) <= 0:
+        return
+    runtime.pet_passives(attacker, target)
+
 
 def physical(runtime, attacker, target, skill, *, hits=1, lost_hp=False, multiplier=1000, basis_points=10000):
     from native946_book_combat import roll
@@ -384,6 +441,7 @@ def physical(runtime, attacker, target, skill, *, hits=1, lost_hp=False, multipl
         elif outcome['effect']:
             runtime.out.append(nums(2162, target['id'], outcome['effect']))
         runtime.damage(attacker, target, amount, 'physical', primary=index == 0, preserve_numbers=preserve_numbers)
+        physical_pill_followups(runtime, attacker, target)
 
 
 def spirit_factor(attacker):
@@ -404,6 +462,11 @@ def roll_fire_critical(target, chance, rng, scale=1000):
     return not has(target, 4746) and rng.randrange(scale) < chance
 
 
+# 火法基础狂暴：水系/火系双段技能（水火无情）即使没有「无尽火域」也有基础几率，
+# 4627 与 4721（境·火法狂暴）在此之上再提高。
+FIRE_CRITICAL_BASE = 50
+
+
 def ordinary_fire_critical_damage(target, amount):
     return amount * 3 * (10000 - target.get('new_neidan_power', {}).get(280, 0)) // 20000
 
@@ -413,12 +476,45 @@ def jing_fire_bonuses(attacker):
     return 250 * factor // 1000, 200 * factor // 1000
 
 
+def jing_fire_critical_amount(attacker, target, amount):
+    """已经判定狂暴后的 4721 伤害，不再掷概率。"""
+    extra_damage = jing_fire_bonuses(attacker)[1]
+    amount = amount * (1000 + extra_damage) // 1000
+    return amount * (10000 - target.get('new_neidan_power', {}).get(280, 0)) // 10000
+
+
 def jing_fire_critical(attacker, target, amount, rng):
-    chance, extra_damage = jing_fire_bonuses(attacker)
+    chance = jing_fire_bonuses(attacker)[0]
     if roll_fire_critical(target, chance, rng):
-        amount = amount * (1000 + extra_damage) // 1000
-        amount = amount * (10000 - target.get('new_neidan_power', {}).get(280, 0)) // 10000
+        return jing_fire_critical_amount(attacker, target, amount)
     return amount
+
+
+def fire_critical_chance(attacker, skill=0):
+    """火法狂暴几率，单位为万分比；基础、4627、4721 叠加。"""
+    chance = FIRE_CRITICAL_BASE * 10 if skill in (346, 4539) else 0
+    if has(attacker, 4627):
+        chance += min(5000, 400 + attacker.get('mag', 0) * 23 // 10)
+    if has(attacker, 4721):
+        chance += jing_fire_bonuses(attacker)[0] * 10
+    return min(10000, chance)
+
+
+def wind_repeat_chance(pet):
+    """4711/4723 风法额外段几率，单位为千分比。"""
+    return WIND_REPEAT_BASE_PER_MILLE * spirit_factor(pet) // 1000
+
+
+def wind_repeat_damage(pet, kind):
+    """额外风法段的本机基础伤害：普通段的一半。"""
+    amount = elemental_base(pet, kind)
+    if kind == 4723:
+        amount += 1250 * spirit_factor(pet) // 1000
+    return max(1, amount // 2)
+
+
+def guangbi_shield_basis_points(pet):
+    return GUANGBI_SHIELD_BASE_POINTS * stunt_scale(pet, GUANGBI_TIANXIA) // 10000
 
 
 def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage_per_mille=1000, hits=1,
@@ -427,14 +523,27 @@ def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage
     elements = family.split('_')
     rule = ACTIVE.get(skill, {})
     preserve_numbers = preserve_numbers or len(elements) > 1 or max(hits,rule.get('hits',1)) > 1
+    # 水火无情（346/4539）官方固定三段：火法红→水法白→火法红。
+    # 火法有几率狂暴，狂暴只提高火法那一段的伤害并显示狂暴字，不改变段数。
+    water_fire = skill in (346, 4539)
+    fire_index = 0
     for element in elements * hits:
+        if water_fire and element == 'fire':
+            fire_index += 1
         for target in targets:
             if target['hp'] <= 0:
                 continue
             amount = elemental_base(attacker,skill,multiplier) if base_damage is None else base_damage
             if skill in SPELL_DAMAGE:
                 amount += mount_bonus(attacker, skill)
-            if skill==4539:
+            if skill in (346, 4539):
+                wf=water_fire_damage(attacker) if skill==4539 else (elemental_base(attacker,skill),elemental_base(attacker,skill))
+                amount=wf[1] if element=='fire' else wf[0]
+                amount=amount*(1000+attacker.get('guardian_4539_bonus',0))//1000
+                # 水火无情第三段火法：红字追加，约为首段火法的 2 倍（截图 7168→14771）。
+                if fire_index==2:
+                    amount=amount*2
+            elif skill==4539:
                 amount=water_fire_damage(attacker)[int(element=='fire')]
                 amount=amount*(1000+attacker.get('guardian_4539_bonus',0))//1000
             if skill==4906:amount=tai_sui_values(attacker)[1]
@@ -448,14 +557,24 @@ def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage
                 amount = amount * (100 + runtime.rng.randrange(81)) // 100
             if element == 'water':
                 amount += water_skill_bonus(attacker, target)
-            if element=='fire' and allow_critical and critical_rate and roll_fire_critical(target,critical_rate,runtime.rng):
-                amount=ordinary_fire_critical_damage(target,amount)
-                runtime.out.append(nums(2162,target['id'],1))
-            elif element=='fire' and allow_critical and has(attacker,4627) and not has(attacker,4721):
-                if roll_fire_critical(target,min(5000,400+attacker.get('mag',0)*23//10),runtime.rng,10000):
-                    amount=ordinary_fire_critical_damage(target, amount)
-            if allow_critical and has(attacker, 4721) and element == 'fire' and not critical_rate:
-                amount = jing_fire_critical(attacker, target, amount, runtime.rng)
+            # 火法狂暴是本机独立的一段伤害：水/火两段之后再追一段狂暴红字，
+            # 而不是把狂暴倍率并进火法那一段（否则面板只看到两段）。
+            # 基础 5%、4627「无尽火域」与 4721「境·无尽火域」叠加，不再被后者覆盖。
+            critical_extra = 0
+            if element == 'fire' and allow_critical and (not water_fire or fire_index == 1):
+                chance = critical_rate * 10 if critical_rate else fire_critical_chance(attacker, skill)
+                if chance and roll_fire_critical(target, chance, runtime.rng, 10000):
+                    if critical_rate:
+                        critical_extra = max(0, ordinary_fire_critical_damage(target, amount) - amount)
+                        runtime.out.append(nums(2162, target['id'], 1))
+                    elif has(attacker, 4721):
+                        critical_extra = max(0, jing_fire_critical_amount(attacker, target, amount) - amount)
+                    else:
+                        critical_extra = max(0, ordinary_fire_critical_damage(target, amount) - amount)
+                    # 水火无情狂暴：把追加伤害并入当前火法段，不新增段数（官方三段固定）。
+                    if water_fire:
+                        amount += critical_extra
+                        critical_extra = 0
             if has(attacker, 4722) and element in ('water', 'fire', 'wind', 'thunder'):
                 amount += 1500 * factor // 1000
             if has(attacker, 4723) and element == 'wind':
@@ -465,16 +584,20 @@ def elemental(runtime, attacker, targets, skill, family, *, multiplier=1, damage
             primary_bonus = rule.get('primary_bonus', False) and target is targets[0]
             actual = runtime.damage(attacker, target, amount*damage_per_mille//1000, element,
                                     primary=False, active=active, preserve_numbers=preserve_numbers or primary_bonus)
+            if critical_extra and target['hp'] > 0:
+                runtime.damage(attacker, target, critical_extra*damage_per_mille//1000, element,
+                               primary=False, active=active, preserve_numbers=True)
             if mana_drain_percent or skill == TIANHUO_LIAOYUAN:
                 percent=TIANHUO_LOCAL['mana_drain_damage_percent'] if skill==TIANHUO_LIAOYUAN else mana_drain_percent
                 drain = actual * percent // 100
                 if drain and target['mp'] > 0:
                     runtime.mana(target, -drain)
             if element == 'poison' and actual and target['hp'] > 0:
-                target.setdefault('role_dots', []).append(dict(kind='poison', source=attacker['id'], skill=skill,
-                    damage=max(1, amount // 3), until=runtime.round + 2))
-                runtime.out.append(nums(2130, target['id'], 106, 0))
-            if has(attacker, 4723) and element == 'wind' and target['hp'] > 0 and runtime.rng.randrange(1000) < 325 * factor // 1000:
+                runtime.add_poison_dot(target, attacker['id'], skill, max(1, amount // 3),
+                                       runtime.round + 2)
+            # 4711「风驰电掣」与 4723「境·风驰电掣」都提供风法额外段，按灵性提高几率。
+            if ((has(attacker, 4711) or has(attacker, 4723)) and element == 'wind'
+                    and target['hp'] > 0 and runtime.rng.randrange(1000) < wind_repeat_chance(attacker)):
                 runtime.damage(attacker, target, max(1, amount*damage_per_mille//2000), element,
                                primary=False, active=active, preserve_numbers=True)
     if any(element in ('fire','water','wind','thunder') for element in elements):
@@ -522,11 +645,7 @@ def cast(runtime, game, attacker, target_id, skill):
         consumed = YU_SHUI
     extra=attacker.get('new_neidan_power',{}).get(278,0)
     if skill in (4043,4615) and extra and runtime.rng.randrange(10000)<extra:count+=1
-    if rule.get('transfer_mana'):
-        targets = sorted((ally for ally in candidates if ally is not attacker),
-                         key=lambda ally: (ally['id'] != target_id, ally['mp'], ally['id']))[:1]
-    else:
-        targets = sorted(candidates, key=lambda row: (row['id'] != target_id, row['id']))[:count]
+    targets = sorted(candidates, key=lambda row: (row['id'] != target_id, row['id']))[:count]
     if not targets and not rule.get('revive_heal'):
         raise ValueError('当前没有可以施法的目标。')
     if skill == CANSHENG_YIJIU:
@@ -555,10 +674,11 @@ def cast(runtime, game, attacker, target_id, skill):
     attacker['mp'] -= rule['mana']
     mana_transfer = None
     if rule.get('transfer_mana'):
-        recipient = targets[0]
+        allies = runtime.allies(attacker)
+        recipient = min(allies, key=lambda row: (row['id'] != target_id, row['mp']))
         amount = min(100 + mount_bonus(attacker, skill), attacker['mp'], recipient['mpmax'] - recipient['mp'])
         if amount > 0 and recipient['controls'].get('no_mana', 0) < runtime.round:
-            attacker['mp'] -= amount
+            attacker['mp'] = max(0, attacker['mp'] - amount)
             mana_transfer = (recipient, amount)
     runtime.bars(attacker)
     runtime.group(attacker, targets, skill)
@@ -682,7 +802,7 @@ def cast(runtime, game, attacker, target_id, skill):
             if skill==4043:
                 percent,pvp_cap=cold_values(attacker)
                 amount=enemy.get('initiative',0)*percent//10000
-                if runtime.pvp(attacker,enemy):amount=min(amount,attacker.get('role_initial_speed',0)*pvp_cap//10000)
+                if runtime.pvp(attacker,enemy):amount=min(amount,attacker.get('role_initial_speed',0)*pvp_cap//1000)
             runtime.buff(enemy, 'initiative', -max(0,amount), rule['slow_rounds'], skill)
     if rule.get('inner_wound'):
         for enemy in targets:
@@ -810,6 +930,7 @@ def xinyi_follow_up(runtime, guardian, primary_id):
 
 
 def prepare(runtime, fighter):
+    from native946_role_battle import ABSORB_SHIELD_STATUS
     if not fighter.get('role_entry_initialized') and fighter['hp']>0:
         fighter['role_entry_initialized']=True
         fighter['role_initial_speed']=fighter.get('initiative',0)
@@ -817,13 +938,33 @@ def prepare(runtime, fighter):
         if has(fighter,4631) and runtime.rng.randrange(10000)<min(10000,10232*stunt_scale(fighter,4631)//10000):
             runtime.grant_invisibility(fighter,4631,runtime.round+runtime.rng.randint(2,3)-1)
         if has(fighter, XIANZHI_BAOHUN):
+            allies = runtime.allies(fighter)
+            # 官方顺序：先放「仙芝葆魂」，施法动作结束后金色护盾罩才落到全队。
+            # 2126/2157 施法组包必须排在护盾状态之前，否则客户端在技能动画
+            # 还没播完时就先把 225 护盾罩贴上去了。
+            runtime.group(fighter, allies, XIANZHI_BAOHUN)
+            runtime.end()
             shield = fighter.get('unmodified_hpmax', fighter['hpmax']) * xianzhi_shield_basis_points(fighter) // 10000
-            for ally in runtime.allies(fighter):
+            for ally in allies:
                 ally.setdefault('role_absorb_hp', {})[XIANZHI_BAOHUN] = min(shield, ally['hpmax'] * 3 // 2)
                 ally.setdefault('role_absorb_hp_until', {})[XIANZHI_BAOHUN] = runtime.round + XIANZHI_SHIELD_ROUNDS - 1
                 ally.setdefault('role_buffs', [])
                 runtime.buff(ally, 'role_all_reduction', XIANZHI_REDUCTION_PER_MILLE,
                              XIANZHI_REDUCTION_ROUNDS, XIANZHI_BAOHUN)
+                runtime.out.append(nums(2130, ally['id'], ABSORB_SHIELD_STATUS, 0))
+                # 金色护盾条（hpmp[10]）随护盾值实时刷新。
+                runtime.bars(ally)
+        if has(fighter, GUANGBI_TIANXIA):
+            # 官方 4739 只在开场/召唤入场时给一次可吸收伤害的护盾，
+            # 原生表现是绿色群体护罩加护盾图标；护盾罩同样在施法结束后才落。
+            allies = runtime.allies(fighter)
+            runtime.group(fighter, allies, GUANGBI_TIANXIA)
+            runtime.end()
+            shield = fighter.get('unmodified_hpmax', fighter['hpmax']) * guangbi_shield_basis_points(fighter) // 10000
+            for ally in allies:
+                ally.setdefault('role_absorb_hp', {})[GUANGBI_TIANXIA] = min(shield, ally['hpmax'] * 3 // 2)
+                runtime.out.append(nums(2130, ally['id'], ABSORB_SHIELD_STATUS, 0))
+                runtime.bars(ally)
         if has(fighter,4908):
             fighter['role_shields'].update(bell_physical=1,bell_element=1,bell_control=1)
         if fighter.get('kind')=='pet':
@@ -833,9 +974,6 @@ def prepare(runtime, fighter):
         fighter['role_shields']['peach']=2 if has_ascended_180(fighter,4765) else 1
     if has(fighter, 4141):
         runtime.grant_invisibility(fighter, 4141, runtime.round + WUDONG_INVISIBILITY_ROUNDS - 1)
-    if has(fighter, 4739):
-        for ally in runtime.allies(fighter):
-            ally.setdefault('role_shields', {})['element'] = 1
     if has(fighter, 5019) and not fighter.get('role_spring_rain_done'):
         fighter['role_spring_rain_done'] = True
         allies = sorted(runtime.allies(fighter), key=lambda row: (row['hp'] / max(1, row['hpmax']), row['id']))

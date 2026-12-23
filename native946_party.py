@@ -29,6 +29,9 @@ TEAM_VITAL_FIELDS = ('hp', 'hpmax', 'hpmax', 'mp', 'mpmax', 'mpmax')
 # Both native roster renderers use 1 for the away seal. Leader identity
 # comes from the packet's leader_id, independent of the member row's type.
 PRESENT_STATUS, AWAY_STATUS = 0, 1
+# team_player_info.type：0 在场玩家、1 暂离玩家、3 守护助战。
+# 客户端按 3 走守护卡分支（种族-方向 + 转/级），也才会用守护造型绑头像。
+MEMBER_GUARDIAN = 3
 # Live class refresh must preserve online games, locks, teams and battles.
 if '_SERVICES' not in globals():
     _SERVICES=WeakValueDictionary();_LOCK=Lock()
@@ -56,7 +59,31 @@ def service(database):
 
 def numbers(mid,*values):return packet(mid,['number']*len(values),values)
 def notice(text):return text_notice(text)
+def plain(text):
+    # 4894 的黄条是纯文本控件，不认聊天用的 #Y/#n/#RRGGBB 颜色标记，
+    # 带着标记发过去会原样显示成「#Y欢迎…」。聊天行走彩色，黄条走纯文本。
+    import re
+    return re.sub(r'#(?:[0-9a-fA-F]{6}|[A-Za-z])','',str(text))
+
+def team_banner(text,icon=0):
+    # c_team_platform_match_remind_panel(4894) → dlg_team_platform_3_broadcast:show_info
+    # 四个位置参数依次是黄条文案、头像 id（photo/40x40/%04d.jpg）、按钮文案开关、参数。
+    # 队伍事件要用这个原生 UI 框，而不是只发 c_sys_message(98) 进聊天窗口。
+    return packet(4894,['string','number','number','number'],[plain(text),int(icon or 0),1,0])
+def portrait(game):
+    try:
+        from native946_mall_portraits import current
+        with game.progression.transaction(write=False) as db:
+            return current(db,game.character['id']) or game.character['role_id']
+    except Exception:
+        return game.character.get('role_id',0)
 def packets(value):return () if value is None else value if isinstance(value,(tuple,list)) else (value,)
+def member_effect():
+    # c_team_member_effect(2033)：客户端 handler 调 win32.FlashWindow + xyapp.ShowWindow(1)，
+    # 让该客户端在多开标签栏（xy3tabTime.exe）里的标签变成橙黄色提醒；当前激活的窗口
+    # 收到不会变色。客户端脚本已去掉后面的窗口偏移抖动，只保留标签高亮，所以这里可以
+    # 在「有新队伍事件需要提醒这个客户端」时发送。
+    return packet(2033,['byte'],[0])
 
 
 def visible_actor_packets(game):
@@ -141,6 +168,11 @@ class PartyService:
             elif not member['away'] and in_team_range(game, self.online(leader), 96):
                 result.append(numbers(2026,leader,cid))
             result.extend(self.view(game,team));self.publish(team,skip=game)
+        else:
+            # 没队伍也要明确回一份空队伍（3228 + 2029 + 4019）。不回的话
+            # 客户端只能沿用本地缓存，进游戏后仍显示旧队伍、点「发起组队」
+            # 被本地状态拦下，看起来就是「打不开也建不了队伍」。
+            result.extend(self.view(game))
         if battle:
             battle.state.get('late_round_ends', {}).pop(game.character['id'], None)
             result.extend(battle.entry(game))
@@ -248,8 +280,9 @@ class PartyService:
         from native946_mall_portraits import current as current_portrait
         from native946_nice_ids import identity
         from native946_premium_items import AUTO_MEDICAL_KEY, SPEED_KEY, license_validity
-        from native946_training import state as cultivation
-        from native946_role_growth import jing
+        from native946_training import state as cultivation, wire_stage
+        from native946_role_growth import jing, jing_days
+        from native946_fashion_shop import current_frame
         with transaction(self.database,write=False) as db:
             head=current_portrait(db,cid) or c['role_id']
             showid=identity(db,cid)['showid']
@@ -257,29 +290,145 @@ class PartyService:
             auto_medical=license_validity(db,cid,key=AUTO_MEDICAL_KEY)
             speed=license_validity(db,cid,key=SPEED_KEY)
             stage=s if g else cultivation(db,cid)
-            jing_stage=s['jing_stage'] if g else jing(db,cid)['level']
+            # 队伍卡与人物属性面板同一口径：发「化境天数」（1-150 天）。
+            # 化境按天推进后，用当前已提升天数，而不是境数×10。
+            jing_days_value=(int(s.get('jing_days') or 0) if g
+                             else jing_days(jing(db,cid)))
+            # 队伍头像框：客户端只认 2029 team_desc.icon_frame（team_player_info
+            # 里没有这个字段，下面这一项只是给 view() 拼 desc 用的中间值）。
+            # 之前没发，人物面板换过的头像框在队伍小头像上就看不到效果。
+            icon_frame=current_frame(db,cid)
         return dict(c.get('appearance',{}),id=cid,showid=showid,name=c['name'],icon=c['role_id'],show_icon=head,race=c['race'],
                     level=s['level'],position=row['position'],type=AWAY_STATUS if row['away'] or g is None else PRESENT_STATUS,
-                    rei=stage['rebirth'],fly=stage['ascension'],feng=stage['sanctification'],jing=jing_stage,server_name='本机',
+                    **wire_stage(stage['rebirth'],stage['ascension'],stage['sanctification']),
+                    # team_player_info 的 jing 与人物属性面板同一口径：发「化境天数」
+                    # （1-150 天，客户端 get_jing_str 折成「X境Y天」）。以前这里发的是
+                    # 境数（15），客户端当成 15 天画成「贰境伍天」，和属性面板的
+                    # 「拾伍境拾天」对不上。
+                    jing=jing_days_value,server_name='',
+                    icon_frame=icon_frame,
                     autocure_validity=medical,autoheal_validity=auto_medical,speed_validity=speed)
 
-    def view(self,game,team=None):
+    def help_member_record(self, member, pet, position):
+        """把一只派遣助战守护构造成队伍卡（team_player_info）。
+
+        原生 dlg_team_list_3 队伍面板把「守护助战位」的守护当作成员卡显示：
+        站位1是队长人物，站位2~5 是派遣的助战守护，卡片上是守护造型、
+        名字与等级。字段沿用人物成员记录的结构，逐项换成守护数据，
+        这样客户端拿到的字段齐全、不会因缺字段解包失败。
+        """
+        record=dict(member)
+        # 客户端 dlg_team_list 靠 type 区分成员种类：3 = 守护。缺失这个标记时
+        # 卡片会按玩家口径去读 race/school，于是显示「未设置-无门派」并把
+        # 化境天数写成「壹境拾天」。守护卡要的是「种族-方向」「N转N级」。
+        try:
+            from native946_growth import species
+            native=species(int(pet.get('type',0)))
+        except Exception:
+            native={'race':0}
+        # 造型 id（show_type）既决定队伍卡上的 3D 模型，也决定 HUD 头像条那格。
+        # 守护在头像条上本来就不出图：客户端拿 icon 拼 photo/40x40/<icon>.jpg，
+        # 而 40x40 资源里只有人物与战斗 NPC、没有守护造型（3xxx），拼出来是空。
+        # 这是原生行为，不要去给它硬凑一张别人的脸；icon 保持造型 id 即可
+        # （>=1000 也让队伍卡继续走「按造型画」的分支）。
+        shape=int(pet.get('show_type') or pet.get('type') or 0)
+        record.update(
+            id=int(pet['id']),
+            name=pet.get('name') or '守护',
+            icon=shape,
+            show_icon=shape,
+            level=int(pet.get('level', 0)),
+            position=int(position),
+            race=int(native.get('race') or 0),
+            # 守护没有门派，school 位在守护卡上当「方向」用（1~10，见
+            # info_summon_dir：1 根骨…9 灵性敏捷、10 力量敏捷）。
+            school=int(pet.get('direction') or 0),
+            type=MEMBER_GUARDIAN,
+            rei=int(pet.get('rebirth', 0)),
+            ascension=int(pet.get('ascension', 0)),
+            sanctification=int(pet.get('sanctification', 0)),
+            fly=int(pet.get('ascension', 0)), feng=int(pet.get('sanctification', 0)),
+            # 等级行要「封圣185级柒境陆天」：jing 发化境天数（1~150），
+            # 客户端 get_jing_str 会折成「X境Y天」；同名颜色也由
+            # get_name_font(rei,fly,feng,jing) 决定，发 0 就会和守护面板不同色。
+            jing=int(pet.get('jing_steps') or 0),
+            showid=0, team_frame=0, server_id=0, server_name='',
+            icon_frame=0,
+            hat_id=0, suit_id=0, cloak_id=0, weapon_idx=0, weapon_color=0,
+            color1=0, color2=0, color3=0, is_weapon2=0,
+            charm_head=0, charm_nimbus=0, charm_shoulder=0,
+            autocure_validity=0, autoheal_validity=0, speed_validity=0,
+            autotask_validity=0, return_state=0)
+        return record
+
+    def view(self,game,team=None,*,open_panel=False):
+        # 3228 的第 11 个字段是「只刷新不弹窗」开关：1 = update，0 = show_update。
+        # 登录同步和队伍变化必须传 1，否则每次收包都会把新队伍面板弹出来；
+        # 只有玩家主动点「队伍列表」发 s_team_member_list(2054) 时才传 0。
+        # 2035 是老一代 dlg_team_list 的数据包，handler 无条件 show 老面板，
+        # 这里绝不能发，否则登录就弹老式五格队伍页。
+        show_flag=0 if open_panel else 1
         from native946_progression import lua_data
-        from native946_guardian_assist_roster import updates as assist_updates
+        # 助战名单必须跟着队伍面板一起推：客户端 dlg_team_list_3 点守护卡时用
+        # SUMMON_D.get_help_pos(mem.id) 判断这张卡在不在助战位，而这个缓存只由
+        # c_summon_help_list(3554) 填充。以前只在派遣/召回后回一次，重登或换场景
+        # 后缓存是空的，点已派遣的守护卡就判定失败——助战位占满、没有空格位可点
+        # 时，整页就再也进不去（点空位能进、点守护形象没反应）。
+        from native946_summon_help import list_packet as help_list_packet
+        with transaction(self.database,write=False) as db:
+            help_list=help_list_packet(db,game.character['id'])
         # A full roster can replace values between two incremental updates.
         game._team_vitals = {}
         team=self.team(game.character['id']) if team is None else team
         if team is None:
-            empty = packet(3228, ['number', 'string', ('array', 'team_player_info'), 'string', 'number', 'number',
-                                  ('array', 'number'), 'number', 'number', 'string', 'number'],
-                           [0, '{}', [], '{}', 0, 0, [], 0, 0, '{}', 1])
-            if game.battle:
-                return (empty,)
-            # 946 resets HERO_D.team_away_flag in the local-actor branch of
-            # c_team_dismiss. c_team_leave only removes a scene link.
-            return (numbers(2031, game.character['id']), empty, *assist_updates(game))
+            # 没有队伍时三份都要发：只回 3228 的话，客户端本地还留着上一支队
+            # 的成员与 _team_descs，头像条不清、而且会认为「已在队伍中」，
+            # 于是点「发起组队」连包都不发（离队后无法重新建队就是这个）。
+            return (packet(3228,['number','string',('array','team_player_info'),'string','number','number',('array','number'),'number','number','string','number'],
+                           [0,'{}',[],'{}',0,0,[],0,0,'{}',show_flag]),
+                    packet(2029,[('array','team_desc'),'number'],[[],0]),
+                    packet(4019,[('array','number')],[[]]),
+                    help_list)
         records=[self.member_record(dict(m,position=i)) for i,m in enumerate(team['members'],1)]
-        pos=lua_data({m['character_id']:i for i,m in enumerate(team['members'],1)})
+        pos_map={m['character_id']:i for i,m in enumerate(team['members'],1)}
+        # 派遣的助战守护占队伍面板站位 2~5（队长在站位1）。出战守护不算助战，
+        # 也不占这里；阵法由真实队伍成员决定，助战不触发阵法。
+        from native946_summon_help import pairs as help_pairs
+        template=records[0]
+        # 真实成员已占用的站位不能让助战重复占，否则客户端把两张卡叠在同一格，
+        # 看起来又是「助战显示不全」。助战优先用自己派遣的站位，被占则顺延到
+        # 2~5 里第一个空位。
+        used_positions=set(pos_map.values())
+        with transaction(self.database,write=False) as db:
+            for cid in (team['leader_id'], game.character['id']):
+                rows=help_pairs(db,cid)
+                if not rows:continue
+                for slot, sid in rows:
+                    if not 2 <= slot <= 5:continue
+                    pet=db.execute('SELECT * FROM summons WHERE id=?',(sid,)).fetchone()
+                    if pet is None or pet['hp']<=0:continue
+                    position=slot if slot not in used_positions else next(
+                        (p for p in range(2,6) if p not in used_positions),None)
+                    if position is None:break
+                    pet=dict(pet)
+                    # 化境天数与展示造型：等级行/昵称颜色/头像都靠这两项。
+                    try:
+                        from native946_guardian_jing import record as jing_record
+                        pet['jing_steps']=jing_record(db,sid)['steps']
+                    except Exception:
+                        pet['jing_steps']=0
+                    try:
+                        from native946_guardian_equipment import ornament_appearance
+                        pet['show_type'],_weapon=ornament_appearance(db,cid,int(pet['id']),int(pet['type']))
+                    except Exception:
+                        pet['show_type']=pet.get('type',0)
+                    any_member=dict(template, character_id=cid)
+                    record=self.help_member_record(any_member,pet,position)
+                    records.append(record)
+                    pos_map[sid]=position
+                    used_positions.add(position)
+                break
+        pos=lua_data(pos_map)
         from native946_lineups import levels
         from native946_role_systems import state
         with transaction(self.database,write=False) as db:
@@ -291,16 +440,34 @@ class PartyService:
         if active_ad:tasks=[ad.task]
         selected=team['lineup'] if team['lineup'] in known else 0
         result=[packet(3228,['number','string',('array','team_player_info'),'string','number','number',('array','number'),'number','number','string','number'],
-                       [selected,lua_data({0:0,**known}),records,pos,team['leader_id'],team['cure_flag'],tasks,minimum,equipment,'{}',1])]
+                       [selected,lua_data({0:0,**known}),records,pos,team['leader_id'],team['cure_flag'],tasks,minimum,equipment,'{}',show_flag])]
+        # 头像条只发真实队伍成员：客户端 dlg_hud_team 对 2029 的每一条 desc 都
+        # 无条件 new 一个「组队头像区/头像框00.tcp」再拼 photo/40x40/<icon>.jpg，
+        # 也就是 desc 有几条就画几格，没有任何字段能只关掉某一格的框。原生
+        # 队伍头像条本来就只有组队玩家（有头像、有框），助战守护根本不在上面，
+        # 所以这里不能把助战塞进来——塞了就是「有框没脸」。
+        # 队伍面板的助战卡不受影响：它读的是 3228 team_player_info（shape/icon/
+        # show_icon/team_frame 全在记录里），line 432 的函数压根没碰 team_desc。
         desc=[]
-        for row,record in zip(team['members'],records):
-            g=self.online(row['character_id']);s=g.progression.snapshot() if g else {}
-            desc.append(dict(id=record['id'],name=record['name'],icon=record['show_icon'],grade=record['level'],race=record['race'],type=record['type'],
-                             hp=s.get('hp',0),hpmax=s.get('hpmax',1),hpmin=s.get('hpmax',1),mp=s.get('mp',0),mpmax=s.get('mpmax',1),mpmin=s.get('mpmax',1),
+        for index,row in enumerate(team['members']):
+            record=records[index]
+            g=self.online(row['character_id']);vitals=g.progression.snapshot() if g else {}
+            # 2029 的 icon 是小头像条那张图：用「当前头像」show_icon（换过的
+            # 头像/时装脸），发 role_id 会退回基础脸、和人物面板不同步。
+            desc.append(dict(id=record['id'],name=record['name'],icon=record.get('show_icon'),
+                             icon_frame=int(record.get('icon_frame') or 0),
+                             grade=record['level'],race=record['race'],type=record['type'],
+                             # 2029 的 rei/fly/feng/jing 决定小头像条上的名字颜色与
+                             # 「封圣185级柒境陆天」这段文字，和 3228 卡片必须一致。
+                             rei=int(record.get('rei') or 0),fly=int(record.get('fly') or 0),
+                             feng=int(record.get('feng') or 0),jing=int(record.get('jing') or 0),
+                             hp=vitals.get('hp',0),hpmax=vitals.get('hpmax',1),hpmin=vitals.get('hpmax',1),
+                             mp=vitals.get('mp',0),mpmax=vitals.get('mpmax',1),mpmin=vitals.get('mpmax',1),
                              autocure_leftday=max(0,ceil((record['autocure_validity']-time())/86400))))
         result.append(packet(2029,[('array','team_desc'),'number'],[desc,team['leader_id']]))
         result.append(packet(4019,[('array','number')],[team['direct_ids']]))
-        result.extend(assist_updates(game))
+        # 助战名单（3554）放在队伍面板同一批：客户端点守护卡要靠它判断助战位。
+        result.append(help_list)
         return tuple(result)
 
     def appearance(self,game):
@@ -322,6 +489,18 @@ class PartyService:
             speed_updates = self.refresh_run_speeds(first)
             if speed_updates:self.enqueue(first,*speed_updates)
 
+    def scene_link_packets(self, game):
+        """场景重建收尾：跟随队员要再收一次 2026，客户端才会重新绑回队长对象。
+
+        场景整场重建时客户端先建自己的角色对象（1597 清场 + 自己的 1590/1592），
+        再建附近其他人的对象；自己对象里的 team_leader 字段此时找不到队长对象
+        （get_sobj 为空），oci 里那句 add_team_member 落空，队员对象 _team_state
+        停在 NONE：点地会发 s_hero_move、点「队伍」按钮也打不开面板/退不了组。
+        等整批场景包发完再补 2026，队长对象就能把队员对象重新加回队伍。
+        """
+        c=game.character;leader=c.get('team_leader',0)
+        return (numbers(2026,leader,c['id']),) if leader and leader!=c['id'] else ()
+
     def resync_team_scene(self, game, team):
         team = self.restore_world_membership(game, team)
         leader = team['leader_id']
@@ -331,6 +510,28 @@ class PartyService:
         self.enqueue(game, *game.travel_scene_packets(), *self.view(game, team))
         game.last_event = dict(action='team_scene_resynced', character_id=game.character['id'],
                                team_id=team['id'], leader_id=leader)
+
+    def refresh_team_scenes(self, team):
+        """队伍成员变化后整场重建一次场景。
+
+        客户端把「队标」画在场景对象上：队长是队旗、队员是头像牌，靠
+        `oci_player.team_leader` 在建模时决定，之后再收到的 2025/2026 只是
+        往已有对象上补标记。角色先当过队长、再入别人的队时，旧的队长旗
+        不会因为 2026 而消失，身上就同时挂着两面旗（截图里的「两个队标」）；
+        客户端还会因此认为自己是队长，跟随时不锁人物、点得开 NPC，队伍
+        面板也走错分支。这里按当前队伍把每个人的场景重发一次，让客户端
+        用正确的 team_leader 重新建人物对象，标记只剩一个。
+        """
+        for row in team['members']:
+            other = self.online(row['character_id'])
+            if other is None or other.battle:
+                continue
+            try:
+                self.enqueue(other, *other.travel_scene_packets(), *self.view(other, team))
+                other.last_event = dict(action='team_scene_resynced', character_id=row['character_id'],
+                                        team_id=team['id'], leader_id=team['leader_id'])
+            except StorageBusy:
+                other._team_scene_resync_pending = True
 
     def _create(self,db,cid):
         tid=db.execute('INSERT INTO native_teams(leader_id) VALUES(?)',(cid,)).lastrowid
@@ -386,7 +587,7 @@ class PartyService:
                 if row is None:raise ValueError('该角色不在你的队伍中。')
                 return (packet(2034,['team_player_info'],[self.member_record(row)]),)
             if mid==2052:return (packet(2033,['byte'],[0]),)
-            return self.view(game)
+            return self.view(game,open_panel=True)
         if game.battle:raise ValueError('请先结束当前战斗。')
         # Stage notifications and ephemeral consent state until durable commit.
         outgoing=[];refresh=None;departed=[];retired_leader=None
@@ -397,10 +598,19 @@ class PartyService:
                 if mid==2042:
                     target=args[0]
                     if target==cid:
-                        if team is not None:
+                        if team is not None and (team['leader_id']!=cid or len(team['members'])!=1):
                             return (notice('你已经在队伍中。'),)
-                        team=self._create(db,cid);refresh=team
-                        outgoing.extend(((game,numbers(2025,cid)),(game,notice('队伍已创建。'))))
+                        # 「队长只有自己」的队等于没有队伍。旧版队长离队会留下这种
+                        # 残队：客户端不显示队伍面板、头像条也空，点「发起组队」却
+                        # 被拦成「你已经在队伍中」。这里直接按建队成功处理，把队长
+                        # 标记与名单重新推回去，自愈掉这种残队。
+                        if team is None:team=self._create(db,cid)
+                        refresh=team
+                        # 原生文案：c_team_be_leader 之后客户端提示这句。
+                        # 同一句话同时走黄条 UI（4894），而不是只进聊天窗口。
+                        outgoing.extend(((game,numbers(2025,cid)),
+                                         (game,notice('组队成功，您现在已经是队长啦！')),
+                                         (game,team_banner('组队成功，您现在已经是队长啦！',portrait(game)))))
                     else:
                         if team:raise ValueError('请先退出当前队伍。')
                         target_team=self.team(target,db)
@@ -411,8 +621,16 @@ class PartyService:
                         if (leader,cid) in applications:raise ValueError('你已提交入队申请，请等待队长处理。')
                         if sum(owner==leader for owner,_ in applications)>=254:raise ValueError('对方的入队申请列表已满。')
                         applications[(leader,cid)]=now+60
-                        outgoing.extend(((other,numbers(2023)),(other,notice(f"{game.character['name']}申请加入你的队伍。")),
-                                         (game,notice(f"已向{other.character['name']}发送入队申请。"))))
+                        # 2023 让客户端弹出「申请加入」面板；2033 让队长的多开标签变橙黄
+                        # （对方窗口没激活时也能看到提醒，客户端补丁已去掉抖屏）。
+                        # 4894 的黄条只有一格名字宽（原生就是「头像 + 玩家名 + 关闭」），
+                        # 发整句话会被裁成前四个字，所以黄条只放申请人名字，整句走聊天行。
+                        outgoing.extend(((other,numbers(2023)),
+                        (other,member_effect()),
+                        (other,notice(f"#Y{game.character['name']}申请加入你的队伍。#n")),
+                        (other,team_banner(game.character['name'],portrait(game))),
+                        (game,notice(f"你申请加入{other.character['name']}的队伍！")),
+                        (game,team_banner(other.character['name'],portrait(other)))))
                 elif mid in (2039,2040,3569):
                     targets=[args[0]] if mid==2039 else args[0]
                     targets=list(dict.fromkeys(targets))
@@ -432,6 +650,7 @@ class PartyService:
                         if other.battle:raise ValueError('受邀角色正在战斗。')
                         invitations[(cid,target)]=now+60
                         outgoing.append((other,packet(2020,['number','string'],[cid,game.character['name']])))
+                        if not other.battle:outgoing.append((other,member_effect()))
                     outgoing.append((game,numbers(2025,cid)));refresh=team
                     outgoing.append((game,notice(f'已发送组队邀请（{len(targets)}人）。')))
                 elif mid in (2038,2041):
@@ -459,9 +678,25 @@ class PartyService:
                         if other:
                             if following and in_team_range(other, joined, 96):
                                 outgoing.append((other,numbers(2026,team['leader_id'],target)))
-                            message='已加入队伍。' if other is joined else f'{joined_name}加入了队伍。'
-                            if mid==2041 and other is joined:message=f"{game.character['name']}同意了你的入队申请。"
+                            # 原生文案：入队者收到「你被允许加入…的队伍！」，
+                            # 其他队员收到「欢迎…加入队伍。」（队长这条原生是黄色）。
+                            if other is joined:
+                                message=f"你被允许加入{self.online(team['leader_id']).character['name'] if self.online(team['leader_id']) else '队长'}的队伍！"
+                            elif other.character['id']==team['leader_id']:
+                                message=f'#Y欢迎{joined_name}加入队伍。#n'
+                            else:
+                                message=f'欢迎{joined_name}加入队伍。'
                             outgoing.append((other,notice(message)))
+                            captain=self.online(team['leader_id'])
+                            # 黄条上的头像用「这件事的主角」：入队者看到队长，
+                            # 队长和其他队员看到刚进队的人。
+                            hero=captain if other is joined else joined
+                            outgoing.append((other,team_banner(message,portrait(hero))))
+                            # 给除操作者外的其他客户端发 2033：他们的多开标签变橙黄提醒
+                            # （例如队长批准入队后，申请人那个没在看的多开窗口变黄）。
+                            if other is not game and not other.battle:
+                                outgoing.append((other,member_effect()))
+                    # 入队已按客户端补丁后的 2033 只做标签黄色提醒（不再抖屏）。
                 elif mid in (2047,2048):
                     if not team or team['leader_id']!=cid:raise ValueError('只有队长可以拒绝入队申请。')
                     declined=[key for key in applications if key[0]==cid and (mid==2048 or key[1]==args[0])]
@@ -475,16 +710,21 @@ class PartyService:
                     if team is None:raise ValueError('你还没有加入队伍。')
                     self.stable(team);leader=team['leader_id']
                     if mid in (2049,2050) and leader!=cid:raise ValueError('只有队长可以解散队伍或请离队员。')
-                    if mid==2049 or (mid==2051 and len(team['members'])==1):
+                    # 队长离队 = 整队解散（原生语义）：以前这里把队长移出、再把队长
+                    # 转交给下一名队员，剩下的人于是变成一支「没有队长操作、但仍算
+                    # 在队伍里」的残队：头顶队伍标记不消失，别人点「发起组队」还会
+                    # 被「你已经在队伍中」拦下。现在队长离队直接走解散分支，全队收到
+                    # 2031(c_team_dismiss → remove_team/hero_tag) + 空 3228/2029/4019。
+                    if mid==2049 or (mid==2051 and (cid==leader or len(team['members'])==1)):
                         db.execute('DELETE FROM native_team_members WHERE team_id=?',(team['id'],));db.execute('DELETE FROM native_teams WHERE id=?',(team['id'],))
                         retired_leader=leader
                         for m in team['members']:
                             other=self.online(m['character_id'])
                             if other:
                                 departed.append(other)
-                                if m['character_id'] != leader:
-                                    outgoing.append((other, numbers(2031, leader)))
-                                outgoing.append((other, notice('队伍已解散。' if mid==2049 else '已离开队伍。')))
+                                text='队伍已解散。' if (mid==2049 or cid==leader) else '已离开队伍。'
+                                outgoing.extend(((other,numbers(2031,leader)),(other,notice(text)),
+                                                 (other,team_banner(text,portrait(game)))))
                     else:
                         target=args[0] if mid==2050 else cid
                         if target==leader and mid==2050:raise ValueError('不能将队长请离自己的队伍。')
@@ -502,7 +742,8 @@ class PartyService:
                                     message='你已被请离队伍。' if mid==2050 else '已离开队伍。'
                                 else:
                                     message=f"{removed['name']}已被请离队伍。" if mid==2050 else f"{removed['name']}离开了队伍。"
-                                outgoing.extend(((other,numbers(2032,leader,target)),(other,notice(message))))
+                                outgoing.extend(((other,numbers(2032,leader,target)),(other,notice(message)),
+                                                 (other,team_banner(message,portrait(game if mid==2051 else other)))))
                         if target==leader:
                             retired_leader=leader
                             new=next(m['character_id'] for m in team['members'] if m['character_id']!=target)
@@ -527,6 +768,7 @@ class PartyService:
                         outgoing.append((game,notice('正在前往队长处，到达后归队。')))
                     else:
                         away=int(mid==2044)
+                        leader_name=leader.character['name'] if leader else '队长'
                         if away!=member['away']:
                             db.execute('UPDATE native_team_members SET away=? WHERE character_id=?',(away,cid))
                             refresh=self.team(cid,db)
@@ -535,7 +777,16 @@ class PartyService:
                                 other=self.online(row['character_id'])
                                 if other and in_team_range(other, game, 96):
                                     outgoing.append((other,link))
-                        outgoing.append((game,notice('已暂离队伍。' if mid==2044 else '已归队，开始跟随队长。')))
+                                    if other is not game:
+                                        # 原生：别人看到「XX暂时离开队伍。」/「欢迎XX回归到队伍。」
+                                        text=(f"{game.character['name']}暂时离开队伍。" if away
+                                              else f"欢迎{game.character['name']}回归到队伍。")
+                                        outgoing.append((other,notice(text)))
+                                        outgoing.append((other,team_banner(text,portrait(game))))
+                        text=('你暂时离开了队伍。' if mid==2044
+                              else f'你回归了{leader_name}的队伍。')
+                        outgoing.append((game,notice(text)))
+                        outgoing.append((game,team_banner(text,portrait(game))))
                 elif mid==3578:
                     if not team or team['leader_id']==cid:raise ValueError('只有队伍成员可以发起队长投票。')
                     if len(team['members'])<2:raise ValueError('队伍至少需要两名成员才能投票。')
@@ -632,10 +883,30 @@ class PartyService:
                 if other:self.enqueue(other,reply)
             for other in departed:
                 other.character['team_leader']=0
-                self.enqueue(other, *self.view(other))
                 speed_updates=self.refresh_run_speeds(other)
                 if speed_updates:self.enqueue(other,*speed_updates)
+                # 离队/被请离/队伍解散后必须把「空队伍」三份推给本人：
+                # 3228（成员列表清空）、2029（头像条清空）、4019。以前只在
+                # publish(refresh) 里发给「剩下的」队员，离队者自己收不到，
+                # 客户端就还认为自己在队伍里，点「发起组队」不会发包。
+                try:
+                    self.enqueue(other,*self.view(other))
+                    # 客户端 c_team_leave 在「目标是自己」时有前置判断：
+                    # 先看 dlg_team_desc 里还有没有自己，有就不清面板、也不
+                    # 收掉头顶队伍标签。服务端原来是 2032 在前、空 2029 在后，
+                    # 客户端读到的还是旧 desc（still=true），于是退组后界面
+                    # 一直停在「组队中」。空 2029 之后再补一次 2032。
+                    self.enqueue(other,numbers(2032,leader,other.character['id']))
+                    # 2032 只清「队员」标记；之前当过队长（自己那支残队）留下的
+                    # 队旗还在。整场重发一次，让客户端用 team_leader=0 重建人物。
+                    self.enqueue(other,*other.travel_scene_packets(),*self.view(other))
+                except StorageBusy:pass
             if refresh:self.publish(refresh)
+            if refresh and mid in (2038,2041,2049,2050,2051,2046):
+                self.refresh_team_scenes(refresh)
+            elif mid in (2049,2050,2051):
+                # 解散分支没有 refresh：剩下的队员在上面的 departed 循环里已重建。
+                pass
             # The 946 client only redraws the application cards on a full list.
             if mid in (2041,2047,2048):self.enqueue(game,self.application_list(cid))
             if refresh and mid in (2038,2041,2045):
@@ -691,6 +962,19 @@ class PartyService:
         for g,old,_ in updates:
             if g.character['id'] in refreshed:
                 self.publish_relocation(g,(old['map_id'],old['x'],old['y']),exclude=refreshed)
+        # 跟随者的位置必须像普通走路一样广播给附近的其他人，尤其是队长本人的客户端。
+        # 以前 1608(c_nobj_runto) 只发给跟随者自己：队长屏幕上队友永远停在入队时的
+        # 坐标，队长一走远就看起来「队友不见了」（换乘坐骑后走一段最明显）。
+        for g,old,_ in updates:
+            c=g.character
+            if c['id'] in refreshed or c['map_id'] in INSTANCE_SCENES:continue
+            move=packet(1608,['number','number','word','word','word','word'],
+                        [c['id'],c.get('run_speed',DEFAULT_RUN_SPEED),old['x'],old['y'],c['x'],c['y']])
+            for other in tuple(self.games.values()):
+                if (other is g or other.battle or not getattr(other,'_party_connected',False)
+                        or other.character['map_id']!=c['map_id']):continue
+                if max(abs(other.character[k]-c[k]) for k in ('x','y'))>96:continue
+                self.enqueue(other,move)
         self.pending_follow.discard(team['id'])
         getattr(self,'pending_follow_relocations',set()).discard(team['id'])
 
@@ -805,7 +1089,8 @@ class PartyService:
         if self.online(game.character['id']) is not game:return
         game._team_vitals = {}
         try:
-            refresh = (*game.restore_scene(), *game.scene_objects(), *game.sync_progression())
+            refresh = (*game.restore_scene(), *game.scene_objects(), *game.sync_progression(),
+                       *self.scene_link_packets(game))
         except Exception as error:
             failure = (type(error), str(error))
             if not isinstance(error, StorageBusy) and getattr(game, '_party_refresh_error', None) != failure:
@@ -924,7 +1209,7 @@ class PartyService:
                 and mid not in STALL_REQUESTS and mid not in AUCTION_REQUESTS
                 and mid not in FLAG_TRAVEL
                 and mid != SPARRING_REQUEST
-                and mid not in (SEND_FIREWORK,4172,4177,2204,2358,2359,1032,1034,1643,1644,1645,1649,1751,1764,1765,2299,3858,3859,3860,5259,5438)
+                and mid not in (SEND_FIREWORK,4172,4177,2204,2358,2359,1032,1033,1034,1035,1643,1644,1645,1649,1751,1764,1765,2299,3858,3859,3860,5259,5438)
                 and game.character['id'] not in self.battles and game.character['id'] not in getattr(self,'trades',{})):
             return local(mid,reader)
         with self.lock:
@@ -934,15 +1219,24 @@ class PartyService:
                 game.last_event = None
                 return self.drain(game) or None
             cid=game.character['id'];team=self.team(cid) if mid in (1643,1644,1645,1764,1765,1032,2204,2358,2359) or mid in FLAG_TRAVEL else None
+            # 跟随中的队员和队长锁在同一条链上：客户端自己的 lock_hero 靠
+            # team 状态判断，服务端这边再兜一层——走位和 NPC 对话一律拒绝，
+            # 并把人拉回队长身边，避免「跟着队还能自己跑、随手点 NPC」。
+            if mid in (1033,1034,1035,1645) and team is None:
+                team=self.team(cid)
+            if mid in (1643,1644,1645,1764,1765,1033,1034,1035) and team and team['leader_id']!=cid:
+                member=next(m for m in team['members'] if m['character_id']==cid)
+                if not member['away']:
+                    text='正在跟随队长，请先暂离队伍再单独行动。'
+                    if mid in (1033,1034,1035,1645):
+                        text='正在跟随队长，请先暂离队伍再与 NPC 对话。'
+                        game.dialog_open=False;game.dialog_npc=None;game.dialog_actions=[];game.npc_service_session=None
+                    return (notice(text),packet(1606,['number','word','word'],[cid,game.character['x'],game.character['y']]))
             if mid==1643:
                 from native946_player_market import stall_open
                 if stall_open(game):
                     return (notice('请先收摊再移动。'),packet(1606,['number','word','word'],
                             [cid,game.character['x'],game.character['y']]))
-            if mid in (1643,1644,1645,1764,1765) and team and team['leader_id']!=cid:
-                member=next(m for m in team['members'] if m['character_id']==cid)
-                if not member['away']:
-                    return (notice('正在跟随队长，请先暂离队伍再单独行动。'),packet(1606,['number','word','word'],[cid,game.character['x'],game.character['y']]))
             try:
                 scene_inbox_boundary = None
                 if mid in view_requests:

@@ -1,0 +1,3369 @@
+{
+ "client_revision": 946,
+ "entries": {
+  "一字千金": {
+   "calendar_days": 52,
+   "content": "#n每天#R8：00-23：55#n，找#R长安(623,30)#c(900)#R#u周斌#n#n参加活动，三界妙境探秘，文学武艺双全！",
+   "controller_ids": [
+    100151
+   ],
+   "controller_windows": [
+    [
+     "08:00",
+     "23:55"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "auto_path_aim",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "周斌",
+     "npc": 8951001,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2068,
+     "title": "一字千金",
+     "x": 623,
+     "y": 31
+    }
+   ],
+   "limits": [
+    "等级≥0转50级；≥3人组队；"
+   ],
+   "name": "一字千金",
+   "periods": [
+    [
+     480,
+     1435
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R周斌#n",
+   "weekdays": [
+    6,
+    7
+   ]
+  },
+  "万蝎窟": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升130级#n#r组队要求：#n3人以上#n#r秘境入口：#n琵琶洞（7,63）#c(5638)#R#u珠缳#n#c(0)#r秘境奖励：#n女娲之殇、元珠碎灵、大量守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "珠缳",
+     "npc": 5638,
+     "npc_type": 2,
+     "scene": 2238,
+     "shape": 2520,
+     "title": "万蝎窟传送人",
+     "x": 7,
+     "y": 63
+    }
+   ],
+   "limits": [],
+   "name": "万蝎窟",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "三界令": {
+   "calendar_days": 0,
+   "content": "#n请到长安皇宫门口(606，57)，找#c(4102)#R#u宋寒#n#n领取三界令任务，升级、得三界令牌两不误。#n#n（此任务是人物升级、练守护、练坐骑的好途径。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "宋寒",
+     "npc": 4102,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2421,
+     "title": "三界令任务使",
+     "x": 606,
+     "y": 57
+    }
+   ],
+   "limits": [],
+   "name": "三界令",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "我是唐王任命的大唐任务发布使,完成我的任务有助于提高你在大唐的地位，你愿意接受这些任务吗?",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "三调芭蕉扇": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升140级#n#r组队要求：#n五人#n#r副本入口：#n火焰山（219,50）#c(7773)#R#u老者#n#c(0)#r副本奖励：#n每周首次挑战可获得丰厚的奖励#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "老者",
+     "npc": 7773,
+     "npc_type": 1,
+     "scene": 2256,
+     "shape": 2386,
+     "title": "三调芭蕉扇副本",
+     "x": 219,
+     "y": 50
+    }
+   ],
+   "limits": [],
+   "name": "三调芭蕉扇",
+   "periods": [
+    [
+     480,
+     1380
+    ]
+   ],
+   "schedule_label": "周一8点-周日23点",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "两仪幻境": {
+   "calendar_days": 0,
+   "content": "时间：全天#n#r等级要求：80级#n#r任务要求：单人#n#r奖励：高额人物、守护经验，强大技能体验#n#rNPC：#c(6711)#R#u清玄童子#n#n#r提示：每天可获得#n8#n次高额经验奖励，#n每周首次挑战各关卡胜利可获得巨额经验奖励。",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "清玄童子",
+     "npc": 6711,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2368,
+     "title": "两仪幻境接引人",
+     "x": 509,
+     "y": 266
+    }
+   ],
+   "limits": [],
+   "name": "两仪幻境",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "九重幻境": {
+   "calendar_days": 105,
+   "content": "#n前往万妖谷（70，334）找#R#u涂山宁宁#n#n参与九重幻境。#n（可获得宝箱奖励，大量人物法宝道行奖励！）#n",
+   "controller_ids": [
+    100251
+   ],
+   "controller_windows": [
+    [
+     "20:00",
+     "23:55"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "special_config",
+   "givers": [
+    {
+     "kind": "timed",
+     "name": "涂山宁宁",
+     "npc": 8950001,
+     "npc_type": 1,
+     "scene": 2416,
+     "shape": 4657,
+     "title": "九重幻境使者",
+     "x": 70,
+     "y": 34
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；≥5人组队；"
+   ],
+   "name": "九重幻境",
+   "periods": [
+    [
+     1200,
+     1320
+    ]
+   ],
+   "special": true,
+   "trace": "前往寻找#R涂山宁宁#n",
+   "weekdays": [
+    4
+   ]
+  },
+  "了然蜃影": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升130级#n#r组队要求：#n3人以上#n#r秘境入口：#n破儿洞（44,31）#c(5077)#R#u如意真仙#n#c(0)#r秘境奖励：#n女娲之殇、元珠碎灵、大量守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "如意真仙",
+     "npc": 5077,
+     "npc_type": 3,
+     "scene": 2239,
+     "shape": 4345,
+     "title": "",
+     "x": 44,
+     "y": 31
+    }
+   ],
+   "limits": [],
+   "name": "了然蜃影",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "云阶秘藏": {
+   "calendar_days": 52,
+   "content": "前往长安（609,43）找#R云阶使者#n参与#R云阶秘藏#n。",
+   "controller_ids": [
+    100381
+   ],
+   "controller_windows": [
+    [
+     "14:00",
+     "16:30"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "special_config",
+   "givers": [
+    {
+     "kind": "timed",
+     "name": "云阶使者",
+     "npc": 8950002,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 4698,
+     "title": "云阶秘藏",
+     "x": 609,
+     "y": 43
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；5人组队；"
+   ],
+   "name": "云阶秘藏",
+   "periods": [
+    [
+     840,
+     990
+    ]
+   ],
+   "special": true,
+   "trace": "前往寻找#R云阶使者#n",
+   "weekdays": [
+    7
+   ]
+  },
+  "会猎狮驼": {
+   "calendar_days": 104,
+   "content": "#n找#R长安（587,62）#c(900)#R#u薇薇#n#n进入狮驼岭，清剿各路妖怪，挫败狮驼三魔的阴谋！",
+   "controller_ids": [
+    100131
+   ],
+   "controller_windows": [
+    [
+     "14:00",
+     "23:55"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "auto_path_aim",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "薇薇",
+     "npc": 8951002,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2410,
+     "title": "会猎狮驼",
+     "x": 587,
+     "y": 62
+    }
+   ],
+   "limits": [
+    "等级≥0转50级；≥3人组队；"
+   ],
+   "name": "会猎狮驼",
+   "periods": [
+    [
+     840,
+     1435
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R薇薇#n",
+   "weekdays": [
+    3
+   ]
+  },
+  "保镖任务": {
+   "calendar_days": 0,
+   "content": "#n请到长安长信镖局(269，286)，找#c(1047)#R#u赛天威#n#n领取单人或多人保镖任务。#n（这是赚取大话币的重要途径之一。）#n保镖任务与跑商任务为互斥选项，每日仅能选择其中一项完成，请根据自身需求选择。",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "赛天威",
+     "npc": 1047,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2472,
+     "title": "镖局老板",
+     "x": 269,
+     "y": 289
+    }
+   ],
+   "limits": [],
+   "name": "保镖任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "决战平顶山": {
+   "calendar_days": 105,
+   "content": "#n可到长安（641，275），（83，320）或（124，48）找#R茉雨仙子#n#n领取决战平顶山任务，一起抵抗天庭。#n#n（完成此任务可获得可观的法宝经验。）#n",
+   "controller_ids": [
+    100051
+   ],
+   "controller_windows": [
+    [
+     "20:00",
+     "22:00"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "tips_coords",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "茉雨仙子",
+     "npc": 8951003,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2054,
+     "title": "决战平顶山",
+     "x": 641,
+     "y": 275
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；≥3人组队；"
+   ],
+   "name": "决战平顶山",
+   "periods": [
+    [
+     1200,
+     1320
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R茉雨仙子#n",
+   "weekdays": [
+    5
+   ]
+  },
+  "决战灵山": {
+   "calendar_days": 52,
+   "content": "#n每天#R9：00-23：55#n，到#R长安（477，43）#c(900)#R#u南无弥勒尊佛#n#n南无弥勒尊佛#n领取任务，帮助联军，粉碎天庭阴谋。#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "giver_source": "auto_path_aim",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "南无弥勒尊佛",
+     "npc": 8951004,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 4549,
+     "title": "决战灵山",
+     "x": 477,
+     "y": 43
+    }
+   ],
+   "limits": [],
+   "name": "决战灵山",
+   "periods": [
+    [
+     540,
+     1435
+    ]
+   ],
+   "special": false,
+   "trace": "",
+   "weekdays": [
+    6,
+    7
+   ]
+  },
+  "剿灭流寇": {
+   "calendar_days": 209,
+   "content": "#n到#R帮派内#n剿灭来犯匪寇获取重赏。#n",
+   "controller_ids": [
+    100161,
+    100162
+   ],
+   "controller_windows": [
+    [
+     "14:00",
+     "14:30"
+    ],
+    [
+     "14:00",
+     "14:30"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "controller_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "徐岩",
+     "npc": 1054,
+     "npc_type": 2,
+     "scene": 2001,
+     "shape": 2436,
+     "title": "帮派接引人",
+     "x": 370,
+     "y": 264
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；≥3人组队；加入帮派"
+   ],
+   "name": "剿灭流寇",
+   "periods": [
+    [
+     840,
+     870
+    ]
+   ],
+   "special": false,
+   "trace": "寻找#R徐岩#n回帮剿匪",
+   "weekdays": [
+    2,
+    4
+   ]
+  },
+  "勇闯狮驼岭": {
+   "calendar_days": 0,
+   "content": "等级要求：#n0转80级#n#r组队要求：#n不限#n#r秘境入口：#n傲来国（225,73）#c(6861)#R#u李启明#n#c(0)#r秘境奖励：#n人物经验、守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "李启明",
+     "npc": 6861,
+     "npc_type": 2,
+     "scene": 2008,
+     "shape": 2400,
+     "title": "狮驼岭秘境传送",
+     "x": 225,
+     "y": 73
+    }
+   ],
+   "limits": [],
+   "name": "勇闯狮驼岭",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "狮驼岭群妖作乱，妖王蠢蠢欲动。少侠可愿随我前往秘境一探？#r#Y简单：0转80级以上；困难：飞升160级以上。五人组队，每日各一次。",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "大圣齐天路": {
+   "calendar_days": 0,
+   "content": "#n找#R花果山（63，22）#c(2601)#R#u孙悟空#n#n进入幻境，化身西游主角，勇闯齐天之路！#n（活跃度获得包含主支线与明雷。）",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "孙悟空",
+     "npc": 2601,
+     "npc_type": 3,
+     "scene": 2011,
+     "shape": 4365,
+     "title": "前无古人后无来者天下第一妖",
+     "x": 60,
+     "y": 19
+    }
+   ],
+   "limits": [],
+   "name": "大圣齐天路",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "大理寺答题": {
+   "calendar_days": 0,
+   "content": "#n到长安皇宫门口（662，55）找#c(4214)#R#u李洛封#n#n参加有奖问答。#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "李洛封",
+     "npc": 4214,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2422,
+     "title": "大理寺官员",
+     "x": 654,
+     "y": 58
+    }
+   ],
+   "limits": [],
+   "name": "大理寺答题",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "天地劫": {
+   "calendar_days": 104,
+   "content": "#n可到瑶池（138，28）找#c(5470)#R朱雀陵光神君#n#n报名参加天地劫。#n",
+   "controller_ids": [
+    100031,
+    100032
+   ],
+   "controller_windows": [
+    [
+     "14:00",
+     "20:00"
+    ],
+    [
+     "19:00",
+     "23:55"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "朱雀陵光神君",
+     "npc": 5470,
+     "npc_type": 3,
+     "scene": 2014,
+     "shape": 311,
+     "title": "天地劫征战使",
+     "x": 138,
+     "y": 28
+    }
+   ],
+   "limits": [
+    "等级≥0转50级；单人/组队；"
+   ],
+   "name": "天地劫",
+   "periods": [
+    [
+     840,
+     1200
+    ],
+    [
+     1140,
+     1435
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R朱雀陵光神君#n",
+   "weekdays": [
+    2,
+    6
+   ]
+  },
+  "天地劫2": {
+   "calendar_days": 104,
+   "content": "#n请前往花果山（30，120）找#c(5873)#R天蓬元帅#n#n报名参加天地劫之风云再起。#n",
+   "controller_ids": [
+    100021,
+    100022
+   ],
+   "controller_windows": [
+    [
+     "14:00",
+     "20:00"
+    ],
+    [
+     "19:00",
+     "23:55"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "天蓬元帅",
+     "npc": 5873,
+     "npc_type": 3,
+     "scene": 2011,
+     "shape": 2074,
+     "title": "义军征召使",
+     "x": 31,
+     "y": 123
+    }
+   ],
+   "limits": [
+    "等级≥0转50级；单人/组队；"
+   ],
+   "name": "天地劫2",
+   "periods": [
+    [
+     840,
+     1200
+    ],
+    [
+     1140,
+     1435
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R天蓬元帅#n",
+   "weekdays": [
+    2,
+    6
+   ]
+  },
+  "天庭任务": {
+   "calendar_days": 0,
+   "content": "#n请到花果山(37，40)，找#c(2615)#R#u马元帅#n#n领取任务，挑战四大天王获取高额经验奖励。#n#n（此任务是人物升级、练守护好途径，同时有机会获得银光石。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "马元帅",
+     "npc": 2615,
+     "npc_type": 1,
+     "scene": 2011,
+     "shape": 2058,
+     "title": "",
+     "x": 86,
+     "y": 21
+    }
+   ],
+   "limits": [],
+   "name": "天庭任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "天竺突围战": {
+   "calendar_days": 0,
+   "content": "#n每日#R12:00-14:00和21:00-23:00#n，等级大于#R80级#n的玩家组队前往#R长安（614,23）#c(900)#R#u毗沙雪薇#n#n处，进入天竺国击败来犯的天庭势力，粉碎敌方的攻势。",
+   "controller_ids": [
+    100171,
+    100172
+   ],
+   "controller_windows": [
+    [
+     "12:00",
+     "14:00"
+    ],
+    [
+     "21:00",
+     "23:00"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "controller_pos",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "毗沙雪薇",
+     "npc": 7316,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 4354,
+     "title": "天竺突围战发布使",
+     "x": 614,
+     "y": 23
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；≥3人组队；"
+   ],
+   "name": "天竺突围战",
+   "periods": [
+    [
+     720,
+     840
+    ],
+    [
+     1260,
+     1380
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R毗沙雪薇#n",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "天蓬问情": {
+   "calendar_days": 0,
+   "content": "等级要求：#n封圣165级#n#r组队要求：#n五人#n#r副本入口：#n天宫（132,186）#c(8012)#R#u猪八戒#n#c(0)#r副本奖励：#n每周首次挑战可获得丰厚的奖励#n#r体力消耗：50点#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "猪八戒",
+     "npc": 8012,
+     "npc_type": 2,
+     "scene": 2015,
+     "shape": 2074,
+     "title": "天蓬问情副本",
+     "x": 132,
+     "y": 187
+    }
+   ],
+   "limits": [],
+   "name": "天蓬问情",
+   "periods": [
+    [
+     480,
+     1380
+    ]
+   ],
+   "schedule_label": "周一8点-周日23点",
+   "special": true,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "夺镖": {
+   "calendar_days": 104,
+   "content": "#n9:00—21:30，三大镖局将经过五指山、大唐南和花果山。截获镖队可获得神秘的五龙箱。#n#n（挖掘自己或他人掩埋的五龙箱可获得惊喜奖励！）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "giver_source": "dynamic_squads",
+   "givers": [],
+   "limits": [],
+   "name": "夺镖",
+   "periods": [
+    [
+     540,
+     1290
+    ]
+   ],
+   "special": false,
+   "trace": "",
+   "weekdays": [
+    1
+   ]
+  },
+  "女儿国任务": {
+   "calendar_days": 0,
+   "content": "#n请到西梁女国集市(68，130)找#c(4842)#R#u西梁外交大臣#n#n领取女儿国任务，完成挑战获取高额经验奖励。#n#n（此任务适用于人物等级为飞升140级以上的玩家）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "西梁外交大臣",
+     "npc": 4842,
+     "npc_type": 3,
+     "scene": 2236,
+     "shape": 4354,
+     "title": "女儿国任务领取人",
+     "x": 68,
+     "y": 129
+    }
+   ],
+   "limits": [],
+   "name": "女儿国任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "守卫临墟": {
+   "calendar_days": 52,
+   "content": "通过#R长安（616，37）#R木叶#Y前往临墟",
+   "controller_ids": [
+    100241
+   ],
+   "controller_windows": [
+    [
+     "15:30",
+     "18:30"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "auto_path_aim",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "木叶",
+     "npc": 8951005,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 4746,
+     "title": "守卫临墟",
+     "x": 615,
+     "y": 37
+    }
+   ],
+   "limits": [
+    "等级≥飞升120级；"
+   ],
+   "name": "守卫临墟",
+   "periods": [
+    [
+     960,
+     1110
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R木叶#n或前往#R临墟#n",
+   "weekdays": [
+    6
+   ]
+  },
+  "官职任务": {
+   "calendar_days": 0,
+   "content": "#n请到皇城(434，91)，找#c(6515)#R#u官职助理#n#n领取官职任务，升级、功绩两不误。#n#n（此任务是人物升级官职的好途径。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "官职助理",
+     "npc": 6515,
+     "npc_type": 1,
+     "scene": 2002,
+     "shape": 2421,
+     "title": "",
+     "x": 435,
+     "y": 91
+    }
+   ],
+   "limits": [],
+   "name": "官职任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "宝象国降妖": {
+   "calendar_days": 104,
+   "content": "#n前往宝象国（82，53）找#c(7777)#R#u宝象国国师#n#n参与宝象国降妖。#n（可获得大量金身经验奖励！）#n",
+   "controller_ids": [
+    100191,
+    100192
+   ],
+   "controller_windows": [
+    [
+     "19:45",
+     "23:00"
+    ],
+    [
+     "19:45",
+     "23:00"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "宝象国国师",
+     "npc": 7777,
+     "npc_type": 1,
+     "scene": 2041,
+     "shape": 2435,
+     "title": "宝象国降妖特使",
+     "x": 82,
+     "y": 53
+    }
+   ],
+   "limits": [
+    "等级≥0转100级；≥3人组队；"
+   ],
+   "name": "宝象国降妖",
+   "periods": [
+    [
+     1200,
+     1320
+    ]
+   ],
+   "special": true,
+   "trace": "前往寻找#R宝象国国师#n",
+   "weekdays": [
+    1,
+    4
+   ]
+  },
+  "宫廷任务": {
+   "calendar_days": 0,
+   "content": "#n请到宫城（185，72），找#c(1355)#R#u易公公#n#n领取宫廷任务。#n（这是新手玩家单人升级的好任务。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "易公公",
+     "npc": 1355,
+     "npc_type": 1,
+     "scene": 2003,
+     "shape": 2507,
+     "title": "大太监",
+     "x": 185,
+     "y": 71
+    }
+   ],
+   "limits": [],
+   "name": "宫廷任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "封印千鬼域": {
+   "calendar_days": 0,
+   "content": "等级要求：#n封圣160级#n#r组队要求：#n不限#n#r秘境入口：#n傲来国（225,73）#c(6861)#R#u李启明#n#c(0)#r秘境奖励：#n人物经验、守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "李启明",
+     "npc": 6861,
+     "npc_type": 2,
+     "scene": 2008,
+     "shape": 2400,
+     "title": "狮驼岭秘境传送",
+     "x": 225,
+     "y": 73
+    }
+   ],
+   "limits": [],
+   "name": "封印千鬼域",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "狮驼岭群妖作乱，妖王蠢蠢欲动。少侠可愿随我前往秘境一探？#r#Y简单：0转80级以上；困难：飞升160级以上。五人组队，每日各一次。",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "巡游御天岭": {
+   "calendar_days": 0,
+   "content": "#n请到御天岭(205，56)找#c(6271)#R#u荡魔先锋#n#n领取任务，完成挑战获取高额经验奖励。#n#n（此任务适用于人物等级为封圣150级以上的玩家）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "荡魔先锋",
+     "npc": 6271,
+     "npc_type": 3,
+     "scene": 2357,
+     "shape": 2068,
+     "title": "御天岭任务指引人",
+     "x": 205,
+     "y": 56
+    }
+   ],
+   "limits": [],
+   "name": "巡游御天岭",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "御前文举": {
+   "calendar_days": 52,
+   "content": "#n可到孔庙（162，36）或（137，25）找科举报名官员#c(1953)#R#u金邦#n#n进行报名参加科举乡试。",
+   "controller_ids": [
+    100081
+   ],
+   "controller_windows": [
+    [
+     "10:00",
+     "20:00"
+    ]
+   ],
+   "count": "单人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "金邦",
+     "npc": 1953,
+     "npc_type": 1,
+     "scene": 2026,
+     "shape": 2422,
+     "title": "科举报名官员",
+     "x": 137,
+     "y": 25
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；单人/组队；"
+   ],
+   "name": "御前文举",
+   "periods": [
+    [
+     600,
+     1320
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R金邦#n开始乡试",
+   "weekdays": [
+    6,
+    7
+   ]
+  },
+  "御前武举": {
+   "calendar_days": 52,
+   "content": "#n可到阳关（219，157）找#c(4768)#R#u杨明#n#n报名参加御前武举。#n",
+   "controller_ids": [
+    100091
+   ],
+   "controller_windows": [
+    [
+     "16:00",
+     "18:00"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "杨明",
+     "npc": 4768,
+     "npc_type": 1,
+     "scene": 2006,
+     "shape": 2078,
+     "title": "御前武科举报名人",
+     "x": 220,
+     "y": 156
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；单人/组队；"
+   ],
+   "name": "御前武举",
+   "periods": [
+    [
+     960,
+     1080
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R杨明#n",
+   "weekdays": [
+    6,
+    7
+   ]
+  },
+  "扶摇殿": {
+   "calendar_days": 0,
+   "content": "等级要求：#n2转130级#n#r组队要求：#n3人以上#n#r秘境入口：#n方寸山（226,44）#c(3102)#R#u祝紫宸#n#c(0)#r秘境奖励：#n秘境套装、元珠碎灵、大量守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "祝紫宸",
+     "npc": 3102,
+     "npc_type": 2,
+     "scene": 2030,
+     "shape": 2106,
+     "title": "方寸山大弟子",
+     "x": 227,
+     "y": 43
+    }
+   ],
+   "limits": [],
+   "name": "扶摇殿",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "我身后便是扶摇殿了，到底是现有方寸山还是先有扶摇殿已经无从考证了，说方寸山立派于此是为了这扶摇殿的人也很多。相传，这扶摇殿里住了一位#Y“大人物”#W，若非有缘，就算进入这#Y“人间仙境”#W也是枉然。#r#Y（2转130级以上，五人组队，每日一次）",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "拯救牛魔王": {
+   "calendar_days": 104,
+   "content": "请各位英雄找到#R长安（616，27）#c(900)#R#u禺狨王#n#n，参加对抗天庭，破解阴谋，解救牛魔王伉俪#145",
+   "controller_ids": [
+    100141,
+    100142
+   ],
+   "controller_windows": [
+    [
+     "14:00",
+     "16:00"
+    ],
+    [
+     "21:00",
+     "23:00"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "controller_pos",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "禺狨王",
+     "npc": 6017,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 4540,
+     "title": "驱神大圣",
+     "x": 616,
+     "y": 27
+    }
+   ],
+   "limits": [
+    "等级≥0转50级；≥3人组队；"
+   ],
+   "name": "拯救牛魔王",
+   "periods": [
+    [
+     840,
+     1380
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R禺狨王#n",
+   "weekdays": [
+    1
+   ]
+  },
+  "捉鬼任务": {
+   "calendar_days": 0,
+   "content": "#n组队到幽冥地府(148，61)找#c(2142)#R#u驹#n#n可以领取抓鬼任务，这是组队升级的一个好途径。#n（此任务适用于人物等级80以上的玩家。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "驹",
+     "npc": 2142,
+     "npc_type": 1,
+     "scene": 2009,
+     "shape": 2057,
+     "title": "地府勾魂使",
+     "x": 148,
+     "y": 61
+    }
+   ],
+   "limits": [],
+   "name": "捉鬼任务",
+   "periods": [
+    [
+     10,
+     1435
+    ]
+   ],
+   "schedule_label": "00:10-23:55",
+   "special": false,
+   "supplemental": true,
+   "talk": "大凡人鬼之分,只在方寸间。方寸正,鬼可为神。方寸不正,人即为鬼。君不见古来惠臣孝子，何尝不以鬼为神乎。若夫曹瞒等辈，阴险莫测，岂得谓之为人耶?(注:钟尴施放法术后双倍时间对抓鬼的奖励影响成了双倍）",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "探秘水帘洞": {
+   "calendar_days": 0,
+   "content": "#n请通过#R花果山（11,50）#c(900)#R#u守洞老猴#n#n处进入水帘洞开始一番奇妙的探险。",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "守洞老猴",
+     "npc": 5718,
+     "npc_type": 2,
+     "scene": 2011,
+     "shape": 2301,
+     "title": "前往水帘洞",
+     "x": 11,
+     "y": 53
+    }
+   ],
+   "limits": [],
+   "name": "探秘水帘洞",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "攻山夺宝": {
+   "calendar_days": 105,
+   "content": "#n找#R阳关（180，155）#c(900)#R#u飞羽幻灵#n#n报名分配阵营，#R10：00-22：00#n，五指山阵营可在#R五指山（36,24）大刀帮军师#n处完成#R50#n次任务，昆仑山阵营可在#R昆仑山（135,420）开明兽#n处完成50次任务。#R22：00-23：00#n分，已分配阵营的英雄需保卫领地击退来敌，并于22:30分伺机击杀#R大刀帮帮主#n和#R开明兽#n！",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "giver_source": "auto_path_aim",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "飞羽幻灵",
+     "npc": 8951006,
+     "npc_type": 1,
+     "scene": 2006,
+     "shape": 4337,
+     "title": "攻山夺宝",
+     "x": 180,
+     "y": 155
+    }
+   ],
+   "limits": [],
+   "name": "攻山夺宝",
+   "periods": [
+    [
+     600,
+     1380
+    ]
+   ],
+   "special": false,
+   "trace": "",
+   "weekdays": [
+    5
+   ]
+  },
+  "新锐·无间魔狱": {
+   "calendar_days": 0,
+   "content": "等级要求：#n80级#n#r组队要求：#n五人#n#r入口：#n长安（558,75）#c(8009)#R#u魔狱守卫#n#c(0)#r",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "魔狱守卫",
+     "npc": 8009,
+     "npc_type": 1,
+     "scene": 2009,
+     "shape": 4662,
+     "title": "无间魔狱",
+     "x": 238,
+     "y": 160
+    }
+   ],
+   "limits": [],
+   "name": "新锐·无间魔狱",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "每周",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "无底洞": {
+   "calendar_days": 0,
+   "content": "等级要求：#n2转120级#n#r组队要求：#n3人以上#n#r秘境入口：#n狮驼岭（114,85）#c(6821)#R#u小巡风#n#c(0)#r秘境奖励：#n侠客函、主城建设物品、人物经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "小巡风",
+     "npc": 6821,
+     "npc_type": 3,
+     "scene": 2384,
+     "shape": 2107,
+     "title": "煞气缠身的小妖",
+     "x": 112,
+     "y": 85
+    }
+   ],
+   "limits": [],
+   "name": "无底洞",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "无界孤城": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升160级#n#r组队要求：#n不限#n#r秘境入口：#n北冥（44,101）#c(2854)#R#u冰雪之魄#n#c(0)#r秘境奖励：#n人物经验、守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "冰雪之魄",
+     "npc": 2854,
+     "npc_type": 1,
+     "scene": 2019,
+     "shape": 2076,
+     "title": "",
+     "x": 44,
+     "y": 101
+    }
+   ],
+   "limits": [],
+   "name": "无界孤城",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "无间魔狱": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升120级#n#r组队要求：#n五人#n#r入口：#n幽冥地府（238,160）#c(8009)#R#u魔狱守卫#n#c(0)#r",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "魔狱守卫",
+     "npc": 8009,
+     "npc_type": 1,
+     "scene": 2009,
+     "shape": 4662,
+     "title": "无间魔狱",
+     "x": 238,
+     "y": 160
+    }
+   ],
+   "limits": [],
+   "name": "无间魔狱",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "每月",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "智破通天": {
+   "calendar_days": 0,
+   "content": "等级要求：#n2转120级#n#r组队要求：#n不限#n#r秘境入口：#n西梁女国宫殿（62,9）#c(5414)#R#u听琴#n#c(0)#r秘境奖励：#n人物经验、守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "听琴",
+     "npc": 5414,
+     "npc_type": 2,
+     "scene": 2237,
+     "shape": 2446,
+     "title": "",
+     "x": 62,
+     "y": 10
+    }
+   ],
+   "limits": [],
+   "name": "智破通天",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "曼陀罗境": {
+   "calendar_days": 0,
+   "content": "幽深混沌之处，地水风火有无之间。令四曼法宝洞悉冥冥宇宙之力。前往曼陀罗境获取种族法宝道行，曼陀罗境共4层，随着层数的增加，曼陀罗境中的怪物也越来越强。每日可获得100次种族法宝道行。#r#R每日10:45-21:45每层曼陀罗境都将会出现曼陀罗境首领，击败后可获得各类珍稀道具。",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "曼陀罗境传送门",
+     "npc": 8071,
+     "npc_type": 1,
+     "scene": 2092,
+     "shape": 4417,
+     "title": "曼陀罗境",
+     "x": 62,
+     "y": 36
+    }
+   ],
+   "limits": [],
+   "name": "曼陀罗境",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "朱紫秘辛": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升180级#n#r组队要求：#n五人#n#r副本入口：#n朱紫国（174,172）#c(8075)#R#u金光太岁#n#c(0)#r副本奖励：#n每周首次挑战可获得丰厚的奖励#n#r体力消耗：50点#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "金光太岁",
+     "npc": 8075,
+     "npc_type": 1,
+     "scene": 2457,
+     "shape": 4851,
+     "title": "朱紫秘辛",
+     "x": 171,
+     "y": 171
+    }
+   ],
+   "limits": [],
+   "name": "朱紫秘辛",
+   "periods": [
+    [
+     480,
+     1380
+    ]
+   ],
+   "schedule_label": "周一8点-周日23点",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "比武大会": {
+   "calendar_days": 209,
+   "content": "#n从长安东车夫到襄阳家园（69，60）找#c(4764)#R#u任姚显#n#n参加三界比武大会。#n（得到的战绩可以兑换装备玉佩及其他奖励，战绩越高，奖励越丰厚！）#n",
+   "controller_ids": [
+    100011,
+    100012
+   ],
+   "controller_windows": [
+    [
+     "18:30",
+     "21:00"
+    ],
+    [
+     "20:30",
+     "23:00"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "任姚显",
+     "npc": 4764,
+     "npc_type": 3,
+     "scene": 2223,
+     "shape": 2472,
+     "title": "三界比武使者",
+     "x": 66,
+     "y": 56
+    }
+   ],
+   "limits": [
+    "等级≥0转90级；≥3人组队；"
+   ],
+   "name": "比武大会",
+   "periods": [
+    [
+     1140,
+     1260
+    ],
+    [
+     1260,
+     1380
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R任姚显#n",
+   "weekdays": [
+    1,
+    4
+   ]
+  },
+  "混沌密战": {
+   "calendar_days": 52,
+   "content": "通过#R长安（635，52）#R白鹤仙人#Y前往",
+   "controller_ids": [
+    100201
+   ],
+   "controller_windows": [
+    [
+     "14:00",
+     "16:30"
+    ]
+   ],
+   "count": "单/多人",
+   "giver_source": "auto_path_aim",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "白鹤仙人",
+     "npc": 8951007,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2398,
+     "title": "混沌密战",
+     "x": 635,
+     "y": 45
+    }
+   ],
+   "limits": [
+    "等级≥飞升120级；单人；"
+   ],
+   "name": "混沌密战",
+   "periods": [
+    [
+     870,
+     990
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R白鹤仙人#n",
+   "weekdays": [
+    6
+   ]
+  },
+  "满庭芳": {
+   "calendar_days": 0,
+   "content": "#n请二人组队到傲来，找#c(2007)#R#u情花仙子#n#n（247，61）领取任务，让我们从陌生人到朋友#n#n（此任务可以带给你和你的朋友丰富的友好度哦！）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "双人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "情花仙子",
+     "npc": 2007,
+     "npc_type": 1,
+     "scene": 2008,
+     "shape": 2307,
+     "title": "",
+     "x": 246,
+     "y": 58
+    }
+   ],
+   "limits": [],
+   "name": "满庭芳",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "桃李芳菲梨花笑,芍药婀娜李花俏，香茶一盏迎君到。一想到满园春色，芳菲处处,我就异常开心。爱花之人总是情感丰富一些，随着有情人越来越多,长安花店无花处的各色花卉都售罄一空了,不断催促我要情花，可我精力实在有限,看顾无暇。你有时间的话不妨带上一个同伴去帮忙照看一下花圃，如何?(与异性玩家组队,奖励更加丰厚!)",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "炼狱深渊": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升130级#n#r组队要求：#n3人以上#n#r秘境入口：#n乌斯藏（241,295）#c(4705)#R#u朱七#n#c(0)#r秘境奖励：#n秘境套装、元珠碎灵、大量守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "朱七",
+     "npc": 4705,
+     "npc_type": 2,
+     "scene": 2024,
+     "shape": 2381,
+     "title": "福陵山传送人",
+     "x": 238,
+     "y": 294
+    }
+   ],
+   "limits": [],
+   "name": "炼狱深渊",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "烽火连城": {
+   "calendar_days": 104,
+   "content": "#n可到#R长安（580,65）#c(900)#R#u孔雀明王#n#n处，前往英雄海前往协助飞羽对抗天庭来犯。#n",
+   "controller_ids": [
+    100061
+   ],
+   "controller_windows": [
+    [
+     "14:00",
+     "23:55"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "controller_pos",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "孔雀明王",
+     "npc": 7248,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 4602,
+     "title": "烽火连城活动使者",
+     "x": 580,
+     "y": 65
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；≥3人组队；"
+   ],
+   "name": "烽火连城",
+   "periods": [
+    [
+     840,
+     1435
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R孔雀明王#n",
+   "weekdays": [
+    2
+   ]
+  },
+  "物华天宝": {
+   "calendar_days": 52,
+   "content": "#n长安第一楼的老板#c(3432)#R#u花十娘#n#n广募大唐勇士，踏遍三界，探寻天宝图机密。今天#R14：30-16：30#n宝图大派送，一定要来参加哦！",
+   "controller_ids": [
+    100121
+   ],
+   "controller_windows": [
+    [
+     "14:30",
+     "16:30"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "花十娘",
+     "npc": 3432,
+     "npc_type": 3,
+     "scene": 2089,
+     "shape": 2461,
+     "title": "第一楼老板",
+     "x": 100,
+     "y": 54
+    }
+   ],
+   "limits": [
+    "等级≥0转50级；≥3人组队；"
+   ],
+   "name": "物华天宝",
+   "periods": [
+    [
+     870,
+     990
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R花十娘#n",
+   "weekdays": [
+    6,
+    7
+   ]
+  },
+  "玄天幻境": {
+   "calendar_days": 0,
+   "content": "等级要求：封圣140级#r入口：不周山（88,60）#c(8010)#R#u陌上岚#n#c(0)",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "陌上岚化身",
+     "npc": 8010,
+     "npc_type": 1,
+     "scene": 2360,
+     "shape": 4601,
+     "title": "玄天幻境",
+     "x": 79,
+     "y": 53
+    }
+   ],
+   "limits": [],
+   "name": "玄天幻境",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "每月",
+   "special": true,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "玉华州伏狮": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升180级#n#r组队要求：#n五人#n#r副本入口：#n竹节山（13,128）#c(7709)#R#u孙悟空#n#c(0)#r副本奖励：#n每周首次挑战可获得丰厚的奖励#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "孙悟空",
+     "npc": 7709,
+     "npc_type": 1,
+     "scene": 2439,
+     "shape": 2073,
+     "title": "玉华州伏狮副本",
+     "x": 13,
+     "y": 128
+    }
+   ],
+   "limits": [],
+   "name": "玉华州伏狮",
+   "periods": [
+    [
+     480,
+     1380
+    ]
+   ],
+   "schedule_label": "周一8点-周日23点",
+   "special": false,
+   "supplemental": true,
+   "talk": "那九头狮子九灵元圣带着一窝狮精占了竹节山，还偷了俺师兄弟的兵器。俺老孙正缺几个帮手，一起去会会它们！#r#Y飞升180级以上，5人组队，每周一次。",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "璇玑幻域": {
+   "calendar_days": 52,
+   "content": "#n请组队到长安（649，274）找#c(4760)#R#u神秘道人#n#n入场，活动中可获得钥匙打开宝箱。#n",
+   "controller_ids": [
+    100071
+   ],
+   "controller_windows": [
+    [
+     "10:00",
+     "23:55"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "神秘道人",
+     "npc": 4760,
+     "npc_type": 2,
+     "scene": 2001,
+     "shape": 4345,
+     "title": "璇玑幻域指引人",
+     "x": 647,
+     "y": 273
+    }
+   ],
+   "limits": [
+    "等级≥0转50级；单人/组队；"
+   ],
+   "name": "璇玑幻域",
+   "periods": [
+    [
+     600,
+     1435
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R神秘道人#n",
+   "weekdays": [
+    6,
+    7
+   ]
+  },
+  "白夜双生": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升180级#n#r组队要求：#n五人#n#r副本入口：#n汤谷（128,96）#c(7709)#R#u金蝉子#n#c(0)#r副本奖励：#n每周首次挑战可获得丰厚的奖励#n#r体力消耗：50点#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "金蝉子",
+     "npc": 8072,
+     "npc_type": 1,
+     "scene": 2436,
+     "shape": 4692,
+     "title": "白夜双生",
+     "x": 128,
+     "y": 96
+    }
+   ],
+   "limits": [],
+   "name": "白夜双生",
+   "periods": [
+    [
+     480,
+     1380
+    ]
+   ],
+   "schedule_label": "周一8点-周日23点",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "白龙剑冢": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升150级#n#r组队要求：#n不限#n#r秘境入口：#n西梁女国集市（208,154）#c(5435)#R#u艾丝蒂尔#n#c(0)#r秘境奖励：#n人物经验、守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "艾丝蒂尔",
+     "npc": 5435,
+     "npc_type": 2,
+     "scene": 2236,
+     "shape": 2520,
+     "title": "150级秘境传送",
+     "x": 209,
+     "y": 154
+    }
+   ],
+   "limits": [],
+   "name": "白龙剑冢",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "西凉以北有两处秘境：白龙剑冢埋着上古剑魂与白龙帝，无界孤城困着战死的亡灵与将军。少侠想去哪一处？#r#Y（白龙剑冢：飞升150级至封圣160级；无界孤城：飞升160级以上；三人组队，各每日一次）",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "百年后的来客": {
+   "calendar_days": 0,
+   "content": "活动时间：#n全天#n#r等级要求：#n80级#n#r任务要求：#n3人以上组队#n#r前往#R长安（573,69）#c(900)#R#u苍穹月#n#n处，解救未来的大唐，还可获得丰厚的经验道具奖励。",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "苍穹月",
+     "npc": 7510,
+     "npc_type": 2,
+     "scene": 2001,
+     "shape": 3184,
+     "title": "百年后的来客",
+     "x": 573,
+     "y": 67
+    }
+   ],
+   "limits": [],
+   "name": "百年后的来客",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "百年之后的潼关战火未熄，流民、土匪、落草的官兵混作一团，连妖物都趁乱出来作祟。少侠若肯随我走一遭，或许能改写那段往事。#r#Y【简单】#W1转100级以上#r#Y【困难】#W3转120级以上#r#W单人即可，每天各一次。",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "神器试炼": {
+   "calendar_days": 0,
+   "content": "#n请至少组队3人到长安(627，31)#c(6859)#R#u罗炎#n#n领取神器试炼任务，前往狮驼岭历练，获取高额经验奖励。#n#n（此任务适用于1转110级以上角色升级。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "罗炎",
+     "npc": 6859,
+     "npc_type": 3,
+     "scene": 2001,
+     "shape": 2583,
+     "title": "神器试炼",
+     "x": 627,
+     "y": 31
+    }
+   ],
+   "limits": [],
+   "name": "神器试炼",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "神器之力源自上古，唯有历经试炼方能驾驭。#r#Y【玩法】#W3人以上组队由队长发起，分#G简单#W（1转110级）、#G普通#W（2转130级）、#G困难#W（3转160级）三种难度，每种 10 场战斗。#r#Y【嘉奖】#W每周每场战斗的#G首次击杀#W可获得领奖标志#G★#W，累计 10/20/30 个可领取初级/中级/高级#G嘉奖礼盒#W；每周一 0:00 清空首杀和领奖记录。#r#Y【高额奖励】#W每天前 20 场胜利额外获得经验，困难难度还有几率获得#G神器残卷#W。",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "神魔轶事录": {
+   "calendar_days": 52,
+   "content": "#n请到宫城（173，89）找#c(2158)#R#u魏征#n#n进行报名，活动中可获得各种新奇好玩的画像。#n",
+   "controller_ids": [
+    100101
+   ],
+   "controller_windows": [
+    [
+     "09:00",
+     "23:55"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "魏征",
+     "npc": 2158,
+     "npc_type": 5,
+     "scene": 2003,
+     "shape": 2421,
+     "title": "人曹官",
+     "x": 172,
+     "y": 88
+    }
+   ],
+   "limits": [
+    "等级≥0转50级；≥3人组队；"
+   ],
+   "name": "神魔轶事录",
+   "periods": [
+    [
+     540,
+     1435
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R魏征#n",
+   "weekdays": [
+    6,
+    7
+   ]
+  },
+  "群星会": {
+   "calendar_days": 209,
+   "content": "#n可在长安（485,276）群星会向导#c(4373)#R#u张枢业#n#n处进入群星会场地。#n#n（经验奖励丰厚，更有机会掉落星符哦！）#n",
+   "controller_ids": [
+    100041,
+    100042
+   ],
+   "controller_windows": [
+    [
+     "20:00",
+     "22:00"
+    ],
+    [
+     "20:00",
+     "22:00"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "张枢业",
+     "npc": 4373,
+     "npc_type": 2,
+     "scene": 2001,
+     "shape": 2421,
+     "title": "群星会向导",
+     "x": 485,
+     "y": 276
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；单人/组队；"
+   ],
+   "name": "群星会",
+   "periods": [
+    [
+     1200,
+     1320
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R张枢业#n",
+   "weekdays": [
+    3,
+    5
+   ]
+  },
+  "联盟大战": {
+   "calendar_days": 104,
+   "content": "#n找#R阳关（239,163）#c(900)#R#u宋楚#n#n进入战场即可参加联盟大战。#n#n（参与联盟大战在结束时可以获得大量经验和丰厚奖励。）#n",
+   "controller_ids": [
+    100111
+   ],
+   "controller_windows": [
+    [
+     "20:45",
+     "22:30"
+    ]
+   ],
+   "count": "多人",
+   "giver_source": "record_locations",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "宋楚",
+     "npc": 2524,
+     "npc_type": 5,
+     "scene": 2006,
+     "shape": 2082,
+     "title": "",
+     "x": 235,
+     "y": 158
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；"
+   ],
+   "name": "联盟大战",
+   "periods": [
+    [
+     1245,
+     1350
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R宋楚#n",
+   "weekdays": [
+    7
+   ]
+  },
+  "聚仙庵": {
+   "calendar_days": 0,
+   "content": "等级要求：#n2转130级#n#r组队要求：#n3人以上#n#r秘境入口：#n破儿洞（44,31）#c(5077)#R#u如意真仙#n#c(0)#r秘境奖励：#n女娲之殇、元珠碎灵、大量守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "如意真仙",
+     "npc": 5077,
+     "npc_type": 3,
+     "scene": 2239,
+     "shape": 4345,
+     "title": "",
+     "x": 44,
+     "y": 31
+    }
+   ],
+   "limits": [],
+   "name": "聚仙庵",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "般若心境": {
+   "calendar_days": 0,
+   "content": "等级要求：#n封圣180级#n#r组队要求：#n五人#n#r副本入口：#n境（150,127）#c(8352)#R#u金蝉子#n#c(0)#r副本奖励：#n每周首次挑战可获得丰厚的奖励#n#r体力消耗：50点#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "金蝉子",
+     "npc": 8352,
+     "npc_type": 1,
+     "scene": 2459,
+     "shape": 4692,
+     "title": "般若心境",
+     "x": 150,
+     "y": 127
+    }
+   ],
+   "limits": [],
+   "name": "般若心境",
+   "periods": [
+    [
+     480,
+     1380
+    ]
+   ],
+   "schedule_label": "周一8点-周日23点",
+   "special": true,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "莲花洞任务": {
+   "calendar_days": 0,
+   "content": "#n请到莲花洞(79，56)找#c(4544)#R#u精细鬼#n#n领取莲花洞任务。#n（这是单人升级和修炼守护法宝的重要途径之一。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "精细鬼",
+     "npc": 4544,
+     "npc_type": 3,
+     "scene": 2221,
+     "shape": 4350,
+     "title": "炼宝炉",
+     "x": 81,
+     "y": 56
+    }
+   ],
+   "limits": [],
+   "name": "莲花洞任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "那些妖魔,四处作乱,原来是为了百灵塔!现在妖魔已经从了然之镜败退，却有集合起来,企图破坏百灵塔的封印!各路叛军已经在泉之源聚集,积极备战,守卫百灵塔,忘泉灵特命我在此接应各位!",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "菩提札记": {
+   "calendar_days": 0,
+   "content": "#n请前往西梁国集市（77，17）找#c(5473)#R小菩提#n#n领取菩提札记任务。#n#n（飞升玩家可领取此任务，并可获得丰厚的经验与金钱奖励。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "小菩提",
+     "npc": 5473,
+     "npc_type": 5,
+     "scene": 2236,
+     "shape": 2055,
+     "title": "灵树祈愿使",
+     "x": 78,
+     "y": 16
+    }
+   ],
+   "limits": [],
+   "name": "菩提札记",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "蟠桃盛会": {
+   "calendar_days": 52,
+   "content": "#n#通过#R长安（640,55）#c(900)#R#u流元帅#n#n进入蟠桃园，击败桃园中的天兵、天将和巨灵神。",
+   "controller_ids": [
+    100181
+   ],
+   "controller_windows": [
+    [
+     "14:30",
+     "16:30"
+    ]
+   ],
+   "count": "单/多人",
+   "giver_source": "auto_path_aim",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "流元帅",
+     "npc": 8951008,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2058,
+     "title": "蟠桃盛会",
+     "x": 640,
+     "y": 55
+    }
+   ],
+   "limits": [
+    "等级≥0转80级；"
+   ],
+   "name": "蟠桃盛会",
+   "periods": [
+    [
+     870,
+     990
+    ]
+   ],
+   "special": false,
+   "trace": "前往寻找#R流元帅#n",
+   "weekdays": [
+    7
+   ]
+  },
+  "西梁国赏金": {
+   "calendar_days": 0,
+   "content": "#n请到西梁女国集市(160，50)，找#c(5529)#R#u西梁物资官#n#n领取西梁女国赏金任务。#n#n（这是赚取大话币的重要途径之一,此任务适用于人物等级为飞升140级以上的玩家。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "西梁物资官",
+     "npc": 5529,
+     "npc_type": 3,
+     "scene": 2236,
+     "shape": 4354,
+     "title": "",
+     "x": 159,
+     "y": 49
+    }
+   ],
+   "limits": [],
+   "name": "西梁国赏金",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "西梁除魔": {
+   "calendar_days": 105,
+   "content": "#n周四14:30-16:30、19:30-21:30，找#R长安西市（244，11）#c(900)#R#u西梁女官#n#n，前往女儿国，击退入侵妖魔。#n（完成此任务可获得可观的天元经验。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "giver_source": "auto_path_aim",
+   "givers": [
+    {
+     "kind": "local",
+     "name": "西梁女官",
+     "npc": 8951009,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 4354,
+     "title": "西梁除魔",
+     "x": 244,
+     "y": 11
+    }
+   ],
+   "limits": [],
+   "name": "西梁除魔",
+   "periods": [
+    [
+     870,
+     1290
+    ]
+   ],
+   "special": false,
+   "trace": "",
+   "weekdays": [
+    4
+   ]
+  },
+  "跑商任务": {
+   "calendar_days": 0,
+   "content": "#n请到长安(336，76)，找#c(8271)#R#u钱多多#n领取单人任务开始跑商#n（这是赚取大话币的重要途径之一。）#n保镖任务与跑商任务为互斥选项，每日仅能选择其中一项完成，请根据自身需求选择。",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "钱多多",
+     "npc": 8271,
+     "npc_type": 1,
+     "scene": 2001,
+     "shape": 2432,
+     "title": "跑商玩法",
+     "x": 336,
+     "y": 76
+    }
+   ],
+   "limits": [],
+   "name": "跑商任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "轮回炼狱": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升140级#n#r组队要求：#n五人#n#r入口：#n魔西天（33,113）#c(8270)#R#u魔影#n#c(0)#r",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "魔影",
+     "npc": 8270,
+     "npc_type": 1,
+     "scene": 2451,
+     "shape": 3390,
+     "title": "轮回炼狱",
+     "x": 33,
+     "y": 113
+    }
+   ],
+   "limits": [],
+   "name": "轮回炼狱",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "每月",
+   "special": true,
+   "supplemental": true,
+   "talk": "轮回炼狱每月一季，队长带队首次进入时登记队伍，本季不能更换队员。挑战失败不掉进度，次数不限，按积分排名发放奖励。#r#Y（飞升140级以上，最多5人，每日08:30-23:00开放）",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "辟邪仪式": {
+   "calendar_days": 0,
+   "content": "#n拥有辟邪宝珠的勇士可在长安#c(3432)#R#u陈中亮#n#n处开启辟邪仪式，挑战BOSS。",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "陈中亮",
+     "npc": 4367,
+     "npc_type": 5,
+     "scene": 2001,
+     "shape": 4011,
+     "title": "辟邪仪式",
+     "x": 596,
+     "y": 51
+    }
+   ],
+   "limits": [],
+   "name": "辟邪仪式",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "辟邪宝珠蕴含灵力，集齐之后可以举行#Y辟邪仪式#W，开启太一玄文中的异闻。#r#Y【源、文、武】#W各一颗：得到一页幻灵玄文#r#Y【犬、豹、虎、龙】#W各一颗：得到一页异闻玄文",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "辟邪任务": {
+   "calendar_days": 0,
+   "content": "#n请到长安(600,48),点击#c(4365)#R#u皇榜#n#n领取辟邪任务，在三界杀敌获取宝珠。#n#n（宝珠是领取辟邪仪式的重要道具，辟邪仪式能带给你更多经验与物品奖励。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "皇榜",
+     "npc": 4365,
+     "npc_type": 3,
+     "scene": 2001,
+     "shape": 2630,
+     "title": "",
+     "x": 600,
+     "y": 48
+    }
+   ],
+   "limits": [],
+   "name": "辟邪任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "妖魔横行，朝廷张榜招募义士降妖。揭榜后 60 分钟内在练功区击败妖魔可获得#G辟邪宝珠#W，回到皇榜处点#G我是来上交宝珠的。#W即可上交领取经验赏赐。#r#Y【宝珠产地】#W犬：阳关、五指山　豹：东海、幽冥地府　虎：乌斯藏　龙：万寿山　武：昆仑山　文：北冥、宝象国野外、宝象国、波月洞　源：平顶山、乌鸡国野外、西凉女国野外（2转130级）#r#Y【次数】#W每周 14 次。",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "连环灭佛": {
+   "calendar_days": 0,
+   "content": "等级要求：#n2转120级#n#r组队要求：#n不限#n#r秘境入口：#n天宫（28,295）#c(2408)#R#u玄乾#n#c(0)#r秘境奖励：#n人物经验、守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "玄乾",
+     "npc": 2408,
+     "npc_type": 2,
+     "scene": 2015,
+     "shape": 2067,
+     "title": "",
+     "x": 27,
+     "y": 292
+    }
+   ],
+   "limits": [],
+   "name": "连环灭佛",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "兰若寺本是一座古刹，荒废多年，夜里常闻鬼哭。听闻树妖姥姥盘踞寺后，驱使女鬼勾引过路书生，吸其阳气献给黑山老妖。燕赤霞已先行一步，少侠若有胆量，我可送你前去。#r#Y（飞升120级以上，五人组队，每周一次）",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "逃离万妖国": {
+   "calendar_days": 0,
+   "content": "等级要求：#n飞升160级#n#r组队要求：#n不限#n#r秘境入口：#n傲来国（225,73）#c(6861)#R#u李启明#n#c(0)#r秘境奖励：#n人物经验、守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单/多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "李启明",
+     "npc": 6861,
+     "npc_type": 2,
+     "scene": 2008,
+     "shape": 2400,
+     "title": "狮驼岭秘境传送",
+     "x": 225,
+     "y": 73
+    }
+   ],
+   "limits": [],
+   "name": "逃离万妖国",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "狮驼岭群妖作乱，妖王蠢蠢欲动。少侠可愿随我前往秘境一探？#r#Y简单：0转80级以上；困难：飞升160级以上。五人组队，每日各一次。",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "通天台": {
+   "calendar_days": 0,
+   "content": "等级要求：#n封圣150级#n#r组队要求：#n3人以上#n#r秘境入口：#n西梁女国野外（177,21）#c(6214)#R#u异界之门#n#c(0)#r秘境奖励：#n女娲之殇、元珠碎灵、大量守护经验和守护特技经验#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "异界之门",
+     "npc": 6214,
+     "npc_type": 2,
+     "scene": 2235,
+     "shape": 4417,
+     "title": "通天台秘境",
+     "x": 174,
+     "y": 21
+    }
+   ],
+   "limits": [],
+   "name": "通天台",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "门后便是通天台，四方灵兽镇守台上。非封圣之身不得入内。#r#Y（封圣，五人组队，每日一次）",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "重返车迟国": {
+   "calendar_days": 0,
+   "content": "等级要求：#n封圣165级#n#r组队要求：#n五人#n#r副本入口：#n平顶山（171,121）#c(7778)#R#u孙悟空#n#c(0)#r副本奖励：#n每周首次挑战可获得丰厚的奖励#n#r体力消耗：50点#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "孙悟空",
+     "npc": 7778,
+     "npc_type": 1,
+     "scene": 2220,
+     "shape": 2073,
+     "title": "重返车迟国",
+     "x": 179,
+     "y": 127
+    }
+   ],
+   "limits": [],
+   "name": "重返车迟国",
+   "periods": [
+    [
+     480,
+     1380
+    ]
+   ],
+   "schedule_label": "周一8点-周日23点",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "闹新春": {
+   "calendar_days": 0,
+   "content": "活动时间：#n#r#n2023年1月11日—2023年2月7日 每天09:00—23:55#n#r等级要求：80级#n#r任务要求：组队#n#r前往#R长安（632,50）#c(900)#R#u玉兔仙子#n处，一起回顾旧岁迎接新年吧。",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "多人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "玉兔仙子",
+     "npc": 8277,
+     "npc_type": 1,
+     "scene": 2017,
+     "shape": 4659,
+     "title": "跑商玩法",
+     "x": 14,
+     "y": 71
+    }
+   ],
+   "limits": [],
+   "name": "闹新春",
+   "periods": [
+    [
+     540,
+     1435
+    ]
+   ],
+   "schedule_label": "09:00-23:55",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "高级官职任务": {
+   "calendar_days": 0,
+   "content": "#n请到皇城(434，91)，找#c(6515)#R#u官职助理#n#n领取高级官职任务，官职功绩、官职威望两不误。#n#n（此任务是人物升级官职、获取官职功绩的好途径。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "official950_task_tips",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "官职助理",
+     "npc": 6515,
+     "npc_type": 1,
+     "scene": 2002,
+     "shape": 2421,
+     "title": "",
+     "x": 435,
+     "y": 91
+    }
+   ],
+   "limits": [],
+   "name": "高级官职任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  },
+  "鬼王任务": {
+   "calendar_days": 0,
+   "content": "#n组队到幽冥地府(137，34)找#c(2123)#R#u钟馗#n#n可以领取抓鬼任务，这是组队升级的一个好途径。#n（此任务适用于人物等级飞升以上的玩家。）#n",
+   "controller_ids": [],
+   "controller_windows": [],
+   "count": "单人",
+   "dialogue_source": "real_server_talktext",
+   "giver_source": "task_tips_canonical_npc",
+   "givers": [
+    {
+     "kind": "world",
+     "name": "钟馗",
+     "npc": 2123,
+     "npc_type": 3,
+     "scene": 2009,
+     "shape": 2361,
+     "title": "抓鬼天师",
+     "x": 132,
+     "y": 31
+    }
+   ],
+   "limits": [],
+   "name": "鬼王任务",
+   "periods": [
+    [
+     0,
+     1439
+    ]
+   ],
+   "schedule_label": "全天",
+   "special": false,
+   "supplemental": true,
+   "talk": "大凡人鬼之分,只在方寸间。方寸正,鬼可为神。方寸不正,人即为鬼。君不见古来惠臣孝子，何尝不以鬼为神乎。若夫曹瞒等辈，阴险莫测，岂得谓之为人耶?(注:钟尴施放法术后双倍时间对抓鬼的奖励影响成了双倍）",
+   "trace": "",
+   "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ]
+  }
+ },
+ "generated_from": [
+  "native946_activity_rules.json",
+  "native946_activity_data.json",
+  "native946_calendar_data.json",
+  "native946_world_data.json",
+  "official950_task_tips (50 个补充活动的静态接引人点位与排期原文)",
+  "20261223 修正：按950 TASK_TIPS NPC引用只保留50个活动的真实接引人（去重同场景同名误配）；真服NPC对话数据补原版台词"
+ ]
+}

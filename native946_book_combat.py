@@ -33,30 +33,38 @@ def local_rng(battle,actor,phase):
     return Random(str(battle['id'])+':'+str(battle['round'])+':'+str(actor)+':'+phase)
 
 
-def hit_chance(actor, target):
-    return max(0, min(100, 90 + physical_value(actor, 'hit') - physical_value(target, 'dodge')))
+def fatal_cruel_damage(actor,target,rng,damage,effect=0):
+    """按原生物理致命/狂暴规则放大伤害并返回字效编号。
+
+    抽自 roll() 的判定块，供坐骑「如意金箍棒」群攻等追加物理伤害复用，
+    保证与守护普攻走完全相同的 FatalRate/CruelRate、抗致命/抗狂暴、
+    role_*_multiplier 与 mATTACK_EFFECT_* 字效。rng 调用顺序与 roll() 一致。
+    返回 (damage, effect)：effect 0=无 1=狂暴 2=致命。
+    """
+    fatal=max(0,min(100,physical_value(actor,'fatal')-target.get('anti_fatal',0)-value(target,'EquipReFatal')/10))
+    cruel=physical_value(actor,'cruel')-target.get('anti_cruel',0)-value(target,'EquipReCruel')/10
+    precise_cruel=value(actor,'cruel_basis_points')
+    cruel_scale=100 if precise_cruel else 1
+    if precise_cruel:
+        cruel=round(cruel*cruel_scale)+precise_cruel
+    cruel=max(0,min(100*cruel_scale,cruel))
+    if fatal and rng.randint(1,100)<=fatal:
+        damage=damage*(1500+actor.get('role_fatal_multiplier',0))/1000+target['hp']*.1
+        effect=DATA['native_attack_effects']['mATTACK_EFFECT_FATAL']
+    elif cruel and rng.randint(1,100*cruel_scale)<=cruel:
+        damage*= (1500+actor.get('role_cruel_multiplier',0))/1000
+        damage*= (10000-target.get('new_neidan_power',{}).get(280,0))/10000
+        effect=DATA['native_attack_effects']['mATTACK_EFFECT_CRUEL']
+    return damage,effect
 
 
 def roll(actor,target,rng,*,defend=False):
     miss=False;effect=0;damage=actor['attack']
     if involved(actor,target):
-        chance=hit_chance(actor,target)
+        chance=max(0,min(100,90+physical_value(actor,'hit')-physical_value(target,'dodge')))
         miss=rng.randint(1,100)>chance
         if miss:return dict(damage=0,miss=True,effect=0)
-        fatal=max(0,min(100,physical_value(actor,'fatal')-target.get('anti_fatal',0)-value(target,'EquipReFatal')/10))
-        cruel=physical_value(actor,'cruel')-target.get('anti_cruel',0)-value(target,'EquipReCruel')/10
-        precise_cruel=value(actor,'cruel_basis_points')
-        cruel_scale=100 if precise_cruel else 1
-        if precise_cruel:
-            cruel=round(cruel*cruel_scale)+precise_cruel
-        cruel=max(0,min(100*cruel_scale,cruel))
-        if fatal and rng.randint(1,100)<=fatal:
-            damage=damage*(1500+actor.get('role_fatal_multiplier',0))/1000+target['hp']*.1
-            effect=DATA['native_attack_effects']['mATTACK_EFFECT_FATAL']
-        elif cruel and rng.randint(1,100*cruel_scale)<=cruel:
-            damage*= (1500+actor.get('role_cruel_multiplier',0))/1000
-            damage*= (10000-target.get('new_neidan_power',{}).get(280,0))/10000
-            effect=DATA['native_attack_effects']['mATTACK_EFFECT_CRUEL']
+        damage,effect=fatal_cruel_damage(actor,target,rng,damage,effect)
     defense=target.get('defense',0)
     defense=defense*max(0,1000-actor.get('role_physical_penetration',0))//1000
     ignore=value(actor,'role_ignore_defense')

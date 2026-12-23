@@ -46,7 +46,8 @@ def bind_guardian_lifecycle(db):
 
 def updates(game, *, force=False):
     with game.progression.transaction(write=False) as db:
-        current = rows(db,game.progression.cid)
+        from native946_summon_help import pairs as help_pairs
+        current = [dict(key=slot, value=value) for slot, value in help_pairs(db, game.progression.cid)]
     visible = tuple((row['key'],row['value']) for row in current)
     if not force and visible == getattr(game,'_visible_guardian_assists',()):
         return ()
@@ -78,4 +79,4 @@ def receive(game, mid, reader):
             db.execute('DELETE FROM native_team_guardian_assists WHERE summon_id=? OR (team_id=? AND slot=?)',
                        (sid,team['id'],slot))
             db.execute('INSERT INTO native_team_guardian_assists VALUES(?,?,?,?)',(team['id'],p.cid,slot,sid))
-        return (*updates(game,force=True), text_notice('已更新本队助战阵位。活动中的助战出场与结算尚待接通。'))
+    return (*updates(game,force=True), text_notice('已更新本队助战阵位。活动中的助战出场与结算尚待接通。'))

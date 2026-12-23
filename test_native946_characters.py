@@ -207,6 +207,19 @@ class CharacterTests(unittest.TestCase):
         self.assertEqual(len(game.account_packets()),2)
         self.assertIs(game.characters,store)
 
+    def test_hero_info_pote_max_follows_stage_caps(self):
+        from native946_characters import hero_info, pote_max
+        base = dict(id=2, showid=2, name='t', role_id=311, race=7, sex=2, level=185,
+                    experience=12829664, gold=0, rei=0, fly=0, feng=0)
+        self.assertEqual(pote_max(base), 20_000_000)
+        self.assertEqual(hero_info(base)['PoteMax'], 20_000_000)
+        self.assertEqual(pote_max(dict(base, rei=1, fly=2, feng=3)), 9_999_999_999)
+        self.assertEqual(pote_max(dict(base, level=120, rei=1)), 50_000_000)
+        self.assertEqual(pote_max(dict(base, level=140, rei=2)), 90_000_000)
+        self.assertEqual(pote_max(dict(base, level=180, fly=1)), 120_000_000)
+        self.assertEqual(pote_max(dict(base, level=185, feng=1)), 9_999_999_999)
+        self.assertEqual(pote_max(dict(base, jing=1)), 9_999_999_999)
+
 
 if __name__ == "__main__":
     unittest.main()

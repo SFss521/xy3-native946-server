@@ -98,31 +98,6 @@ def expire_dye(game):
         return Cosmetics(game).visual_packets(recreate=True)
 
 
-def clear_expired_ride(db, cid, now):
-    return db.execute(
-        """UPDATE cosmetic_features AS ride SET value=0
-           WHERE ride.character_id=? AND ride.key='ride' AND ride.value<>0
-             AND NOT EXISTS (
-                 SELECT 1 FROM cosmetic_features AS mount
-                 WHERE mount.character_id=ride.character_id AND mount.key='mount:'||ride.value
-                   AND (mount.expires=0 OR mount.expires>?)
-             )""", (cid, now)).rowcount
-
-
-def expire_ride(game):
-    published = getattr(game, '_published_cosmetic_appearance', None) or game.character.get('appearance', {})
-    expires = published.get('_mount_ride_expires', 0)
-    now = int(time())
-    if not expires or expires > now:
-        return ()
-    from native946_cosmetics import Cosmetics
-
-    with game.progression.transaction() as db:
-        dropped = clear_expired_ride(db, game.progression.cid, now)
-    visuals = Cosmetics(game).visual_packets()
-    return (*visuals, packet(2267, ['number'], [0])) if dropped else visuals
-
-
 def apply_random_dye(game, mount):
     from native946_mall_uses import features
     from native946_refinement import Refinement

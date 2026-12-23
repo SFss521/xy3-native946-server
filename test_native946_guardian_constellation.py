@@ -28,6 +28,10 @@ class GuardianConstellationTests(unittest.TestCase):
     def click(self, g, nid, label, menu=None):
         return self.choose(g,nid,self.label(g,nid,label,look=menu is None,replies=menu or ()))
 
+    def shop_entry(self, g, nid):
+        """章嘉一级菜单是真服三项，守护商铺入口在「我想申请开店」二级菜单。"""
+        return self.click(g, nid, '我想申请开店')
+
     def test_shayao_sigil_preserves_failed_entry_and_uses_local_battle(self):
         from native946_trade import Trade
 
@@ -110,9 +114,9 @@ class GuardianConstellationTests(unittest.TestCase):
             iid = db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,?,?,?,1)',
                              (self.a.progression.cid,42000,page,slot)).lastrowid
         self.call(self.a,807,sid,iid)
-        root = self.click(self.a,npc,'守护商铺')
+        root = self.click(self.a,npc,'守护商铺',self.shop_entry(self.a,npc))
         self.click(self.a,npc,'开设守护商铺',root)
-        root = self.click(self.a,npc,'守护商铺')
+        root = self.click(self.a,npc,'守护商铺',self.shop_entry(self.a,npc))
         selection = self.click(self.a,npc,'选择守护上架',root)
         pricing = self.click(self.a,npc,'猴儿精',selection)
         self.click(self.a,npc,'100现金',pricing)
@@ -120,11 +124,11 @@ class GuardianConstellationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.a.summons.rename(sid,'别名')
 
-        root = self.click(self.b,npc,'守护商铺')
+        root = self.click(self.b,npc,'守护商铺',self.shop_entry(self.b,npc))
         selection = self.click(self.b,npc,'浏览在售守护',root)
         detail = self.click(self.b,npc,'猴儿精',selection)
         self.label(self.b,npc,'确认购买',look=False,replies=detail)
-        root = self.click(self.b,npc,'守护商铺')
+        root = self.click(self.b,npc,'守护商铺',self.shop_entry(self.b,npc))
         self.assertIn(1812,[mid(p) for p in self.click(self.b,npc,'打开守护商铺列表',root)])
         shop = self.a.progression.cid
         self.assertEqual([mid(p) for p in self.call(self.b,1845,shop,0)],[1810,1819])
@@ -147,7 +151,7 @@ class GuardianConstellationTests(unittest.TestCase):
                 (self.b.progression.cid,sid))
         with self.assertRaisesRegex(ValueError,'已经转售'):
             self.a.summons.acquire(3197,'market-fixture')
-        self.click(self.a,npc,'取出守护商铺收入',self.click(self.a,npc,'守护商铺'))
+        self.click(self.a,npc,'取出守护商铺收入',self.click(self.a,npc,'守护商铺',self.shop_entry(self.a,npc)))
         self.assertEqual(self.gold(self.a),1089)
 
     def test_guardian_shop_rejects_equipped_jade_and_allows_withdrawal(self):
@@ -168,8 +172,8 @@ class GuardianConstellationTests(unittest.TestCase):
                              (owner,page,slot)).lastrowid
             db.execute('INSERT INTO native_guardian_jade(item_id,main,bonus) VALUES(?,?,?)',(iid,'[[1,1]]','[]'))
         self.assertIn(3944,[mid(p) for p in self.call(seller,3947,sid,1,iid)])
-        self.click(seller,npc,'开设守护商铺',self.click(seller,npc,'守护商铺'))
-        selection = self.click(seller,npc,'选择守护上架',self.click(seller,npc,'守护商铺'))
+        self.click(seller,npc,'开设守护商铺',self.click(seller,npc,'守护商铺',self.shop_entry(seller,npc)))
+        selection = self.click(seller,npc,'选择守护上架',self.click(seller,npc,'守护商铺',self.shop_entry(seller,npc)))
         notice = '请先卸下宝玉'.encode('gb18030')
         self.assertIn(notice,next(p for p in self.click(seller,npc,'猴儿精',selection) if mid(p)==98))
         with seller.progression.transaction() as db:
@@ -177,7 +181,7 @@ class GuardianConstellationTests(unittest.TestCase):
             db.execute('INSERT INTO native_guardian_shop_stock(owner,summon_id,price) VALUES(?,?,100)',(owner,sid))
 
         seller_gold = self.gold(seller)
-        self.click(buyer,npc,'打开守护商铺列表',self.click(buyer,npc,'守护商铺'))
+        self.click(buyer,npc,'打开守护商铺列表',self.click(buyer,npc,'守护商铺',self.shop_entry(buyer,npc)))
         self.assertEqual([mid(p) for p in self.call(buyer,1845,owner,0)],[1810,1819])
         self.assertIn(notice,next(p for p in self.call(buyer,1839,owner,sid,1,100) if mid(p)==98))
         self.assertEqual((self.gold(seller),self.gold(buyer)),(seller_gold,1000))
@@ -189,12 +193,12 @@ class GuardianConstellationTests(unittest.TestCase):
 
         with seller.progression.transaction() as db:
             db.execute('UPDATE summons SET level=101,cor=101,mag=101,strength=101,speed=101,points=404 WHERE id=?', (sid,))
-        selection = self.click(seller,npc,'查看或撤回守护',self.click(seller,npc,'守护商铺'))
+        selection = self.click(seller,npc,'查看或撤回守护',self.click(seller,npc,'守护商铺',self.shop_entry(seller,npc)))
         self.click(seller,npc,'取回该守护',self.click(seller,npc,'猴儿精',selection))
         restored = seller.summons.get(sid)
         self.assertEqual((restored['level'], restored['experience'], restored['points']), (100, 4000, 400))
         self.assertIn(3944,[mid(p) for p in self.call(seller,3951,sid,1)])
-        selection = self.click(seller,npc,'选择守护上架',self.click(seller,npc,'守护商铺'))
+        selection = self.click(seller,npc,'选择守护上架',self.click(seller,npc,'守护商铺',self.shop_entry(seller,npc)))
         self.click(seller,npc,'100现金',self.click(seller,npc,'猴儿精',selection))
         self.assertEqual([mid(p) for p in self.call(buyer,1845,owner,0)],[1810,1819])
         self.assertIn(1819,[mid(p) for p in self.call(buyer,1839,owner,sid,1,100)])

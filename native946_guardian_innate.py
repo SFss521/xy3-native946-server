@@ -43,6 +43,14 @@ LEARNABLE = {
     4908: dict(name='紫金护体',intro='入场时获得三类铃铛护盾。'),
 }
 
+# 「境」特技（4634/4635、4714~4737、4745~4748 共 30 条）来自客户端
+# BaseDataConfig.JingStuntConfig，和境技能图鉴是同一份清单（图鉴按编号铺两页）。
+# 境格里存的就是这些编号，客户端拿编号去读图标 `skill/40x40/<编号>.tcp`，
+# 编号不在清单里就会画成空白格，所以别再往这里塞自造编号。
+from native946_court_lists import JING_SKILLS as _JING_SKILLS  # noqa: E402
+
+LEARNABLE.update(_JING_SKILLS)
+
 
 def stunt_rank(pet):
     return 10000 if pet.get('ascension') else pet.get('rebirth', 0) * 1000 + pet.get('level', 0)
@@ -59,9 +67,25 @@ def learning_slots(pet):
     rank = stunt_rank(pet)
     known = known_skills(pet)
     occupied = {row['position'] for row in pet.get('innate_skills', ())}
-    return {position: tuple(skill for skill in native[key] if skill in NATIVE_SKILLS and skill not in known)
-            for position, (key, required) in enumerate(STUNT_RANKS.items(), 1)
-            if rank >= required and position not in occupied}
+    slots = {position: list(dict.fromkeys(skill for skill in native[key]
+                                          if skill in NATIVE_SKILLS and skill not in known))
+             for position, (key, required) in enumerate(STUNT_RANKS.items(), 1)
+             if rank >= required and position not in occupied}
+    # 珍稀守护进阶吸附来的天赋技能进「可领悟池」：进阶面板「技能进阶」行先
+    # 亮出图标，随后玩家到守护技能页第一排第 4 / 5 格点「悟」才真正学会。
+    # 只挂这两格，不往 1~3 格塞，也不自动写进技能格。
+    from native946_rare_guardians import ABSORB_MAX, ABSORB_SLOTS
+
+    for index, skill in enumerate(list(pet.get('rare_absorbed', ()))[:ABSORB_MAX]):
+        if index >= len(ABSORB_SLOTS):
+            break
+        position = ABSORB_SLOTS[index]
+        if position in occupied or int(skill) in known:
+            continue
+        slots.setdefault(position, [])
+        if int(skill) not in slots[position]:
+            slots[position].append(int(skill))
+    return {position: tuple(skills) for position, skills in slots.items()}
 
 
 def records(pet, excluded=()):
@@ -80,13 +104,17 @@ def records(pet, excluded=()):
     for position, (key, required) in enumerate((*STUNT_RANKS.items(), ('sk3140', 3140)), 1):
         if position == 1 or rank < required:
             continue
-        for skill in native[key]:
+        # 本物种在本格可选的技能 + 已从珍稀进阶吸附并领悟的技能（可能来自别的物种）。
+        candidates = list(native[key]) + [skill for skill, trained in training.items()
+                                          if int(trained.get('position') or 0) == position]
+        for skill in dict.fromkeys(int(value) for value in candidates):
             trained = training.get(skill)
             if trained is None or skill in assigned:
                 continue
             saved_position = trained.get('position')
             if saved_position == position:
-                meta = NATIVE_SKILLS.get(skill)
+                meta = (NATIVE_SKILLS.get(skill) or LEARNABLE.get(skill)
+                        or SKILLS.get(skill))
             elif saved_position is None:
                 meta = LEARNABLE.get(skill)
             else:
@@ -95,8 +123,23 @@ def records(pet, excluded=()):
                 entries.append((position, skill, meta))
                 assigned.add(skill)
     upgrades=pet.get('jing_books',())
-    entries.extend((row['position'],row['skill'],LEARNABLE[row['skill']]) for row in upgrades
-                   if not any(skill==row['skill'] for _,skill,_ in entries))
+    # 境技能固定走 wire position 13：客户端「特殊技能」页在 update_data 里调用
+    # transfer_jing_skill_list，把这个 13 统一映射成第一行最后一格（第 6 格，
+    # 也就是写着「境」的那格）。不要在这里改成 6——客户端按 13 认格，改成 6
+    # 反而落不到境技能格。这跟「内丹技能」页的内丹数据没有任何关系。
+    from native946_court_lists import JING_SKILLS as _JING_TABLE
+
+    for row in upgrades:
+        # 现取 court_lists，热更顺序颠倒时也不会把境技能当未知技能丢掉；
+        # 珍稀进阶吸附来的是普通天赋技能（不在 LEARNABLE 也不在境表），
+        # 依次退回 SKILLS / NATIVE_SKILLS，最后才用编号当名字。
+        skill = int(row['skill'])
+        meta = (LEARNABLE.get(skill) or _JING_TABLE.get(skill)
+                or SKILLS.get(skill) or NATIVE_SKILLS.get(skill)
+                or dict(name='特技%d' % skill, intro=''))
+        if any(known == skill for _, known, _ in entries):
+            continue
+        entries.append((int(row['position']), skill, meta))
     hidden=set(excluded)|{row['base'] for row in upgrades}
     for position, skill, meta in entries:
         if skill in hidden:

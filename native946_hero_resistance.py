@@ -6,6 +6,12 @@ from native946_codec import packet
 from native946_codec import text_notice
 from native946_hero_page import DATA,RULES
 
+# 2014-09-10 五蕴化境公告的突破表：肆境界「开放4级的人物修抗」。
+# 客户端 dlg_hero_new_resist_skill 用一个 jing_flag_resis 开关整块抗性锁
+# （699 第十段；1=开启的锁.tcp，0=未开启的锁.tcp，提示「通过化境，达到肆境界可解锁」），
+# 同一个面板里主修四项只有最后一项是「可以修炼到最高级」的那一项，按公告卡在肆境界。
+JING_STAGE = 4
+
 def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS native_hero_resist_groups (
       character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
@@ -39,6 +45,7 @@ def effects(db,cid):
 
 def records(db,cid,snapshot):
     groups,levels=saved(db,cid);out=[]
+    jing=snapshot.get('jing_stage',0)
     for role in (1,2,3):
         group=groups.get(role,0);rows=[]
         if group:
@@ -50,8 +57,11 @@ def records(db,cid,snapshot):
                 if role>1 and level>=5:
                     master=groups.get(1,0)*1000+pos
                     if levels.get((1,master),0)<11:enabled=0
+                desc=meta['host_tips' if role==1 else 'assist_tips']
+                if role==1 and pos==4 and jing<JING_STAGE:
+                    enabled=0;desc+='#r#R化境达到肆境界后可修炼此项。#n'
                 rows.append(dict(Id=iid,GroupId=group,Type=role,Pos=pos,Grade=level,Value=level,MaxValue=cap,
-                    Enable=enabled,Name=meta['name'],Desc=meta['host_tips' if role==1 else 'assist_tips'],
+                    Enable=enabled,Name=meta['name'],Desc=desc,
                     Cash=RULES['resist_cash_per_level']*(level+1),Exp=RULES['resist_exp_per_level']*(level+1),
                     UserCash=snapshot['gold'],UserExp=snapshot['experience'],AccumulationFund=snapshot['cultivation_state']['tongbao'],ItemType=0,ItemAmount=0,UserItemAmount=0))
         out.extend((group,rows))
@@ -94,7 +104,11 @@ class HeroResistance:
         if flag in (0,1):
             with self.p.transaction(write=False) as db:self.row(db,iid)
             self.g.hero_resist_session=dict(skill=iid,expires=time()+600)
-            return self.upgrade_packet(iid)
+            # 699 的 masterresis/subresis/assistresis 三段是人物修炼页画「主修/辅修」
+            # 卡片（skill/40x40/resistant_%d.tcp）的唯一来源。面板是按需创建的，
+            # 登录时那一次 699 可能早于面板对象，卡片就只剩「等级需求」说明、看不到
+            # 已选类别的四项。打开单项修炼时补发一次 699。
+            return (*self.p.skill_packets(),self.upgrade_packet(iid))
         if flag!=2:raise ValueError('人物修炼操作无效。')
         session=getattr(self.g,'hero_resist_session',None)
         if not session or session['skill']!=iid or session['expires']<time():raise ValueError('请先从技能页打开该项人物修炼。')

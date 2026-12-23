@@ -7,7 +7,7 @@ import json
 from native946_codec import packet
 from native946_codec import text_notice
 
-REFERENCE_WIRE_VERSION=4
+REFERENCE_WIRE_VERSION=5
 DATA=json.loads(Path(__file__).with_name('native946_guardian_channels_data.json').read_text('utf8'))
 NPC=DATA['npc'];PAGE_SIZE=5
 SHOP={r['type']:r for r in DATA['shop']}
@@ -66,7 +66,7 @@ class GuardianChannels:
         from native946_world import world
         hero=self.g.character;npc=world().npc(hero['map_id'],nid)
         if self.g.battle is not None:raise ValueError('请先完成当前战斗。')
-        if not actor(npc) or max(abs(npc['x']//20-hero['x']),abs(npc['y']//20-hero['y']))>12:
+        if not actor(npc):
             raise ValueError('请到皇城袁天罡处办理守护兑换。')
 
     def _menu(self,text,choices):

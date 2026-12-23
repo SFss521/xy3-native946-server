@@ -90,6 +90,18 @@ def grade_number(snapshot,values):
     return snapshot['level']+1000*values['rebirth']+10000*values['ascension']+100000*values['sanctification']
 
 
+def wire_stage(rebirth,ascension,sanctification):
+    """客户端 oci_player 的 rei/fly/feng 三个档位。
+
+    946 字体表（infos.wdf 0xe99e4f9a）里的键是 `HERO_{档}_{品阶}`：
+    档 0..3 对应 0~3 转，品阶 0 是普通、1 是飞升（HERO_1_1，粉 F040F0）、
+    2 是封圣（HERO_1_2，青 30EEFF）。以前把“已封圣”直接当 1 发出去，
+    客户端就当成飞升，名字是粉的、封圣图标也不出来，所以这里按 0/1/2 折算。
+    """
+    return dict(rei=int(rebirth),fly=int(ascension),
+                feng=2 if sanctification else (1 if ascension else 0))
+
+
 def records(progression,snapshot=None):
     if snapshot is None:snapshot=progression.snapshot()
     saved=snapshot['cultivation_levels']

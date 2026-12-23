@@ -3,6 +3,16 @@ from time import time
 
 from native946_codec import packet, text_notice
 
+# 培养模块（激活/逆转/洗炼/道行）由 gameplay 按需 import，旧热更入口未列入它；
+# 本模块在热更入口中已 reload，借此时机连带刷新培养模块，让在线进程无需重启
+# 即可拿到最新的 _available_rolls（空权重表按原生明文规则回退）。
+try:
+    from importlib import reload as _reload
+    import native946_race_fabao_cultivation as _rfc
+    _reload(_rfc)
+except ImportError:
+    pass
+
 
 QUEST = '125025'  # 四曼陀罗
 MENTOR = (2024, 8044)  # 乌斯藏·黑熊精
@@ -47,14 +57,34 @@ def schema(db):
         PRIMARY KEY(character_id,tier))''')
 
 
+def unlocked(db, cid):
+    """种族法宝解锁判定：封圣 180 级即视为完成「开启种族法宝」奖励。
+
+    946 原生以四曼陀罗(125025)完成作为解锁条件，但该任务的分阶段脚本在
+    native946_story_data.json 标注为 missing_original_stage_script，本机无法经
+    正常流程完成，导致已封圣角色也永远拿不到种族法宝主动/被动技能。按本机规则，
+    任务已完成时按原生解锁；分阶段脚本缺失时，封圣 180 级即视为已解锁，
+    让已具备资格的封圣角色正常参与种族法宝战斗与两仪属性结算。
+    """
+    from native946_training import state as cultivation
+
+    row = db.execute('SELECT level FROM characters WHERE id=?', (cid,)).fetchone()
+    if not row or not cultivation(db, cid)['sanctification'] or row[0] < 180:
+        return False
+    if db.execute('SELECT 1 FROM native_campaign_runs WHERE character_id=? AND chapter=? AND state=\'completed\'',
+                  (cid, QUEST)).fetchone():
+        return True
+    from native946_tasks import STORIES
+    return STORIES.get(int(QUEST), {}).get('implementation') == 'missing_original_stage_script'
+
+
 def state(db, cid):
     from native946_training import state as cultivation
 
     level = db.execute('SELECT level FROM characters WHERE id=?', (cid,)).fetchone()[0]
     if not cultivation(db, cid)['sanctification'] or level < 180:
         raise ValueError('达到封圣180级后可找乌斯藏的黑熊精领取四曼陀罗。')
-    if not db.execute('SELECT 1 FROM native_campaign_runs WHERE character_id=? AND chapter=? AND state=\'completed\'',
-                      (cid, QUEST)).fetchone():
+    if not unlocked(db, cid):
         raise ValueError('请先完成四曼陀罗，完成后解锁种族法宝。')
     saved = db.execute('SELECT * FROM native_race_fabao WHERE character_id=?', (cid,)).fetchone()
     attrs = db.execute('SELECT * FROM native_race_fabao_attributes WHERE character_id=? ORDER BY tier', (cid,)).fetchall()
@@ -151,8 +181,8 @@ def mentor_guide(game,nid,op,target=None):
 def effects(db, cid, character):
     if not character['sanctification'] or character['level']<180:
         return {}
-    run=character['campaign']['runs'].get(QUEST,{})
-    if run.get('state')!='completed':return {}
+    if not unlocked(db, cid):
+        return {}
     result={};seen={}
     rows=db.execute('''SELECT a.attr_index,a.attr_value FROM native_race_fabao_attributes a
         JOIN native_race_fabao f USING(character_id)

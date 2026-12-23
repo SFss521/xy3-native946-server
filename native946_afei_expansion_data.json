@@ -415,7 +415,8 @@
               63
             ],
             "enemy_spell_percent": 40
-          }
+          },
+          "count": 1
         },
         {
           "type": 3141,
@@ -467,7 +468,8 @@
               73
             ],
             "enemy_spell_percent": 40
-          }
+          },
+          "count": 1
         },
         {
           "type": 3142,

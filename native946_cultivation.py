@@ -95,7 +95,9 @@ def settle(progression, db, snapshot, rule):
         db.execute('UPDATE progression SET points=points+? WHERE character_id=?', (rule.points, cid))
         from native946_skill6 import learn_primary
 
-        learn_primary(db, cid, snapshot['school'])
+        # 封圣这一步刚把 cultivation_state 改完，`snapshot` 还是改之前的，
+        # 必须用改完之后的状态算「按境数解锁了哪几条秘法」。
+        learn_primary(db, cid, progression._snapshot(db))
         return
 
     level = rule.start_level

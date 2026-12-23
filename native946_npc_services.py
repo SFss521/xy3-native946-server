@@ -87,7 +87,8 @@ def service_kind(npc):
     from native946_refinement import GEAR_NPCS
     if (npc['scene_id'],npc['npc_id']) in MASTERS or (npc['scene_id'],npc['npc_id']) in SCHOOL_LEADERS:return 'school'
     if (npc['scene_id'],npc['npc_id'])==SHENGZHU_NPC:return 'shengzhu'
-    if (npc['scene_id'],npc['npc_id'])==NICE_ID_NPC:return 'nice_id'
+    from native946_zengzhi import NPC as ZENGZHI_NPC
+    if (npc['scene_id'],npc['npc_id'])==ZENGZHI_NPC:return 'zengzhi'
     if (npc['scene_id'],npc['npc_id']) in GEAR_NPCS:return 'gear_refinement'
     from native946_workshops import actor,task_giver
     if actor(npc):return 'workshop'
@@ -110,7 +111,7 @@ class NpcServices:
         catalog = world()
         c=self.g.character;npc=catalog.npc(c['map_id'],nid)
         if self.g.battle:raise ValueError('请先结束战斗。')
-        if not npc or max(abs(npc['x']//20-c['x']),abs(npc['y']//20-c['y']))>12:
+        if not npc:
             raise ValueError('请走近对应的城镇 NPC 再办理。')
         if not catalog.event_npc_is_open(c['map_id'], nid):
             raise ValueError('这个活动 NPC 当前未开放。')
@@ -145,6 +146,11 @@ class NpcServices:
         if housing is not None:return housing
         from native946_wilderness import ARENA_PRACTICE_NPC
         from native946_liangyi import NPC as LIANGYI_NPC, Liangyi
+
+        # 皇城钦天监/太史局/廪牺令：袁天罡、李淳风、袁客师的本机玩法入口。
+        from native946_court_npcs import NPCS as COURT_NPCS, menu as court_menu
+        if (npc['scene_id'], npc['npc_id']) in COURT_NPCS:
+            return court_menu(self.g, npc)
 
         if (npc['scene_id'], npc['npc_id']) == LIANGYI_NPC:
             return Liangyi(self.g).menu(self)
@@ -242,8 +248,9 @@ class NpcServices:
             return School(self.g).menu(npc)
         if kind=='shengzhu':
             return self._menu(nid,'圣珠可还原为相应宝物。',[('圣珠还原',{'kind':'shengzhu','op':'open'})])
-        if kind=='nice_id' and not self.g.characters.trial_server:
-            return self._menu(nid,'可办理靓号选号、收藏和续费。号码和价格来自官网历史记录。',[('我要极品靓号',{'kind':'nice_id','op':'open'})])
+        if kind=='zengzhi':
+            from native946_zengzhi import menu as zengzhi_menu
+            return zengzhi_menu(self.g,npc)
         if kind=='fobao':
             return self._menu(nid,'佛门至宝（本机规则）。',[
                 ('装备开印',dict(kind=kind,op='open')),('镶嵌或覆盖佛门至宝',dict(kind=kind,op='inlay')),
@@ -319,11 +326,18 @@ class NpcServices:
             from native946_shops import Shops
             return Shops(self.g).menu(npc)
 
-    def _menu(self,nid,text,choices,*,speaker=0):
+    def _menu(self,nid,text,choices,*,speaker=None):
         self.g.dialog_actions=[value for label,value in choices]
         return self.g.menu(text,[label for label,value in choices],nid,speaker=speaker)
 
     def execute(self,nid,action):
+        if action['kind'] == 'jueshi':
+            # 罗炎身上的本机绝世神器合成/进阶，结算复用 native946_jueshi.compose/advance。
+            import native946_jueshi
+            npc = self.validate(nid)
+            if (npc['scene_id'], nid) != native946_jueshi.NPC:
+                raise ValueError('请在长安罗炎处办理绝世神器。')
+            return native946_jueshi.execute(self.g, nid, action)
         from native946_palace_errand import KEY as PALACE_KEY, execute as palace_errand
         if action['kind']==PALACE_KEY:
             return palace_errand(self,nid,action)
@@ -372,6 +386,10 @@ class NpcServices:
             from native946_guardian_merit import open_shop
             return open_shop(self.g,nid)
         from native946_liangyi import ACTION as LIANGYI_ACTION, Liangyi
+        if action['kind'] == 'court_npc':
+            from native946_court_npcs import execute as court_execute
+            self.validate(nid)
+            return court_execute(self.g, nid, action)
         if action['kind'] == LIANGYI_ACTION:
             return Liangyi(self.g).execute_dialogue(nid, action)
         if action['kind'] == 'mount_growth':
@@ -501,6 +519,27 @@ class NpcServices:
         if action['kind']=='task_chain':
             from native946_task_chain import TaskChain
             return TaskChain(self.g).execute(nid,action)
+        if action['kind']=='activity_entrance':
+            from native946_activity_entrances import execute as activity_entrance
+            return activity_entrance(self.g,dict(scene_id=self.g.character['map_id'],npc_id=nid),action)
+        if action['kind']=='baoxiang':
+            from native946_baoxiang import execute as baoxiang
+            return baoxiang(self.g,nid,action)
+        if action['kind']=='jiuchong':
+            from native946_jiuchong import execute as jiuchong
+            return jiuchong(self.g,nid,action)
+        if action['kind']=='yunjie':
+            from native946_yunjie import execute as yunjie
+            return yunjie(self.g,nid,action)
+        if action['kind']=='calendar_activity':
+            from native946_calendar_activities import execute as calendar_activity
+            return calendar_activity(self.g,nid,action)
+        if action['kind']=='calendar_event':
+            from native946_calendar_events import execute as calendar_event
+            return calendar_event(self.g,nid,action)
+        if action['kind']=='faction_war':
+            from native946_faction_war import execute as faction_war
+            return faction_war(self.g,nid,action)
         if action['kind']=='npc_quest':
             from native946_npc_quests import Quests
             return Quests(self.g).execute(nid,action)
@@ -526,9 +565,9 @@ class NpcServices:
             if action['op']=='open':return Shops(self.g).open_ordinary(nid)
             return Shops(self.g).ordinary_catalog(nid,action.get('page',0))
         self.validate(nid,kind)
-        if kind=='nice_id' and action['op']=='open':
-            from native946_nice_ids import NiceIds
-            return NiceIds(self.g).open()
+        if kind=='zengzhi':
+            from native946_zengzhi import execute as zengzhi_execute
+            return zengzhi_execute(self.g,nid,action)
         if kind=='gear_refinement':
             from native946_refinement import GEAR_NPCS, NATIVE_PREVIEWS, Refinement
             scene=self.g.character['map_id']
@@ -660,8 +699,9 @@ class NpcServices:
             return s
         from native946_daily_content import SESSION_KIND
         from native946_guardian_xp_forge import SESSION as XP_FORGE_SESSION
-        service = {'school_supply':'school','guardian_shop_window':None,'guardian_storage':'storage',
-                   SESSION_KIND:None,XP_FORGE_SESSION:None}.get(kind,kind)
+        service = {'school_supply':'school','guardian_shop_window':None,'item_shop_window':None,
+                   'guardian_storage':'storage',SESSION_KIND:None,XP_FORGE_SESSION:None,
+                   'nice_id':'zengzhi'}.get(kind,kind)
         self.validate(s['npc'],service)
         return s
 

@@ -58,6 +58,10 @@ class Transform:
         nid = npc['npc_id']
         if (npc['scene_id'], nid) != EXCHANGE_NPC:
             raise ValueError('请到花果山找崩将军兑换。')
+        character = self.g.character
+        if max(abs(npc['x'] // 20 - character['x']),
+               abs(npc['y'] // 20 - character['y'])) > 12:
+            raise ValueError('请走近一些再交谈。')
         step = action['step']
         minimum = EXCHANGE_RULES['minimum_level']
         if step == 'buy':

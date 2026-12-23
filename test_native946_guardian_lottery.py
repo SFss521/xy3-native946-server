@@ -112,6 +112,52 @@ class GuardianLotteryTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT sum(score+flash_score) FROM native_guardian_lottery_state").fetchone()[0],0)
             self.assertEqual(db.execute("SELECT sum(amount) FROM native_guardian_points").fetchone()[0],0)
 
+    def test_random_egg_open_dialog_and_notice(self):
+        # 使用超级守护蛋：先弹带本人形象的确认框（1025），确定后系统频道（98）播报；
+        # 玩家名蓝色、守护名绿色，文案与图二一致，末尾带 130 表情。
+        from native946_battle_actions import BattleActions
+        from native946_guardian_acquisition import GuardianAcquisition
+
+        game = self.game.gameplay
+        acquisition = GuardianAcquisition(game)
+        with game.progression.transaction() as db:
+            iid = acquisition._give_item(db, 46525)
+        dialog = BattleActions.render_packets(acquisition.use(iid))
+        if not isinstance(dialog, tuple):
+            dialog = (dialog,)
+        asked = b''.join(p for p in dialog if isinstance(p, bytes))
+        self.assertIn('砸开超级守护蛋后将有机会获得所有超级守护中的任意一只，是否确认砸开？'
+                      .encode('gb18030'), asked)
+        self.assertIn('确定'.encode('gb18030'), asked)
+        self.assertIn('取消'.encode('gb18030'), asked)
+        rendered = BattleActions.render_packets(acquisition.random_guardian(iid))
+        if not isinstance(rendered, tuple):
+            rendered = (rendered,)
+        blue = '#c00FFFF' + str(game.character['name'])
+        with_text = [p for p in rendered if isinstance(p, bytes) and blue.encode('gb18030') in p]
+        self.assertEqual(len(with_text), 1)
+        text = with_text[0].decode('gb18030', 'replace')
+        self.assertIn(blue, text)
+        self.assertIn('费了九牛二虎之力砸开了超级守护蛋', text)
+        self.assertIn('蛋中蹦出了一只#G', text)
+        self.assertIn('随他而去。#89', text)
+
+    def test_player_spoken_dialog_closes_previous_window(self):
+        # 玩家本人开口：先发 1183 关掉上一个 NPC 对话窗，再发 1025，
+        # 客户端才会按本人重建立绘，而不是继续显示上一个 NPC。
+        from native946_codec import packet
+
+        game = self.game.gameplay
+        cid = game.character['id']
+        game.menu('上一个 NPC 的话', ('确定',), npc_id=123456, speaker=123456)
+        reply = game.menu('本人开口', ('确定',), npc_id=cid, speaker=cid)
+        self.assertIsInstance(reply, tuple)
+        self.assertEqual(reply[0], packet(1183, ['string'], ['dlg_npc_chat']))
+        self.assertEqual(reply[1], packet(1025, [("array", "npc_chat"), ("array", "string"),
+                                                 "number", "number"],
+                                         [[{"chat_msg": '本人开口', "speaker": cid}],
+                                          ['确定'], cid, 1]))
+
     def test_shared_points_credit_and_native_shop_debits(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier

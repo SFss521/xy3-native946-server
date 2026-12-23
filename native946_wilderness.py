@@ -18,6 +18,23 @@ POLICY=DATA['policy'];ENEMY_BASE=901000;ENEMY_SLOTS=10
 FORMATION_WIRE_VERSION=7
 ARENA_PRACTICE_NPC = (2001, 7631)
 
+# Server-side fallback for the 946 client's set_hero_cmd/set_summon_cmd Lua
+# crash: after a hero/pet spell is submitted the client can fail to advance
+# its own command panel, so replay the "input complete" feedback shortly after.
+# Kept in a data file so it can be turned off without touching code.
+def _load_spell_feedback_config():
+    try:
+        cfg=json.loads(Path(__file__).with_name('native946_spell_feedback.json').read_text('utf8'))
+    except Exception:
+        cfg={}
+    return dict(enabled=bool(cfg.get('enabled',False)),
+                delays=tuple(float(x) for x in cfg.get('delays',(0.5,1.5,3.0))),
+                max_sent=int(cfg.get('max_sent',3)))
+SPELL_FEEDBACK=_load_spell_feedback_config()
+# 2185 (hero s_use) / 2183 (pet s_use) with operation 9 (spell) are the paths
+# whose target-click callback crashes in the native client.
+SPELL_ORDER_IDS=(2185,2183)
+
 def numbers(mid,*values):return packet(mid,['number']*len(values),values)
 def notice(text):return text_notice(text)
 def carry_rank(hero):return hero.get('rebirth',0)*1000+hero['level']
@@ -113,11 +130,17 @@ class WildBattle:
         from native946_role_battle import INPUT_SECONDS
         from native946_world import world
         self.service=leader.party_service;self.database=leader.characters.database
+        # cid -> {'actor': fighter_id, 'at': monotonic deadline} for delayed
+        # input-complete feedback after a spell order (client Lua crash fallback).
+        self._spell_feedback={}
         self.id=token_hex(16);self.rng=Random(self.id);self.zone=deepcopy(zone)
         if 'battle_map' not in self.zone:
             self.zone['battle_map'] = world().battle_map(leader.character['map_id'])
         self.games={g.character['id']:g for g in games};self.leader=leader.character['id']
-        self.state=dict(phase='input',round=1,orders={},input_ended={cid:set() for cid in self.games},acks=set(),fighters={},participants={},used={},deadline=monotonic()+INPUT_SECONDS,victory=False,settled=False)
+        # extra_orders 存同一单位本回合的第二条及以后指令（客户端改选法术/换目标
+        # 会连发多条）。以前只有竹枝果钟路径才建这个键，普通战斗第二次指令就
+        # 直接 KeyError 把连接打断（客户端弹“网络繁忙”）。
+        self.state=dict(phase='input',round=1,orders={},extra_orders={},input_ended={cid:set() for cid in self.games},acks=set(),fighters={},participants={},used={},deadline=monotonic()+INPUT_SECONDS,victory=False,settled=False)
         self.sparring = sparring
         for position,g in enumerate(games,1):
             cid=g.character['id'];s=g.progression.snapshot()
@@ -166,6 +189,10 @@ class WildBattle:
         configure(self)
         from native946_race_fabao_battle import initialize
         if not sparring:initialize(self.state,self.state['fighters'],self.games)
+        if not sparring:
+            # 助战守护：面板里派遣好的守护随主人一起上场，作为 AI 指挥的己方单位。
+            from native946_summon_help import battle_attach
+            battle_attach(self)
         for cid,g in self.games.items():
             self.service.battles[cid]=self;g._wild_battle=self
             g.dialog_open=False;g.dialog_actions=[];g.dialog_npc=None
@@ -209,6 +236,11 @@ class WildBattle:
         return count(self.state,fid)
 
     def actor_orders(self,fid):
+        fighter=self.state['fighters'].get(fid,{})
+        # 助战守护是服务端 AI 指挥的己方单位，指令由 native946_summon_help 生成。
+        if fighter.get('kind')=='companion' and fighter.get('help_slot'):
+            from native946_summon_help import companion_orders
+            return companion_orders(self,fighter)
         from native946_zhuziguo_bell import orders
         return orders(self.state,fid)
 
@@ -251,13 +283,13 @@ class WildBattle:
             if self.state.get('zhuziguo_bell'):
                 bell=self.state['zhuziguo_bell']
                 g.battle.update(zhuziguo_bell={key:bell[key] for key in ('energy','armed','active_round')},
-                              extra_orders=deepcopy(self.state['extra_orders']))
+                              extra_orders=deepcopy(self.state.get('extra_orders',{})))
 
     def project_orders(self):
         for game in self.games.values():
             game.battle['orders']=deepcopy(self.state['orders'])
             if self.state.get('zhuziguo_bell'):
-                game.battle['extra_orders']=deepcopy(self.state['extra_orders'])
+                game.battle['extra_orders']=deepcopy(self.state.get('extra_orders',{}))
 
     def broadcast(self,*replies):
         for g in self.games.values():self.service.enqueue(g,*replies)
@@ -267,11 +299,20 @@ class WildBattle:
         Cosmetics(game).refresh();cid=game.character['id'];pet=self.current_pet(cid)
         from native946_lineups import battle_info,battle_packets
         formation=battle_info(self,game)
+        weapon2_skills=[]
+        try:
+            import native946_codec as _codec
+            _codec.SCHEMAS.setdefault('weapon2_skill',[['id','number'],['desc','string']])
+            from native946_jueshi import war_skills
+            with game.progression.transaction(write=False) as skill_db:
+                weapon2_skills=war_skills(skill_db,cid)
+        except Exception:
+            weapon2_skills=[]
         result=[packet(1183,['string'],['dlg_npc_chat']),packet(1183,['string'],['dlg_summon_status']),
                 packet(1183,['string'],['dlg_skill_panel_new']),
                 packet(2171,['number','number','number','byte','number','string','number','number','number',('array','weapon2_skill')],
                        [self.zone['battle_map'],formation['enemy'],formation['own'],self.zone.get('war_type',0),
-                        formation['level'],formation['leader'],0,formation['enhance'],formation['officer'],[]])]
+                        formation['level'],formation['leader'],0,formation['enhance'],formation['officer'],weapon2_skills])]
         if not self.sparring:
             result.extend(battle_packets(self))
             if cid==self.leader:result.append(numbers(3493))
@@ -279,20 +320,36 @@ class WildBattle:
         name_color=getattr(self,'name_color',None)
         for f in self.state['fighters'].values():
             if f.get('removed'):continue
-            if f['kind']=='shadow':continue
-            camp = self.client_camp(cid, f)
+            # 魔影（kind=shadow）与全体单位一样走 fighter()/阵位 slot 入场——
+            # 它是正式参战者，不再走 2129 c_add_lackey 跟班路径（那会与召唤者
+            # 重叠、且行动包在 genban NPC 上崩溃）。
             name=display_name(f) if display_name else f['name']
-            color=name_color(f) if name_color else f.get('name_color',0)
-            result.append(game.fighter(f['id'],f['type'],name,camp,1 if f['kind']=='hero' else 3 if f['kind']=='pet' else 2,f['slot'],f['level'],color=color))
+            # 人物名牌颜色按各自外观里的转生/品阶实时取（fighter 内部读 appearance，
+            # 组队时读队友自己的角色记录），不传 character['rei']——那是入场快照，
+            # 转生/封圣之后仍是旧值。怪物和守护这几位一律 0，客户端落到默认黄色。
+            # 助战守护（kind=companion 且带 help_slot）本质是守护，必须用守护造型
+            # warrior_type=3；落到 else 的 2 会被客户端当 NPC/魔神，且外观查不到真实
+            # 守护 id，导致「5 个助战只显示 2 个、造型异常」。
+            from native946_summon_help import fighter_warrior_type
+            help_id = f.get('help_summon_id') if f.get('kind')=='companion' else None
+            warrior_type = fighter_warrior_type(f['kind'])
+            camp = self.client_camp(cid, f)
+            color = name_color(f) if name_color else f.get('name_color', 0)
+            result.append(game.fighter(f['id'],f['type'],name,camp,warrior_type,f['slot'],f['level'],
+                                       appearance_id=help_id, color=color))
             result.append(game.battle_vitals_packet(f))
+            if f['kind'] in ('pet','companion'):
+                # 内丹光环：2155 必须在 c_init_fighter 之后，客户端 sobj 才存在。
+                # 主守护 fighter id 就是 summon id；助战守护要按真实守护 id 查内丹。
+                from native946_neidan_legacy import neidan_eff_packet
+                with game.progression.transaction(write=False) as neidan_db:
+                    neidan_packet = neidan_eff_packet(neidan_db,
+                        f.get('help_summon_id') if f['kind']=='companion' else f['id'], f['id'])
+                if neidan_packet:result.append(neidan_packet)
             if f['kind']=='hero':
                 from native946_role_battle import fighter_entry
                 result.extend(fighter_entry(f,self.id))
-        for f in self.state['fighters'].values():
-            if f.get('kind')=='shadow' and not f.get('removed') and f['hp']>0:
-                result.append(packet(2129,['number','number','string','string','number','number','number'],[f['id'],f['shadow_owner'],f['name'],'魔影',f['type'],0,0]))
-                result.append(game.battle_vitals_packet(f))
-        from native946_role_battle import control_status_packets, skill_cooldown_packet
+        from native946_role_battle import control_status_packets
         for f in self.state['fighters'].values():
             if not f.get('removed'):result.extend(control_status_packets(f,self.state['round']))
         result.extend(Cosmetics(game).enter_effects([f['id'] for f in self.state['fighters'].values() if f['kind']=='hero']))
@@ -300,6 +357,7 @@ class WildBattle:
         if pet:
             from native946_guardian_magic import skills_packet
             result.append(skills_packet(pet))
+        from native946_role_battle import skill_cooldown_packet
         completed_round = self.state['round'] - (self.state['phase'] == 'input')
         for f in (self.state['fighters'][cid], pet):
             if f and any(until > completed_round for until in f.get('role_forbidden', {}).values()):
@@ -328,6 +386,11 @@ class WildBattle:
             from native946_battle_actions import input_command_packet
             for fid,fighter in self.state['fighters'].items():
                 if fighter.get('owner')!=cid or fighter.get('removed'):
+                    continue
+                # 助战魔神由服务端 AI 指挥，不是玩家操作的单位。
+                # 给它们发 3817 指令包会让客户端在头顶常驻技能图标，
+                # 应该在真正施法（2126/2157）时才显示。
+                if fighter.get('kind')=='companion':
                     continue
                 for slot,order in enumerate(self.actor_orders(fid)):
                     result.append(input_command_packet(fid,order,extra=bool(slot)))
@@ -486,10 +549,18 @@ class WildBattle:
             if mid in (2177,2181) and values==[3,0]:return ()
             raise ValueError('该单位正处于人法控制状态，当前只能防御。')
         submitted=self.actor_orders(actor['id'])
-        replace=(mid in (2178,2182) and values[0]==1 and len(submitted)==1 and
-                 submitted[0].get('kind')=='attack' and not submitted[0].get('skill_id') and
-                 not submitted[0].get('guardian_skill') and submitted[0].get('skill',10)==10)
-        if self.input_complete(actor['id']) and not replace:return ()
+        # 带守护时人物/守护常先落一条默认普攻，再改选要施放的法术；
+        # 只把这条尚未结算的普攻替换成防御或法术，其他指令仍按重复输入忽略。
+        pending_attack=(len(submitted)==1 and submitted[0].get('kind')=='attack'
+                        and not submitted[0].get('skill_id')
+                        and not submitted[0].get('guardian_skill')
+                        and submitted[0].get('skill',10)==10)
+        replace=pending_attack and ((mid in (2178,2182) and values[0]==1)
+                                    or (mid in (2185,2183) and values[0]==9))
+        if self.input_complete(actor['id']) and not replace:
+            # 改选防御/普通攻击等非技能指令也算正常操作路径，撤销待补发的技能面板回放。
+            if mid not in SPELL_ORDER_IDS:self._spell_feedback.pop(cid,None)
+            return ()
         order=dict(kind='attack',target=0,skill=10,mana=0)
         fallback_notice=None
         if mid==2176:order['target']=values[0]
@@ -517,7 +588,35 @@ class WildBattle:
             else:raise ValueError('该战斗操作无效。')
         else:
             operation,item,target=values
-            if operation==8:
+            from native946_race_fabao_battle import ACTIVE as RACE_FABAO_ACTIVE, queue as race_queue, view as race_view
+            from native946_jueshi_effects import ACTIVE as JUESHI_ACTIVE, EFFECTS as JUESHI_PASSIVE
+            if operation==9 and actor.get('kind')=='hero' and int(item) in RACE_FABAO_ACTIVE:
+                # 战斗技能面板「种族」分类点选的主动技能走 s_use(2185) operation=9，
+                # 与专属按钮 s_race_fabao_use(5259) 共用玄意/冷却队列和结算。
+                # 入队后必须落一条占位指令，让 missing_inputs 归零触发 resolve，
+                # 否则战斗永远停在等输入阶段（实机 2026-12-22 卡战斗根因）。
+                race_queue(state,state['fighters'],cid,int(item),target)
+                self.service.enqueue(game,*race_view(state,cid))
+                order=dict(kind='race_fabao',skill_id=int(item),target=target)
+            elif operation==9 and actor.get('kind')=='hero' and int(item) in JUESHI_ACTIVE:
+                # 战斗指令面板「神器」分类点选的神器主动技能：946 走 s_use/s_summon_use
+                # 的 operation=9（技能号+目标）。按装备绝世神器上的全部主动技能校验，
+                # 不要求「先激活这一个」；怨气与冷却在 play_round → jueshi_effects.cast 复核。
+                from native946_jueshi_effects import castable_rules, on_cooldown
+                if int(item) not in castable_rules(actor):
+                    raise ValueError('当前装备的绝世神器没有该主动技能。')
+                spec=JUESHI_ACTIVE[int(item)]
+                if on_cooldown(actor,int(item),state['round']):
+                    raise ValueError('该神器技能尚在冷却中。')
+                if int(actor.get('role_wrath',250))<spec['cost']:
+                    raise ValueError('怨气不足。')
+                order=dict(kind='jueshi',skill_id=int(item),target=target)
+            elif operation==9 and actor.get('kind')=='hero' and int(item) in JUESHI_PASSIVE:
+                # 培元/固本这类被动：进战斗就自动生效，不能被当成普通法术释放。
+                # 回一条提示并保持当前指令不变。
+                from native946_codec import text_notice
+                return (text_notice('该神器技能为被动，战斗中自动生效，不需要释放。'),)
+            elif operation==8:
                 from native946_role_battle import validate_item
                 target=target or actor['id']
                 with game.progression.transaction(write=False) as db:row=validate_item(db,game,actor,item,target,state['fighters'],state['round'])
@@ -566,7 +665,7 @@ class WildBattle:
             state.get('late_round_ends', {}).pop(cid, None)
         slot=len(self.actor_orders(actor['id']))
         if replace:state['orders'][actor['id']]=order
-        elif slot:state['extra_orders'].setdefault(actor['id'],[]).append(order)
+        elif slot:state.setdefault('extra_orders',{}).setdefault(actor['id'],[]).append(order)
         else:state['orders'][actor['id']]=order
         if actor['kind']=='hero' and order['kind'] in ('summon','dismiss'):
             old=self.affected_pet(cid,order)
@@ -587,6 +686,17 @@ class WildBattle:
                 waiting=self.pending_actor(cid,missing=missing)
                 if waiting:self.service.enqueue(game,numbers(2151,waiting,self.remaining_input_seconds(),0),
                                                  *shared_input_wakeup())
+                # 946 客户端在点目标回调 set_hero_cmd/set_summon_cmd 里会崩，
+                # 自己不关指令面板。服务端延迟补发“指令完成 + 指令反馈 + 下一步”，
+                # 让面板在报错后仍能推进；开关关闭即恢复原始行为。
+                if (SPELL_FEEDBACK['enabled'] and mid in SPELL_ORDER_IDS
+                        and values[0] in (8,9) and self.input_complete(actor['id'])):
+                    self._spell_feedback[cid]=dict(
+                        actor=actor['id'],preview=preview,sent=0,
+                        deadlines=[monotonic()+d for d in SPELL_FEEDBACK['delays']])
+                elif mid not in SPELL_ORDER_IDS:
+                    # 玩家改选防御/攻击等正常指令，撤销待补发，避免重复关面板。
+                    self._spell_feedback.pop(cid,None)
                 self.project_orders()
         except BaseException:self.state=prior;self.project();raise
         return (fallback_notice,) if fallback_notice else ()
@@ -785,8 +895,31 @@ class WildBattle:
         self.state['settled']=True
 
     def resolve(self,*,input_previews=None):
+        # 回合真正结算，任何待补发的面板反馈都不再需要。
+        self._spell_feedback.clear()
         from native946_role_battle import resolve_shared
         return resolve_shared(self,input_previews=input_previews)
+
+    def _deliver_spell_feedback(self,now):
+        """延迟补发关面板反馈：客户端 set_hero_cmd 崩溃时本地不推进指令页。"""
+        if not SPELL_FEEDBACK['enabled'] or not self._spell_feedback:return
+        for cid,task in tuple(self._spell_feedback.items()):
+            game=self.games.get(cid)
+            if game is None or cid not in self.state['input_ended']:
+                self._spell_feedback.pop(cid,None);continue
+            # 该玩家已交齐但整队没交齐、面板该关却被客户端卡住的路径。
+            if task['actor'] not in self.state['input_ended'][cid]:
+                self._spell_feedback.pop(cid,None);continue
+            due=[deadline for deadline in task['deadlines'] if deadline<=now]
+            if not due:continue
+            task['deadlines']=[deadline for deadline in task['deadlines'] if deadline>now]
+            packets=[numbers(2152,task['actor']),task['preview']]
+            waiting=self.pending_actor(cid)
+            if waiting:packets.append(numbers(2151,waiting,self.remaining_input_seconds(),0))
+            self.service.enqueue(game,*packets)
+            task['sent']=task.get('sent',0)+len(due)
+            if task['sent']>=SPELL_FEEDBACK['max_sent']:
+                self._spell_feedback.pop(cid,None)
 
     def advance_if_ready(self, *, drawing_timed_out=False):
         online={cid for cid in self.games if self.service.online(cid)}
@@ -841,6 +974,7 @@ class WildBattle:
             return
         if phase != 'input':
             return
+        self._deliver_spell_feedback(now)
         if now<self.state['deadline']:return
         prior=deepcopy(self.state)
         from native946_combat_control import blocked
@@ -848,7 +982,7 @@ class WildBattle:
             if blocked(self.state['fighters'][actor_id],self.state['round']):continue
             self.state['orders'].setdefault(actor_id,dict(kind='attack',target=0,skill=10,mana=0))
             if self.action_count(actor_id)>1:
-                extra=self.state['extra_orders'].setdefault(actor_id,[])
+                extra=self.state.setdefault('extra_orders',{}).setdefault(actor_id,[])
                 if not extra:extra.append(deepcopy(self.state['orders'][actor_id]))
         # Assign timeout targets on the server, never trust client zero IDs.
         for fid, fighter in self.state['fighters'].items():
@@ -931,10 +1065,11 @@ class WildBattle:
         for cid,game in self.games.items():
             if self.state['fighters'][cid]['hp']<=0 and fail_on_defeat(db,game):
                 self.state.setdefault('failed_escort',set()).add(cid)
-        heal_after_battle(db, self.games, service=self.service, leader=self.leader)
+        # 先扣各角色储备食品补战损，治疗只补剩余缺口（储备优先消耗）。
         for cid, game in self.games.items():
             guardian = self.current_pet(cid)
             restore_after_battle(db, game, guardian['id'] if guardian else None)
+        heal_after_battle(db, self.games, service=self.service, leader=self.leader)
 
     def finish(self,victory):
         if self.state['phase']=='finished':return
@@ -959,12 +1094,17 @@ class ArenaPracticeBattle(WildBattle):
     def __init__(self, leader, games, npc):
         # 阿飞参考端，战斗 888，战斗怪物类:取测试战斗。
         stats = dict(hpmax=10_000_000, mpmax=10_000_000, attack=1, mag=1, defense=0, initiative=720)
-        targets = [dict(name=f'测试怪{slot}', type=npc['shape'], guardian_type=0, combat_stats=stats)
+        # 站在最前面的那只叫「擂台稻草人」，其余按原端叫「稻草人」。
+        targets = [dict(name='擂台稻草人' if slot == 1 else '稻草人', type=npc['shape'],
+                        guardian_type=0, combat_stats=stats)
                    for slot in range(1, 9)]
         super().__init__(leader, games, dict(scene_name=npc['name'], levels=[150, 150],
                                              enemies=targets, fixed_roster=True))
         for target in self.enemies():
-            target['mp'] = 100_000
+            # 血蓝都要按满值下发：以前把 mp 压到 10 万，蓝条只画得出 1% 的一小截。
+            target['mp'] = target['mpmax']
+            # 稻草人只挨打、不还手：每一回合都按「待机」跳过行动。
+            target['dummy_wait'] = True
         # Keep normal battle costs and skip victory awards and guardian participation settlement.
         self.state['settled'] = True
 

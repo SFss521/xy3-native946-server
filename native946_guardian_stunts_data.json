@@ -126,7 +126,7 @@
     "4139": {"targets": 3, "no_heal": true, "scales_with_health": true},
     "4142": {"targets": 2, "wrath_down": 250, "mana_targets": [20000, 35000]},
     "4145": {"targets": 4, "pure_poison": true, "rounds": 3},
-    "4150": {"targets": 5, "all_mana_min_percent": 1, "transform": "split_guardians"},
+    "4150": {"targets": 1, "all_mana_min_percent": 1, "transform": "split_guardians"},
     "4151": {"targets": 5, "all_mana_min_percent": 50, "control": "seal", "control_chance": 700, "control_cap": 700},
     "4153": {"targets": 3, "side": "ally", "heal": "percent"},
     "4154": {"targets": 3, "speed": -1, "chance": 700},

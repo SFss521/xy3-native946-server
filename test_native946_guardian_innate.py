@@ -59,6 +59,15 @@ class InnateIntegrationTests(unittest.TestCase):
         with self.p.transaction(write=False) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM native_guardian_books').fetchone()[0],0)
 
+    def test_jing_book_id_from_client_table_is_never_dropped(self):
+        """热更顺序颠倒时 LEARNABLE 里没有新编号，境技能也不能从 722 里消失。"""
+        from native946_court_lists import JING_SKILLS
+        for skill in (min(JING_SKILLS), max(JING_SKILLS)):
+            with self.subTest(skill=skill):
+                with patch.dict('native946_guardian_innate.LEARNABLE', clear=True):
+                    entries=records(dict(type=3352,jing_books=[dict(skill=skill,base=-skill,position=13)]))
+                self.assertEqual([(r['stunt_id'],r['position']) for r in entries if r['position']==13],[(skill,13)])
+
     def test_legacy_duplicate_keeps_trained_record_and_restores_birth_on_drop(self):
         with self.p.transaction() as db:
             db.execute('INSERT INTO native_guardian_books(summon_id,skill,position,level,tier) VALUES(?,307,8,20,1)',(self.sid,))

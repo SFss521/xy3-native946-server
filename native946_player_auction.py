@@ -198,7 +198,7 @@ class Auction:
         result=dict(GoodsSN=row['id'],GoodsType=int(kind==1),Name=name_for(db,row),State=state,
                     StartingPrice=row['starting'],MinRaisePrice=row['raise_by'],Price=row['price'],
                     CurPrice=row['price'],SoldPrice=row['price'],BeginTime=row['begin_at'],EndTime=row['end_at'],
-                    CurUserId=row['bidder'] or 0,CurUserName=bidder[0] if bidder else '',CurHostName='本机',
+                    CurUserId=row['bidder'] or 0,CurUserName=bidder[0] if bidder else '',CurHostName='',
                     AttentionCount=attention,RarePayRate=CONFIG['PayRate'],EarnYubo=row['earned'])
         if kind==1:
             gem=db.execute('SELECT * FROM native_guardian_jade WHERE item_id=?',(row['asset'],)).fetchone()
@@ -315,7 +315,7 @@ class Auction:
         db.execute('UPDATE native_player_auctions SET bidder=?,price=?,deposit=?,bid_at=?,end_at=?,due_at=? WHERE id=?',
                    (self.cid,price,deposit,now,end,due,row['id']))
         buyer=self.g.character['name']
-        return packet(4575,['number']*4+['string']*2,[row['id'],price,end,self.cid,buyer,'本机'])
+        return packet(4575,['number']*4+['string']*2,[row['id'],price,end,self.cid,buyer,''])
 
     def finish(self,db,mid,row,now):
         sid,kind,iid=row['seller'],row['kind'],row['asset']

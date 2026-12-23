@@ -89,6 +89,8 @@ class Characters:
             guild_construction_schema(db)
             from native946_guild_war import schema as guild_war_schema
             guild_war_schema(db)
+            from native946_summon_help import schema as summon_help_schema
+            summon_help_schema(db)
             from native946_dungeons import schema as dungeon_schema
             dungeon_schema(db)
             from native946_afei_society import schema as afei_society_schema
@@ -101,6 +103,8 @@ class Characters:
             song_firework_schema(db)
             from native946_player_market import schema as player_market_schema
             player_market_schema(db)
+            from native946_potential import ensure as potential_schema
+            potential_schema(db)
 
     def connect(self):
         db = sqlite3.connect(self.database, timeout=5)
@@ -175,8 +179,10 @@ class Characters:
                        'ON s.character_id=c.id WHERE c.owner=? ORDER BY c.id')
             rows=[dict(row,**identity(db,row['id'])) for row in db.execute(query,(owner,))]
             if 'native_role_system_state' in tables:
-                from native946_role_growth import jing
-                for row in rows:row['jing']=jing(db,row['id'])['level']
+                from native946_role_growth import jing, jing_days
+                for row in rows:
+                    state = jing(db, row['id'])
+                    row['jing'], row['jing_days'] = state['level'], jing_days(state)
             if {'cosmetic_state','cultivation_state','native_role_system_state'}<=tables:
                 from native946_cosmetics import appearance
                 for row in rows:row['appearance']=appearance(db,row['id'])
@@ -184,6 +190,7 @@ class Characters:
 
     def enter(self, owner, character_id):
         from native946_nice_ids import identity
+        from native946_training import wire_stage
         writer=getattr(self,'position_writer',None)
         if writer is not None and not writer.flush_key(owner,character_id,.15):
             raise AccountError(503,'位置正在保存，请稍后进入。')
@@ -194,7 +201,30 @@ class Characters:
             if row is None:
                 raise AccountError(404, "找不到这个账号的角色。")
             db.execute("UPDATE characters SET last_entered_at = ? WHERE id = ?", (int(time()), character_id))
-            return dict(row,**identity(db,character_id))
+            character = dict(row, **identity(db, character_id))
+            # 进场角色必须带上转生/飞升/封圣/极境：客户端按这四个值决定名字字体颜色、
+            # 封圣图标和称谓样式，缺了就当 0 转未封圣处理。
+            tables = {value[0] for value in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name IN "
+                "('cultivation_state','native_role_system_state')")}
+            if 'cultivation_state' in tables:
+                stage = db.execute('SELECT rebirth,ascension,sanctification FROM cultivation_state '
+                                   'WHERE character_id=?', (character_id,)).fetchone()
+                character.update(wire_stage(*stage) if stage else dict(rei=0,fly=0,feng=0))
+            if 'native_role_system_state' in tables:
+                from native946_role_growth import jing, jing_days
+                jing_state = jing(db, character_id)
+                character['jing'] = jing_state['level']
+                character['jing_days'] = jing_days(jing_state)
+            from native946_potential import stored as stored_pote
+            character['pote'] = stored_pote(db, character_id)
+            # 外观一起带上：oci_player 里的 rei/fly/feng/jing 决定名字字体和封圣图标，
+            # 缺了客户端只能按 0 转画。Cosmetics.refresh 之后仍会再同步一次。
+            tables.add('cosmetic_state')
+            if {'cosmetic_state','cultivation_state'} <= tables:
+                from native946_cosmetics import appearance
+                character['appearance'] = appearance(db, character_id)
+            return character
 
     def move(self, owner, character_id, map_id, x, y):
         with transaction(self.database,write=True) as db:
@@ -249,10 +279,18 @@ class Characters:
 
 def player_info(character):
     visual=character.get('appearance',{})
+    # 选角页的 player_info.jing 与人物属性/队伍面板同一口径，发「化境天数」：
+    # 客户端 get_jing_str 会把收到的值按天数折成「X境Y天」。appearance/list/enter
+    # 里存的仍是境数（场景 1604 用境数选光效），这里只在发 1012 列表时换算。
+    jing_level=int(visual.get('jing',character.get('jing',0)) or 0)
+    jing_days=int(character.get('jing_days') or 0) or jing_level*10
     values={"id": character["id"], "showid": character.get("showid",character["id"]), "name": character["name"],
             "icon": visual.get('shape',character["role_id"]), "race": character["race"], "sex": character["sex"],
-            "level": character["level"], "rei": character.get('rei',0), "fly": character.get('fly',0),
-            "feng": character.get('feng',0), "jing": character.get('jing',0), "online": 0,
+            "level": character["level"],
+            # 角色选择列表也按发放档位给名字配色：appearance 里已经是 feng=0/1/2。
+            "rei": visual.get('rei',character.get('rei',0)), "fly": visual.get('fly',character.get('fly',0)),
+            "feng": visual.get('feng',character.get('feng',0)), "jing": jing_days,
+            "online": 0,
             "logout_time": character.get("last_entered_at") or character.get("created_at", 0),
             "title": visual.get('title',''), "org": ""}
     for key in ('weapon_color','charm_shoulder','charm_head','charm_nimbus','cloak_id','color3',
@@ -261,13 +299,25 @@ def player_info(character):
     return values
 
 
+def pote_max(character):
+    """潜能上限（属性 PoteMax）。
+
+    客户端「技能学习 → 转换潜能」面板读 HERO_D 的 pote / potemax，
+    按 bin_script 0x00A60A8E 用两者决定输入框上限。上限按转生/飞升/
+    封圣/化境分档，见 native946_potential.capacity。
+    """
+    from native946_potential import capacity
+    return capacity(character)
+
+
 def hero_info(character):
     return {"Id": character["id"], "showid": character.get("showid",character["id"]), "Name": character["name"],
             "Icon": character["role_id"], "Race": character["race"], "Sex": character["sex"],
             "Grade": character["level"], "Hp": 100, "HpMax": 100, "HpMin": 100,
             "Mp": 50, "MpMax": 50, "MpMin": 50, "Str": 10, "Mag": 10, "Spe": 10,
             "Cor": 10, "Tili": 100, "TiliMax": 100, "Vim": 100, "VimMax": 100,
-            "Neili": 100, "NeiliMax": 100, "ExpNext": 100, "PoteMax": 100,
+            "Neili": 100, "NeiliMax": 100, "ExpNext": 100,
+            "Pote": character.get("pote", 0), "PoteMax": pote_max(character),
             "Energy": 100, "AttAll": 10, "DodAll": 10,
             "Exp": character.get("experience", 0), "Cash": character.get("gold", 0)}
 
@@ -276,15 +326,34 @@ DEFAULT_RUN_SPEED = 4
 
 
 def scene_player(character):
-    return {"id": character["id"], "showid": character.get("showid",character["id"]), "name": character["name"],
-            "shape": character["role_id"], "x": character["x"], "y": character["y"],
-            "layer": 1, "title": "", "follow_info": "", "team_leader": character.get('team_leader', 0),
-            **character.get('appearance', {}), "run_speed": character.get("run_speed", DEFAULT_RUN_SPEED)}
+    values = {"id": character["id"], "showid": character.get("showid",character["id"]), "name": character["name"],
+              "shape": character["role_id"], "x": character["x"], "y": character["y"],
+              "layer": 1, "title": "", "follow_info": "", "team_leader": character.get('team_leader', 0),
+              **character.get('appearance', {}), "run_speed": character.get("run_speed", DEFAULT_RUN_SPEED)}
+    values.pop('wanted_tag', None)
+    return values
 
 def scene_actor_packet(character):
+    """场景对象：骑乘时发 oci_rider(1592)，否则 oci_player(1590)。
+
+    客户端 `oci_create_rider`（0x00D82CB7 proto#15）是这样用这个包的：
+      local n = v.rider_shape
+      local m = ZUOQI_COMMON.get_zuoqi_shape(n)      -- 坐骑编号 -> 真实坐骑模型
+      ... objloader.load_rider(self, id, x, y-pos, shape, n)  其中 pos = get_rider_pos_off(n)
+    也就是说 `rider_shape` 要填**坐骑编号**（1..59），客户端自己去坐骑表换模型与偏移；
+    早先填人物 role_id(311) 时 get_zuoqi_shape/get_rider_pos_off 都返回 nil，
+    客户端就以 nil 调 `Rider()` → assert 失败、人物被换掉，表现是人和坐骑都不显示。
+    """
     from native946_codec import packet
     values=scene_player(character)
-    mount=character.get('appearance',{}).get('mount_shape')
+    appearance=character.get('appearance',{})
+    ride=int(appearance.get('mount_ride') or 0)
+    if ride:
+        values.update(shape=character['role_id'],rider_shape=ride,
+                      rcolor1=values.get('color1',0),rcolor2=values.get('color2',0),rcolor3=values.get('color3',0),
+                      rhalo=values.get('halo',0))
+        return packet(1592,['oci_rider'],[values])
+    mount=appearance.get('mount_shape')
     if not mount:return packet(1590,['oci_player'],[values])
     values.update(shape=mount,rider_shape=character['role_id'],rcolor1=values.get('color1',0),rcolor2=values.get('color2',0),rcolor3=values.get('color3',0),rhalo=values.get('halo',0))
     return packet(1592,['oci_rider'],[values])

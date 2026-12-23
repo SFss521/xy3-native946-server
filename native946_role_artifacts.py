@@ -17,6 +17,10 @@ LAMP_ITEM = 47800
 BOX_DATA = json.loads(Path(__file__).with_name('native946_role_artifacts_data.json').read_text('utf8'))
 BOX_RULES = {int(kind): row for kind, row in BOX_DATA['boxes'].items()}
 MODERN_ARTIFACTS = {int(kind): row for kind, row in BOX_DATA['artifacts'].items()}
+REFINE_DATA = json.loads(Path(__file__).with_name('native946_role_artifacts_refine_data.json').read_text('utf8'))
+REFINE = {int(key): row for key, row in REFINE_DATA['traits'].items()}
+REFINE_MAX_LEVEL = int(REFINE_DATA['max_level'])
+WRATH_TRAIT, DURATION_TRAIT, CONTROL_TRAIT, HEAL_TRAIT = 12, 8, 38, 23
 LEGACY_ARTIFACTS = {int(kind):row for kind,row in BOX_DATA['legacy_artifacts'].items()}
 ALL_ARTIFACTS = {**LEGACY_ARTIFACTS,**MODERN_ARTIFACTS}
 REWARD_WEIGHTS = tuple((kind, row['weight']) for kind, row in MODERN_ARTIFACTS.items())
@@ -28,13 +32,66 @@ def item_progress(saved, item_id):
     return saved.get('item_progress', {}).get(str(item_id), {})
 
 
-def lamp_grade(db, cid):
+def lamp_item_progress(db, cid):
     item = db.execute('SELECT id FROM inventory WHERE character_id=? AND type=? AND page=? '
                       'AND slot BETWEEN 4 AND 6 AND amount=1 ORDER BY slot LIMIT 1',
                       (cid, LAMP_ITEM, ACTIVE_PAGE)).fetchone()
     if item is None:
-        return 0
-    return max(1, int(item_progress(state(db, cid, 'artifacts'), item['id']).get('grade', 1)))
+        return 0, {}
+    return item['id'], item_progress(state(db, cid, 'artifacts'), item['id'])
+
+
+def lamp_grade(db, cid):
+    item_id, progress = lamp_item_progress(db, cid)
+    return max(1, int(progress.get('grade', 1))) if item_id else 0
+
+
+def lamp_refinements(db, cid):
+    return sorted({int(trait) for trait in lamp_item_progress(db, cid)[1].get('refinements', [])
+                   if int(trait) in REFINE})
+
+
+def battle_refinements(actor, skill):
+    """已装备主动法宝的已记录精炼条目；旧法宝无法精炼，只有 946 新法宝会带此处数据。"""
+    saved = actor.get('role_artifact_refine', {})
+    traits = saved.get(skill, saved.get(str(skill), ()))
+    return {int(trait) for trait in traits if int(trait) in REFINE}
+
+
+def refine_wrath_cost(base, traits):
+    return max(0, base - REFINE[WRATH_TRAIT]['effect']['value']) if WRATH_TRAIT in set(traits) else base
+
+
+def refine_duration_bonus(traits):
+    return REFINE[DURATION_TRAIT]['effect']['value'] if DURATION_TRAIT in set(traits) else 0
+
+
+def refine_heal(level, traits):
+    # 946 原生帮助只说明“部分精炼随法宝等级增强”，满级 8700 来自 2024-05-22 公告；
+    # 等级曲线没有可复查公式，除满级外不结算，避免自编数值。
+    row = REFINE[HEAL_TRAIT]
+    return row['max_level_value'] if HEAL_TRAIT in set(traits) and level >= REFINE_MAX_LEVEL else 0
+
+
+def refine_cast_while_controlled(traits):
+    return CONTROL_TRAIT in set(traits)
+
+
+def refine_text(progress):
+    lines = []
+    for trait in progress.get('refinements', []):
+        row = REFINE.get(int(trait))
+        if row is None:
+            continue
+        text = row['desc']
+        if row['status'] == 'max_level':
+            text += f'（满级{row["max_level_value"]:g}{row["unit"]}，等级公式待核实）'
+        elif row['status'] == 'unsupported':
+            text += '（对应法宝主动技能未接入）'
+        elif row['status'] == 'unverified':
+            text += '（触发数值待核实，暂未接入）'
+        lines.append(f'{row["name"]}:{text}')
+    return '#r'.join(lines)
 
 
 def active_effect_prompt(game):
@@ -161,8 +218,7 @@ def detail_packet(db, cid, iid, kind, progress):
     details=level_data(total_exp(progress))
     traits=progress.get('jl_trait','')
     if 'refinements' in progress:
-        from native946_artifact_workbench import trait_text
-        traits=trait_text(progress['refinements'])
+        traits=refine_text(progress)
     generation=generation_of(kind,progress)
     details.update(level=generation,last=progress.get('last',0),last_max=progress.get('last_max',0),
                    jl_trait=traits,base_trait=base_text(kind,generation,shape,progress.get('extra_bases',())),desc=effects(kind,details['grade']))

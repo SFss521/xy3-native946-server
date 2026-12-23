@@ -50,7 +50,7 @@ class GuardianUITests(unittest.TestCase):
         self.assertEqual([read_record(r,'stunt_pos_empty') for _ in range(11)],
                          [dict(can_do=0,level=1 if 8<=i<=11 else 99 if i==12 else 0,position=i)
                           for i in (*range(2,6),*range(7,14))])
-        self.assertEqual([r.string() for _ in range(3)],[b'{}',b'{}',b'']);r.finish()
+        self.assertEqual([r.string() for _ in range(3)],[b'{}',b'{}',b'1111111000']);r.finish()
 
     def test_guardian_information_includes_both_pill_categories_from_owned_panel(self):
         with self.g.progression.transaction() as db:

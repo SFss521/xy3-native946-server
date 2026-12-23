@@ -40,10 +40,46 @@ def _draw(rows):
         if selector<0:return row
 
 
+def _fallback_rolls(action,race,tier,old):
+    """权重表缺数据时，按 946 客户端原生明文规则构造候选属性库。
+
+    来源（configs.wdf 0x108058e ForgeRule / RaceFabaoRule，946 原生已证）：
+    - 激活：随机获得阴、阳属性之一，再从对应种族两仪属性库随机；
+    - 逆转：阴阳翻转，从对应种族属性库随机；
+    - 洗炼：保持阴阳，从对应种族属性库随机（排除上一次完全相同的 index/value）。
+    候选属性库取自 INFO_RACE_FABAO.AttrConfig（DATA['attributes']，含 RaceLimit/YinYang/
+    AttrValue），每条等权、出值取标称 AttrValue；仅补齐「从对应种族两仪属性库随机」
+    这一明文规则，不引入自编概率分布。若日后补入原版服务端权重表，仍优先命中该表。
+    """
+    pool=[]
+    for index_str,attr in DATA['attributes'].items():
+        if race not in attr['RaceLimit']:continue
+        side=attr['YinYang']
+        if action=='reverse' and side==old['yinyang']:continue
+        if action in ('forge','keep'):
+            if side!=old['yinyang']:continue
+            if (int(index_str),attr['AttrValue'])==(old['attr_index'],old['attr_value']):continue
+        pool.append(dict(attr_index=int(index_str),attr_value=attr['AttrValue'],
+                         yinyang=side,weight=1))
+    if action=='activate':
+        # 原生明文「随机获得阴、阳属性之一」：阴阳各 50%、组内等权（整数权重）。
+        yin=[r for r in pool if r['yinyang']==1]
+        yang=[r for r in pool if r['yinyang']==2]
+        if yin and yang:
+            for r in yin:r['weight']=len(yang)
+            for r in yang:r['weight']=len(yin)
+    return pool
+
+
 def _available_rolls(db,action,race,tier,old):
+    rows=list(db.execute('''SELECT * FROM native_race_fabao_roll_weights
+        WHERE action=? AND race=? AND tier=? ORDER BY attr_index,attr_value''',(action,race,tier)))
+    if not rows:
+        candidates=_fallback_rolls(action,race,tier,old)
+        if not candidates:raise ValueError('当前操作尚缺原版抽取权重，未扣除材料或现金。')
+        return candidates
     candidates=[]
-    for row in db.execute('''SELECT * FROM native_race_fabao_roll_weights
-        WHERE action=? AND race=? AND tier=? ORDER BY attr_index,attr_value''',(action,race,tier)):
+    for row in rows:
         attr=DATA['attributes'].get(str(row['attr_index']))
         if not attr or race not in attr['RaceLimit'] or row['attr_value']>attr['AttrValue']:
             raise ValueError('种族法宝词条资料有误。')

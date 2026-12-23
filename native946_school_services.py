@@ -5,7 +5,6 @@ from native946_codec import packet, text_notice
 # Only existing 946 attributes and items participate in the local rules.
 RULES = {
     'source': '本服规则', 'nature_level': 20, 'nature_change_cost': 100,
-    'natures': {0:'均衡', 1:'根骨', 2:'力量', 3:'灵性'},
     'practice_cost': 30, 'practice_gain': 100, 'zhenqi_cost': 30, 'zhenqi_gain': 20,
     'exchange': {6029:80, 4000:5, 4001:8}, 'donation': {8611:100},
     'craft_min': 6, 'craft_max': 10, 'craft_rate': 10,
@@ -35,10 +34,40 @@ def menu(game, npc, text, choices):
                                    [(label,dict(kind='school', **action)) for label,action in choices], speaker=npc)
 
 
+def nature_menu(game, npc, snapshot, selected, balance):
+    """Native 946 disposition picker: COMMON_CONST.BINGXING rows in the NPC frame.
+
+    The client's own ``GINFO.get_chc_cfg(id)`` supplies the name/description;
+    the local growth table supplies the attribute modifiers shown on each row.
+    Choices are filtered by race and current school family, then ordered by id
+    exactly like the native ``chc_dropdown`` setup.
+    """
+    from native946_bingxing import attribute_fix, available
+    from native946_npc_services import NpcServices
+
+    rows = available(snapshot['race'], snapshot['school'],
+                     ascension=snapshot.get('ascension', 0),
+                     sanctification=snapshot.get('sanctification', 0))
+    cost = RULES['nature_change_cost'] if selected else 0
+    if selected:
+        text = f'更改秉性需要缴纳{cost}点师门贡献。当前师门贡献 {balance}。'
+    else:
+        text = '这是你第一次选择秉性，不会收取你的学费。'
+    text += '#r请选择一个秉性：'
+    text += '#r' + '#r'.join(f"#G{row['name']}#n：{row['desc']}" for row in rows)
+    choices = [
+        (f"{row['name']}：{attribute_fix(row['id'])}",
+         dict(kind='school', op='school_service_confirm', service='nature', value=row['id']))
+        for row in rows
+    ]
+    choices.append(('我再想想', dict(kind='school', op='leave')))
+    return NpcServices(game)._menu(npc, text, choices, speaker=npc)
+
+
 def execute(game, npc, master, action):
     from native946_inventory_features import consume, give, owned
     from native946_npc_quests import Quests
-    from native946_role_growth import school, talents
+    from native946_role_growth import learning_schools, school, talents
     from native946_role_systems import save, state
     from native946_school import SKILLS, add_contribution, base_school, contribution, practice_limit
     from native946_progression import DATA
@@ -51,7 +80,11 @@ def execute(game, npc, master, action):
     op = action['op']
     confirmed = op == 'school_service_confirm'
     with p.transaction(write=confirmed) as db:
-        if base_school(school(db,cid)) != master:
+        owned_school = base_school(school(db,cid))
+        # 同族其他门派师父也可办理打坐修炼/兑换/捐献；「秉性」只能由拜师师父指点。
+        compatible = owned_school == master or master in learning_schools(db, cid)
+        wants_nature = op == 'nature' or action.get('service') == 'nature'
+        if not compatible or (wants_nature and owned_school != master):
             raise ValueError('请向本门师父办理师门服务。')
         snapshot = p._snapshot(db)
         balance = contribution(db,cid)
@@ -63,10 +96,7 @@ def execute(game, npc, master, action):
             if op == 'nature':
                 if snapshot['level'] < RULES['nature_level']:
                     raise ValueError(f"达到{RULES['nature_level']}级可选择秉性。")
-                cost = RULES['nature_change_cost'] if nature_selected else 0
-                choices = [confirmation(f'选择{label}（{cost}贡献）',op,value)
-                           for value,label in RULES['natures'].items() if value != snapshot['disposition']]
-                return menu(game,npc,prefix+'秉性会调整基础属性。当前为'+RULES['natures'].get(snapshot['disposition'],'原有秉性')+'。',choices)
+                return nature_menu(game, npc, snapshot, nature_selected, balance)
             if op == 'meditation':
                 cost = RULES['practice_cost']
                 gain = RULES['practice_gain']
@@ -96,7 +126,14 @@ def execute(game, npc, master, action):
         service, value = action['service'], action['value']
         cost = 0
         if service == 'nature':
-            if snapshot['level'] < RULES['nature_level'] or value not in RULES['natures'] or value == snapshot['disposition']:
+            from native946_bingxing import available, get_chc_cfg
+
+            allowed = {row['id'] for row in available(snapshot['race'], snapshot['school'],
+                                                      ascension=snapshot.get('ascension', 0),
+                                                      sanctification=snapshot.get('sanctification', 0))}
+            selected_cfg = get_chc_cfg(value)
+            if (snapshot['level'] < RULES['nature_level'] or value not in allowed
+                    or not selected_cfg or value == snapshot['disposition']):
                 raise ValueError('当前无法选择该秉性。')
             cost = RULES['nature_change_cost'] if nature_selected else 0
             db.execute('UPDATE progression SET disposition=? WHERE character_id=?',(value,cid))
@@ -104,7 +141,7 @@ def execute(game, npc, master, action):
             current = p._snapshot(db)
             db.execute('UPDATE progression SET hp=min(hp,?),mp=min(mp,?) WHERE character_id=?',
                        (current['hpmax'],current['mpmax'],cid))
-            result = f"已选择{RULES['natures'][value]}秉性。"
+            result = f"已选择{selected_cfg['name']}秉性。"
         elif service == 'meditation' and value:
             rank = snapshot['skills'].get(value)
             if value not in SKILLS[master] or rank is None or rank >= practice_limit(snapshot):

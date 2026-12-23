@@ -9,14 +9,17 @@ from unittest.mock import patch
 from native946_game_login import message_id
 from native946_role_battle import profile, mana_cost, snapshot as battle_effects
 from native946_role_systems import save
-from native946_skill6 import ARGUMENTS, MANUAL, REQUESTS, saved, school_skills, skill_row
+from native946_skill6 import (ARGUMENTS, MANUAL, REQUESTS, TRAIN_EXP, train_gain,
+                              saved, school_skills, skill_row)
 import test_native946_campaign as fixtures
 
 
 class Skill6Tests(unittest.TestCase):
     setUp = fixtures.CampaignTests.setUp
     send = fixtures.CampaignTests.send
-    skill = 6036
+    # 蜥王殿(18) 的圣心秘法顺序是 6105 死生契阔 → 6036 天地合，封圣先给第一条，
+    # 所以默认研修对象取 6105，第二条要化境 1 境才解。
+    skill = 6105
 
     def seed(self, *, sanctified=1, qi=1000):
         with self.p.transaction() as db:
@@ -25,6 +28,15 @@ class Skill6Tests(unittest.TestCase):
                        (sanctified, self.p.cid))
             save(db, self.p.cid, 'school', dict(school=18))
             save(db, self.p.cid, 'talent', dict(zhenqi=qi))
+
+    def set_jing(self, level):
+        from native946_role_growth import jing as jing_state
+        from native946_role_systems import save as save_state, state as read_state
+
+        with self.p.transaction() as db:
+            data = read_state(db, self.p.cid, 'jing', dict(level=0, exp=0))
+            data['level'] = level
+            save_state(db, self.p.cid, 'jing', data)
 
     def action(self, mid, *args):
         return self.send(mid, ['number']*len(args), args)
@@ -47,7 +59,15 @@ class Skill6Tests(unittest.TestCase):
         for _ in range(4):
             self.contains(self.action(1875, self.skill), 1868)
         row = self.state()['skills'][str(self.skill)]
-        self.assertEqual((row['level'], row['exp']), (3, 100))
+        # 前 40 次高额：每次 40000×1.5=60000；1 级门槛 (1+10)^6=1771561，4 次不足以升级。
+        self.assertEqual((row['level'], row['exp']), (1, sum(train_gain(i) for i in range(1, 5))))
+        # 撰写洗髓物品要求任意秘法 ≥3 级；新门槛下 4 次研习升不到 3 级，
+        # 这里直接把等级置 3 继续验证洗髓流程（等级增长已由上面断言覆盖）。
+        with self.p.transaction() as db:
+            data = saved(db, self.p.cid)
+            data['skills'][str(self.skill)]['level'] = 3
+            data['skills'][str(self.skill)]['exp'] = 100  # 正好够写 1 个洗髓物品
+            save(db, self.p.cid, 'skill6', data)
         self.contains(self.action(1879), 1870)
         self.action(1878, self.skill, MANUAL, 1)
         self.assertEqual(self.state()['skills'][str(self.skill)]['exp'], 0)
@@ -63,39 +83,188 @@ class Skill6Tests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT count(*) FROM inventory WHERE character_id=? AND type=?',
                                         (self.p.cid, MANUAL)).fetchone()[0], 0)
             actor = battle_effects(db, self.p.cid)
-        self.assertEqual(actor['role_feng'][self.skill], dict(mana=25, power=65))
+        # level 也一起下发：圣心秘法的目标数按秘法等级算（base_spell_targets）。
+        self.assertEqual(actor['role_feng'][self.skill], dict(mana=25, power=65, level=3))
         self.assertLess(mana_cost(actor, profile(self.skill)), mana_cost({}, profile(self.skill)))
         self.assertEqual(skill_row(self.skill, row, actor)['cost'],
                          '法力：' + str(mana_cost(actor, profile(self.skill))))
 
-    def test_legacy_native_feng_spells_and_extra_learning_follow_the_native_jing_gate(self):
+    def test_all_races_are_wired_and_unlock_one_spell_per_jing_stage(self):
+        """全种族 24 条秘法都进 686，解锁条件按化境境数逐条放。"""
         from native946_codec import SCHEMAS
         from native946_login import MessageReader
+        from native946_skill6 import all_feng_skills, unlocked_skills
+
+        def listing():
+            reply = next(p for p in self.p.skill_packets() if p.startswith(message_id(686)))
+            reader = MessageReader(reply[3:])
+            active = []
+            for _ in range(reader.take(1)[0]):
+                row = {}
+                for name, field in SCHEMAS['feng_skill_info']:
+                    row[name] = reader.string() if field == 'string' else reader.integer()
+                active.append(row['skill_id'])
+            for _ in range(reader.take(1)[0]):
+                for _, field in SCHEMAS['passive_skill_info']:
+                    reader.string() if field == 'string' else reader.integer()
+            feng_flag, passive_flag = reader.integer(), reader.integer()
+            more = [reader.integer() for _ in range(reader.take(1)[0])]
+            reader.finish()
+            return active, more, feng_flag, passive_flag
 
         self.seed()
         self.action(1874)
-        self.assertEqual({school: skill for school, skill in
-                          [(15,6124), (16,6133), (17,6112), (18,6105), (719,1710)]
-                          if skill in school_skills(school)},
-                         {15:6124,16:6133,17:6112,18:6105,719:1710})
-        for stage in (1, 2):
-            with self.p.transaction() as db:
-                save(db, self.p.cid, 'jing', {'level':stage, 'exp':0})
+        snap = self.p.snapshot()
+        # 人/妖/仙/新族 4 个门派各 6 条 + 魔西天 1 条，全部接进数据。
+        self.assertEqual(len(all_feng_skills(snap)), 25)
+        self.assertEqual(len(set(all_feng_skills(snap))), 25)
+        # 排在最前的是本门派（蜥王殿 18）的两条。
+        self.assertEqual(all_feng_skills(snap)[:2], (6105, 6036))
+        # 0 境：封圣只给第 1 条，其余 24 条挂在第 5 段等解锁。
+        active, more, feng_flag, passive_flag = listing()
+        self.assertEqual(active, [6105])
+        self.assertEqual(len(more), 24)
+        self.assertIn(6036, more)
+        self.assertEqual((feng_flag, passive_flag), (0, 0))
+        self.assertEqual(set(self.state()['skills']), {'6105'})
+        # 未解锁的第二条既不能领悟也不能研修。
+        self.assertTrue(self.action(2817, 6036).startswith(message_id(98)))
+        self.assertTrue(self.action(1876, 6036).startswith(message_id(98)))
+        self.contains(self.action(1876, 6105), 1868)
+        # 1 境：再解 1 条；贰境起同时放开 12 级上限与化境锁。
+        self.set_jing(1)
+        self.action(1874)
+        active, more, _, _ = listing()
+        self.assertEqual(active, [6105, 6036])
+        self.assertEqual(set(self.state()['skills']), {'6105', '6036'})
+        self.set_jing(2)
+        self.action(1874)
+        self.assertEqual(len(listing()[0]), 3)
+        self.assertEqual(listing()[2], 1)
+        self.assertEqual(len(unlocked_skills(dict(snap, jing_stage=15))), 16)
+        self.assertTrue(set(unlocked_skills(dict(snap, jing_stage=15)))
+                        <= set(all_feng_skills(snap)))
+
+    def test_all_races_feng_panel_order_follows_race_and_sex(self):
+        """全种族 686 面板 3 列 × 2 行：共有门派占前两列，性别专属门派占第三列。"""
+        from native946_skill6 import all_feng_skills
+
+        cases = {
+            (1, 1, 1): (6002, 6024, 6006, 6026, 6000),    # 人男：方寸山→大唐官府→化生寺
+            (1, 2, 2): (6002, 6024, 6006, 6026, 6004),    # 人女：方寸山→大唐官府→掖庭宫
+            (2, 1, 9): (6008, 6028, 6014, 6030, 6010),    # 男妖：幽冥地府→白骨洞→黑风洞
+            (2, 2, 11): (6008, 6028, 6014, 6030, 6012),   # 女妖：幽冥地府→白骨洞→盘丝洞
+            (3, 1, 6): (6016, 6032, 6020, 6034, 6018),    # 仙男：瑶池→东海龙宫→五庄观
+            (3, 2, 8): (6016, 6032, 6020, 6034, 6022),    # 仙女：瑶池→东海龙宫→普陀山
+            (7, 1, 15): (6105, 6036, 6112, 6038, 6124),   # 巫男：蜥王殿→不周山→流光坛
+            (7, 2, 16): (6105, 6036, 6112, 6038, 6133),   # 巫女：蜥王殿→不周山→东岚居
+        }
+        for (race, sex, own), expected in cases.items():
+            character = dict(race=race, sex=sex, school=own, sanctification=1)
+            ordered = all_feng_skills(character)
+            self.assertEqual(ordered[:5], expected, (race, sex, own))
+            self.assertEqual(len(set(ordered[:5])), 5)
+            self.assertEqual(len(ordered), 25)
+        # 魔西天占第三列（飞升后顶替男专属门派）。
+        west = dict(race=1, sex=1, school=119, sanctification=1)
+        self.assertEqual(all_feng_skills(west)[:5], (6002, 6024, 6006, 6026, 1710))
+
+    def test_demon_feng_panel_order_matches_screenshots_and_old_unlock_survives(self):
+        from native946_skill6 import all_feng_skills, available_skills, unlocked_skills
+
+        female = dict(race=2, sex=2, school=12, sanctification=1, jing_stage=0)
+        male = dict(race=2, sex=1, school=9, sanctification=1, jing_stage=0)
+        self.assertEqual(all_feng_skills(female)[:5], (6008, 6028, 6014, 6030, 6012))
+        self.assertEqual(all_feng_skills(male)[:5], (6008, 6028, 6014, 6030, 6010))
+        # 解锁顺序跟原生 686 面板列序一致：0 境先解第一列门派（幽冥地府 6008），
+        # 而不是本门派（男妖黑风洞 6010），否则客户端按首次出现建列会把黑风洞
+        # 顶到第一列。
+        self.assertEqual(unlocked_skills(male), (6008,))
+        self.assertEqual(unlocked_skills(female), (6008,))
+        # 旧版「本门派优先」留下的老存档记录（男妖 0 境已有 6010）继续放行，
+        # 不能因为面板换序被判成未解锁，否则洗髓/战斗加成就失效。
+        legacy = dict(skills={'6010': dict(level=3, exp=0, wash={})})
+        self.assertEqual(available_skills(male, legacy), (6008, 6010))
+
+    def test_native_client_columns_follow_panel_schools_at_every_stage(self):
+        """模拟客户端 sub_panel_skill6 的建列逻辑：各化境境数下面板列序不错位。"""
+        from native946_school import EXTRA_SKILLS
+        from native946_skill6 import (PANEL_SCHOOLS, SCHOOL_FENG_SKILLS,
+                                      all_feng_skills, unlocked_skills)
+
+        school_of = {skill: school for school, ids in EXTRA_SKILLS.items()
+                     for skill in ids if skill in SCHOOL_FENG_SKILLS}
+        for race, (common, male_school, female_school) in PANEL_SCHOOLS.items():
+            for sex, own, tail in ((1, male_school, (male_school,)),
+                                   (2, female_school, (female_school,))):
+                expected = list(common) + list(tail)
+                for stage in range(0, 6):
+                    character = dict(race=race, sex=sex, school=own,
+                                     sanctification=1, jing_stage=stage)
+                    ordered = all_feng_skills(character)
+                    unlocked = set(unlocked_skills(character))
+                    active = [s for s in ordered if s in unlocked]
+                    more = [s for s in ordered if s not in unlocked]
+                    # 客户端：先 ipairs(active) 再 ipairs(levar_more_skill_list)，
+                    # 按 school_id 第一次出现的顺序分列，只画前 3 列。
+                    columns = []
+                    for skill in active + more:
+                        school = school_of[skill]
+                        if school not in columns:
+                            columns.append(school)
+                    self.assertEqual(columns[:3], expected, (race, sex, stage))
+
+    def test_jing_second_stage_unlocks_level_12_and_fifth_stage_second_lingluo(self):
+        """2014-08-20 公告：化境贰境「圣心秘法可研习 12 级」、伍境「同时用两个灵络秘法」。"""
+        from native946_codec import SCHEMAS
+        from native946_login import MessageReader
+
+        def flags():
             reply = next(p for p in self.p.skill_packets() if p.startswith(message_id(686)))
             reader = MessageReader(reply[3:])
             for _ in range(reader.take(1)[0]):
                 for _, field in SCHEMAS['feng_skill_info']:
-                    (reader.string if field == 'string' else reader.integer)()
-            self.assertEqual(reader.take(1)[0], 0)
-            self.assertEqual(reader.integer(), int(stage == 2))
-            self.assertEqual(reader.integer(), 0)
-            self.assertIn(6105, [reader.integer() for _ in range(reader.take(1)[0])])
-            reader.finish()
-            if stage == 1:
-                self.assertTrue(self.action(2817, 6105).startswith(message_id(98)))
-                self.assertNotIn('6105', self.state()['skills'])
-        self.contains(self.action(2817, 6105), 686)
-        self.assertIn(6105, self.p.snapshot()['skills'])
+                    reader.string() if field == 'string' else reader.integer()
+            for _ in range(reader.take(1)[0]):
+                for _, field in SCHEMAS['passive_skill_info']:
+                    reader.string() if field == 'string' else reader.integer()
+            return reader.integer(), reader.integer()
+
+        self.seed()
+        self.action(1874)
+        self.assertEqual(flags(), (0, 0))
+        self.set_jing(2)
+        self.assertEqual(flags(), (1, 0))
+        self.set_jing(5)
+        self.assertEqual(flags(), (1, 1))
+
+    def test_level_cap_follows_jing_stage(self):
+        from native946_skill6 import JING_MAX_LEVEL, MAX_LEVEL, level_cap
+
+        self.assertEqual(level_cap({}), MAX_LEVEL)
+        self.assertEqual(level_cap({'jing_stage': 1}), MAX_LEVEL)
+        self.assertEqual(level_cap({'jing_stage': 2}), JING_MAX_LEVEL)
+        self.assertEqual(level_cap({'jing_stage': 15}), JING_MAX_LEVEL)
+
+        self.seed(qi=100000)
+        self.action(1874)
+        # 10 级封顶：0 境时研修到 10 级后必须报满级。
+        with self.p.transaction() as db:
+            data = saved(db, self.p.cid)
+            data['skills'][str(self.skill)] = dict(level=MAX_LEVEL, exp=0, wash={})
+            data['train_day'], data['train_count'] = '', 0
+            save(db, self.p.cid, 'skill6', data)
+        self.assertTrue(self.action(1875, self.skill).startswith(message_id(98)))
+        # 贰境解锁 12 级：把丹田气补到距 10 级门槛只差一次高额研习，再研修即升 11 级。
+        self.set_jing(2)
+        from native946_skill6 import train_threshold
+        with self.p.transaction() as db:
+            at_cap = saved(db, self.p.cid)
+            at_cap['skills'][str(self.skill)]['exp'] = train_threshold(MAX_LEVEL) - train_gain(1)
+            at_cap['train_day'], at_cap['train_count'] = '', 0
+            save(db, self.p.cid, 'skill6', at_cap)
+        self.contains(self.action(1875, self.skill), 1868)
+        self.assertEqual(self.state()['skills'][str(self.skill)]['level'], 11)
 
     def test_stage_and_resource_gates_leave_state_unchanged(self):
         self.seed(sanctified=0)
@@ -131,7 +300,9 @@ class Skill6Tests(unittest.TestCase):
                 records('feng_skill_info')
                 rows=records('passive_skill_info')
                 self.assertEqual([r['skill_id'] for r in rows],list(range(first,first+5)))
-                self.assertEqual([r['skill_status'] for r in rows],[1,1,1,0,0])
+                # 化境 5 境起 5 个灵络格位全开（686 第 4 段 jing_flag_passiveskill），
+                # 5 级秘法只按等级开 3 格的老口径已改。
+                self.assertEqual([r['skill_status'] for r in rows],[1,1,1,1,1])
                 self.assertIn('当前灵络属性',rows[0]['desc'])
                 self.assertIn('7级',rows[-1]['desc'])
                 if race==2:
@@ -155,7 +326,7 @@ class Skill6Tests(unittest.TestCase):
                     self.assertIn(phrase, info['desc'].decode('gb18030'))
                 quote.finish()
                 for request in ((1880,first,MANUAL),(1880,first,45674),(1880,first,45675),
-                                (1881,first+4),(1877,first,0)):
+                                (1881,first+5),(1877,first,0)):
                     self.assertTrue(self.action(*request).startswith(message_id(98)))
                 self.assertEqual(self.p.snapshot(),before)
 
@@ -203,7 +374,7 @@ class Skill6Tests(unittest.TestCase):
         self.assertEqual(self.p.snapshot()['role_lingluo'], {'seal_resist': 20, 'disorder_resist': 20})
         self.assertEqual(self.state()['passive_selections']['skills'], [6062, 6061])
         self.assertEqual([row['skill_status'] for row in current_passives(self.p.snapshot(), self.state())],
-                         [2, 2, 1, 0, 0])
+                         [2, 2, 1, 1, 1])
         self.assertEqual(inventory(), before)
 
     def test_lingluo_books_roll_real_values_and_keep_original_once(self):
@@ -338,6 +509,131 @@ class Skill6Tests(unittest.TestCase):
         with self.p.transaction(write=False) as db:
             self.assertEqual(db.execute('SELECT hp FROM progression WHERE character_id=?', (self.p.cid,)).fetchone()[0],
                              before['hpmax'])
+
+    def test_native_panel_text_matches_captured_skill_effect(self):
+        """研修面板的技能效果栏按原端截图逐字还原文案。
+
+        截图6（雷霆天伐术 7 级）：6 人雷击/5456、5 人 31.72% 水击/1452、
+        降气血上限 342、血法加成 46.49%。本机计算器无圣心秘法公式，
+        这些数值由实机截图录入，只用于面板展示，不改战斗结算。
+        """
+        from native946_skill6 import native_eff_text
+
+        text = native_eff_text(6016, 7)
+        self.assertIn('使得#G6#n人肯定受雷击，杀伤力为#G5456#n', text)
+        self.assertIn('#G5#n人有#G31.72％#n机会受水击，杀伤力为#G1452#n', text)
+        self.assertIn('降低气血上限#G342#n', text)
+        self.assertIn('额外的#G46.49％#n效果加成', text)
+        # 截图35（五行破魔阵 12 级）也按表格数值还原。
+        self.assertIn('使对方#G6#n人混乱#G5#n个回合', native_eff_text(6000, 12))
+        self.assertIn('#G32.43％#n机会令对方#G4#n人持续#G4#n回合损失气血',
+                      native_eff_text(6000, 12))
+        # 没截到的等级不编数值，回落本机预览。
+        self.assertIsNone(native_eff_text(6016, 5))
+        self.assertIsNone(native_eff_text(6004, 9))
+
+    def test_panel_effect_always_uses_native_template_without_half_percent(self):
+        """每条技能说明都用原生模板渲染，只用全角 ％，不含「—」占位符。"""
+        from native946_skill6 import panel_effect_text, training_detail
+
+# 8 级没有本档截图：按本机模型现算，不能拿 12 级数值顶替。
+        text = panel_effect_text(6016, 8)
+        self.assertIn('人肯定受雷击', text)
+        self.assertIn('#G6#n', text)
+        self.assertNotIn('12级实测', text)
+        self.assertNotIn('—', text)
+        self.assertNotIn('%', text)
+        self.assertIn('％', text)
+        # 1 级必须是 1 级的目标数（原端说明书 1 级 5 人），不是满级 6 人。
+        low = panel_effect_text(6016, 1)
+        self.assertIn('#G5#n人肯定受雷击', low)
+        # 研修面板两栏都不能有半角 %，洗髓栏用原端口径。
+        detail = training_detail(6016, dict(level=8, exp=200, wash={}))
+        self.assertNotIn('%', detail['base_eff'])
+        self.assertNotIn('%', detail['add_eff'])
+        self.assertTrue(detail['add_eff'].startswith('洗髓后可以增强圣心秘法的效果'))
+        # 有截图的档位照旧填精确数值。
+        text = panel_effect_text(6016, 12)
+        self.assertIn('#G5478#n', text)
+        self.assertNotIn('—', text)
+
+    def test_all_twelve_level_panel_values_render_without_placeholders(self):
+        """2026-12-12「12级各种族圣心秘法说明」25 条数值全部逐字可还原。
+
+        每条的数值个数必须与原生模板槽位一一对应，渲染后不能留 `— 待核实`。
+        这批是 12-11 那批的更新版（角色属性不同），以这批为准；圣心魔影
+        1710 本批未拍到，沿用旧值。
+        """
+        from native946_skill6 import native_eff_text
+        from native946_feng_panel_data import FENG_PANEL_VALUES_12
+
+        self.assertEqual(len(FENG_PANEL_VALUES_12), 25)
+        for skill in FENG_PANEL_VALUES_12:
+            text = native_eff_text(skill, 12)
+            self.assertTrue(text, '秘法 %s 无 12 级面板文案' % skill)
+            self.assertNotIn('待核实', text, '秘法 %s 槽位不匹配' % skill)
+            self.assertNotIn('—', text, '秘法 %s 槽位不匹配' % skill)
+        # 12 级雷霆天伐术用 12-12 新数值（6人5478/4人31.26%水击1421/上限341/46.49%）。
+        text = native_eff_text(6016, 12)
+        self.assertIn('使得#G6#n人肯定受雷击，杀伤力为#G5478#n', text)
+        self.assertIn('#G4#n人有#G31.26％#n机会受水击，杀伤力为#G1421#n', text)
+        self.assertIn('降低气血上限#G341#n', text)
+        # 12 级九阴缠身缚（上批缺口之一）：7人51.07%/57.60%/29.82%掉法5人3回合1051。
+        text = native_eff_text(6008, 12)
+        self.assertIn('减少7人当前气血#G51.07％#n和当前法力#G57.60％#n', text)
+        self.assertIn('#G29.82％#n机会令对方#G5#n人持续#G3#n回合损失法力#G1051#n', text)
+
+    def test_level_four_targets_and_stage_progression(self):
+        """4 级效果表（截图7）的单位数基准和 0/6/10 级递进口径。
+
+        五行破魔阵 0 级不掉单位、6 级主效果 +1；其它秘法 0 级各减 1；
+        红框特殊效果 10 级 +1。没有 4 级截图的秘法不推断。
+        """
+        from native946_feng_panel_data import feng_targets_at_level
+
+        self.assertEqual(feng_targets_at_level(6000, 4), (5, 2))
+        self.assertEqual(feng_targets_at_level(6000, 0), (5, 2))
+        self.assertEqual(feng_targets_at_level(6000, 6), (6, 2))
+        self.assertEqual(feng_targets_at_level(6000, 10), (6, 3))
+        self.assertEqual(feng_targets_at_level(6016, 0), (5, 2))
+        self.assertEqual(feng_targets_at_level(6016, 4), (6, 2))
+        self.assertEqual(feng_targets_at_level(6016, 10), (6, 2))
+        self.assertIsNone(feng_targets_at_level(6105, 4))
+
+    def test_advanced_feng_spells_keep_four_targets_at_every_level(self):
+        """2015 进阶八法作用单位固定 4：官网明确「作用单位有所减少」，
+        12 级实机截图逐字为 4；老法 4→7 的曲线不能套到它们身上。"""
+        from native946_role_battle import feng_target_count
+
+        advanced = (6024, 6026, 6028, 6030, 6032, 6034, 6036)
+        for sid in advanced:
+            for level in (1, 4, 7, 10, 12):
+                actor = {'role_feng': {sid: {'level': level}}}
+                self.assertEqual(feng_target_count(actor, sid), 4, (sid, level))
+        # 始混元是辅助增益，截图首值 7，仍走老 control 曲线。
+        self.assertEqual(feng_target_count({'role_feng': {6038: {'level': 12}}}, 6038), 7)
+        # 老秘法曲线不受影响；醉殇情灭语此前漏配，现归 control。
+        self.assertEqual(feng_target_count({'role_feng': {6002: {'level': 12}}}, 6002), 7)
+        self.assertEqual(feng_target_count({'role_feng': {6004: {'level': 12}}}, 6004), 7)
+        self.assertEqual(feng_target_count({'role_feng': {6016: {'level': 12}}}, 6016), 6)
+
+    def test_daily_train_times_and_high_reward_multiplier(self):
+        """每天 80 次研习，前 40 次高额 ×1.5，之后基础值。"""
+        from native946_skill6 import (DAILY_TRAIN, HIGH_REWARD_TIMES,
+                                      HIGH_REWARD_MULTIPLIER, TRAIN_EXP,
+                                      TRAIN_TIMES, train_gain, train_threshold)
+
+        self.assertEqual(TRAIN_TIMES, 80)
+        self.assertEqual(DAILY_TRAIN, 80)
+        self.assertEqual(HIGH_REWARD_TIMES, 40)
+        self.assertEqual(HIGH_REWARD_MULTIPLIER, 1.5)
+        self.assertEqual(train_gain(1), 60000)
+        self.assertEqual(train_gain(40), 60000)
+        self.assertEqual(train_gain(41), 40000)
+        self.assertEqual(train_gain(80), 40000)
+        # 升级门槛 (等级+10)^6：真服 10 级 6400 万、11 级 85766121。
+        self.assertEqual(train_threshold(10), 64000000)
+        self.assertEqual(train_threshold(11), 85766121)
 
     def test_protocol_schemas_match_original_pto(self):
         import sys

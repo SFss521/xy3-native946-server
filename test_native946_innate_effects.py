@@ -113,6 +113,122 @@ class InnateEffectTests(unittest.TestCase):
         skills = combat_skills({'innate_skills': [{'stunt_id': 4897}]})
         self.assertGreaterEqual(len(skills), 1)
 
+    def test_split_guardians_transform_and_each_guardian_attacks(self):
+        """分身术(4150)：5 个守护集体变身(+24% 攻击 3 回合)各自攻击一个敌人，结算后变回原形态。"""
+        from native946_codec import packet
+        from native946_guardian_stunts import SPLIT_SHAPES
+        from native946_role_battle import Runtime, nums
+
+        allies = [fighter(i, 4, (4150,) if i == 1 else ()) for i in range(1, 6)]
+        for unit in allies:
+            unit.update(attack=1000, mp=1000, mpmax=1000, type=200 + unit['id'])
+        enemies = [fighter(i, 3) for i in range(6, 11)]
+        for unit in enemies:
+            unit.update(kind='enemy')
+        state = {}
+        runtime = Runtime({u['id']: u for u in allies + enemies}, {}, 1, AlwaysProc(), state)
+        runtime.guardian_cast(self.g, allies[0], enemies[0]['id'], 4150)
+
+        shape = SPLIT_SHAPES[0]  # AlwaysProc.randrange 恒返回 0
+        self.assertNotIn('role_pending_shape_restores', state)
+        # 伤害包 2164 的包头（hex: 00740802）
+        damage_tail = packet(2164, ['number', 'number'], [0, 0])[:2]
+        damage_indexes = [i for i, p in enumerate(runtime.out) if p[:2] == damage_tail]
+        self.assertTrue(damage_indexes)
+        start = runtime.out.index(nums(2126, 1))
+        end = runtime.out.index(nums(2126, 2), start)
+        for unit in allies:
+            self.assertGreaterEqual(unit['controls'].get('split_guardians', 0), 1)
+            # 变身包 1598 在施法窗口 2126(1) 之前单独下发（客户端先执行一次
+            # do_round_effect 换模型，再播 4150 施法动画/出伤害），不在窗口内。
+            transform = packet(1598, ['number'] * 3, [unit['id'], 1, shape])
+            restore = packet(1598, ['number'] * 3, [unit['id'], 1, unit['type']])
+            self.assertIn(transform, runtime.out)
+            self.assertLess(runtime.out.index(transform), start)
+            # 伤害都在施法窗口内。
+            self.assertTrue(all(start < i < end for i in damage_indexes))
+            # 恢复包紧跟 2126(2) 之后（独立 do_round_effect，播完施法动画即变回原形）。
+            self.assertIn(restore, runtime.out)
+            self.assertGreater(runtime.out.index(restore), end)
+            # 攻击力 +24%（1000 -> 1240），持续 3 回合（round=1 时 until=3）
+            self.assertEqual(unit['attack'], 1240)
+            buff = next(b for b in unit['role_buffs'] if b['key'] == 'attack')
+            self.assertEqual(buff['until'], runtime.round + 2)
+            # 2130 状态 220 第四参数保持 0（窗口内，施法动画尾由 do_subcmds 执行）
+            self.assertIn(nums(2130, unit['id'], 220, 0), runtime.out[start:end])
+        # 每个敌对目标都挨打（各自攻击一个敌人，而不是合算打同一个）
+        for enemy in enemies:
+            self.assertLess(enemy['hp'], enemy['hpmax'], f'敌人 {enemy["id"]} 没有受到分身术攻击')
+
+    def test_split_guardians_include_help_guardians(self):
+        """分身术(4150)：助战守护(kind=companion+help_slot)同样变身/加攻/攻击；
+        两仪助战魔神(companion 无 help_slot)不是守护，不参与。"""
+        from native946_codec import packet
+        from native946_guardian_stunts import SPLIT_SHAPES
+        from native946_role_battle import Runtime, nums
+
+        pet = fighter(1, 4, (4150,))
+        pet.update(attack=1000, mp=1000, mpmax=1000, type=3292)
+        helpers = []
+        for slot, fid in ((2, 0x6A0000 + 400001 * 16 + 2), (3, 0x6A0000 + 400001 * 16 + 3)):
+            helper = fighter(fid, 4)
+            helper.update(kind='companion', help_slot=slot, help_summon_id=fid,
+                          attack=1000, mp=1000, mpmax=1000, type=2059)
+            helpers.append(helper)
+        liangyi = fighter(9, 4)
+        liangyi.update(kind='companion', attack=1000, type=901)  # 两仪魔神，无 help_slot
+        enemies = [fighter(i, 3) for i in range(6, 9)]
+        for unit in enemies:
+            unit.update(kind='enemy')
+        state = {}
+        runtime = Runtime({u['id']: u for u in [pet] + helpers + [liangyi] + enemies}, {}, 1, AlwaysProc(), state)
+        runtime.guardian_cast(self.g, pet, enemies[0]['id'], 4150)
+
+        shape = SPLIT_SHAPES[0]
+        start = runtime.out.index(nums(2126, 1))
+        end = runtime.out.index(nums(2126, 2), start)
+        for unit in [pet] + helpers:
+            transform = packet(1598, ['number'] * 3, [unit['id'], 1, shape])
+            restore = packet(1598, ['number'] * 3, [unit['id'], 1, unit['type']])
+            self.assertLess(runtime.out.index(transform), start, '变身必须在施法窗口之前')
+            self.assertGreater(runtime.out.index(restore), end, '恢复必须在施法窗口闭合之后')
+            self.assertEqual(unit['attack'], 1240)
+            self.assertIn(nums(2130, unit['id'], 220, 0), runtime.out[start:end])
+        # 两仪魔神不属于守护：不变身、不加攻
+        self.assertNotIn(packet(1598, ['number'] * 3, [liangyi['id'], 1, shape]), runtime.out)
+        self.assertEqual(liangyi['attack'], 1000)
+        # 助战守护确实各自出手打到了敌人
+        for enemy in enemies:
+            self.assertLess(enemy['hp'], enemy['hpmax'], f'敌人 {enemy["id"]} 没被助战守护攻击')
+
+    def test_split_guardian_description_stays_on_native_template_only(self):
+        """分身术(4150)描述只走原生 des 模板；变身/伤害结算机制说明不进描述。"""
+        from native946_guardian_native_text import native_guard_text
+        from native946_guardian_skill_details import apply_details
+        from native946_guardian_stunts import RULES, combat_skills, description
+
+        # 用户明令不得写进技能描述的机制说明（截图里的飞行特效说明）
+        banned = ('可叠加致命', '狂暴）', '伤害结算', '自身攻击力计算', '可破',
+                  '无敌', '降魔闪电神', '单次集体攻击', '随机选一种',
+                  '集体变身', '变身造型', '各自攻击一个怪物', '伤害同技能描述')
+        pet = fighter(1, 3, (4150,))
+        pet.update(level=180, rei=3, fly=1, attack=5000, mag=1000)
+        native = native_guard_text(pet, 4150, grade=3, rei=3, fly=1)
+        rows = apply_details(pet, [dict(stunt_id=4150, grade=3, rei=3, fly=1)])
+        card = [row for row in combat_skills(pet) if row['skill_id'] == 4150]
+        outputs = [native, rows[0]['desc'], description(pet, 4150)] + [row['des'] for row in card]
+        for text in outputs:
+            self.assertIsInstance(text, str)
+            for word in banned:
+                self.assertNotIn(word, text, f'{word!r} leaked into description: {text!r}')
+        # 原生模板的关键事实必须保留：5 个守护、40%/150% 额外伤害
+        self.assertIn('提高己方5个守护', native)
+        self.assertIn('40％', native)
+        self.assertIn('150％', native)
+        self.assertEqual(rows[0]['desc'], native)
+        self.assertEqual(card[0]['des'], native)
+        self.assertIn(4150, RULES)
+
     def test_fire_lance_hits_four_times_and_charges_mana(self):
         sid = self.s.acquire(3373, 'innate:fire-lance')
         with self.p.transaction() as db:
@@ -181,7 +297,8 @@ class InnateEffectTests(unittest.TestCase):
                         amounts.append(-reader.integer())
             return amounts, target, runtime.out
 
-        cases = ((317, 2), (339, 2), (346, 2), (4044, 2), (4539, 2),
+        # 346/4539 是水、火两段 + 狂暴追加段（AlwaysProc 必狂暴），所以是 3 段。
+        cases = ((317, 2), (339, 2), (346, 3), (4044, 2), (4539, 3),
                  (4743, 4), (4832, 2), (4897, 4), (4909, 2))
         with patch('native946_book_combat.roll', return_value=dict(miss=False, damage=500, effect=0)):
             for skill, count in cases:
@@ -195,6 +312,38 @@ class InnateEffectTests(unittest.TestCase):
                         self.assertTrue(target['removed'])
                         self.assertEqual(packets.count(nums(2142, 2, 2)), 1)
                         self.assertNotIn(nums(2142, 2, 3), packets)
+
+    def test_chengsheng_combat_hits_match_panel_at_every_level(self):
+        from native946_guardian_native_text import native_guard_text
+        from native946_innate_effects import active_rule, chengsheng_hits
+        from native946_login import MessageReader
+        from native946_role_battle import Runtime, nums
+
+        # 面板显示与战斗结算必须共用同一条段数曲线，杜绝「显示 4 次、实战 2 次」。
+        for level, expected in ((0, 2), (49, 2), (50, 3), (100, 4), (140, 4), (180, 4)):
+            with self.subTest(level=level):
+                pet = fighter(1, 4, (317,))
+                pet['innate_skills'][0]['level'] = level
+                self.assertEqual(chengsheng_hits(level), expected)
+                self.assertEqual(active_rule(pet, 317)['hits'], expected)
+                panel = native_guard_text(pet, 317, grade=level)
+                self.assertIn(f'进行#G{expected}#n次物理攻击', panel)
+
+        # 高层级实战确实发出 4 段命中包（此前硬编码 hits=2 只会发 2 段）。
+        caster = fighter(1, 4, (317,))
+        caster['innate_skills'][0]['level'] = 180
+        target = fighter(2, 3)
+        target.update(kind='enemy', hp=10_000_000, hpmax=10_000_000, exit_on_defeat=True)
+        runtime = Runtime({1: caster, 2: target}, {}, 1, AlwaysProc(), {})
+        with patch('native946_book_combat.roll', return_value=dict(miss=False, damage=100, effect=0)):
+            runtime.guardian_cast(self.g, caster, 2, 317)
+        hits = 0
+        for packet in runtime.out:
+            if packet[:3] == nums(2164):
+                reader = MessageReader(packet[3:])
+                if reader.integer() == 2:
+                    hits += 1
+        self.assertEqual(hits, 4)
 
     def test_guardian_poison_follow_up_keeps_prior_hit_visible(self):
         from native946_role_battle import Runtime, nums
@@ -542,6 +691,157 @@ class InnateEffectTests(unittest.TestCase):
                 runtime = Runtime({1: attacker, 2: defender}, {}, 1, rng, {})
                 runtime.damage(attacker, defender, 100, 'physical')
                 self.assertEqual(attacker['hp'], expected)
+
+    def test_physical_guardian_skill_triggers_attached_pills(self):
+        """物理攻击类守护特技（乘胜追击 317）命中后应触发附法内丹
+        （浩然/大海无量等），不能只结算纯物理伤害。"""
+        from native946_role_battle import Runtime
+
+        caster = fighter(1, 4, (317,))
+        caster['innate_skills'][0]['level'] = 180
+        caster['neidan'] = [dict(kind=213, energy=1)]  # 大海无量：水系附法伤害
+        target = fighter(2, 3)
+        target.update(kind='enemy', hp=10_000_000, hpmax=10_000_000, exit_on_defeat=True)
+        runtime = Runtime({1: caster, 2: target}, {}, 1, AlwaysProc(), {})
+        with patch('native946_book_combat.roll', return_value=dict(miss=False, damage=100, effect=0)), \
+             patch('native946_neidan_legacy.effect',
+                   return_value=dict(enabled=True, chance=100, damage=5000)):
+            runtime.guardian_cast(self.g, caster, 2, 317)
+        # 若内丹未触发，4 段纯物理只有 4×100=400 伤害；触发后至少多 5000。
+        self.assertLess(target['hp'], target['hpmax'] - 400)
+
+    def test_neidan_trigger_plays_native_skill_action_window(self):
+        """12-15 版本内丹反馈：守护以 2157 的内丹特效别名技能走原生动作
+        窗口 2126(1) → 2157 c_set_actor → 2126(2)，客户端按别名 res_id
+        加载 magic.wdf 的 skill/0231_1s.lua（浩然正气金色光柱）等原生动效；
+        别名 cast_act=0，守护不再多出施法动作。"""
+        from native946_codec import packet as wire
+        from native946_role_battle import Runtime, NEIDAN_VFX_SKILL
+
+        begin, end_pkt = wire(2126, ['number'], [1]), wire(2126, ['number'], [2])
+        for pill in (211, 213, 231, 235):
+            with self.subTest(pill=pill):
+                attacker, defender = fighter(1, 3), fighter(2, 4)
+                attacker['neidan'] = [dict(kind=pill, energy=1)]
+                runtime = Runtime({1: attacker, 2: defender}, {}, 1, AlwaysProc(), {})
+                runtime.out = []
+                with patch('native946_neidan_legacy.effect',
+                           return_value=dict(enabled=True, chance=100, damage=500)):
+                    runtime.pet_passives(attacker, defender)
+                if pill == 235:  # 隔山要有另一个目标才结算伤害
+                    self.assertNotIn(begin, runtime.out)
+                    continue
+                action = wire(2157, ['number', 'number', ('array', 'number'), 'number'],
+                              [attacker['id'], defender['id'], [defender['id']], NEIDAN_VFX_SKILL[pill]])
+                self.assertIn(begin, runtime.out)
+                self.assertIn(action, runtime.out)
+                self.assertIn(end_pkt, runtime.out)
+                self.assertLess(runtime.out.index(begin), runtime.out.index(action))
+                self.assertLess(runtime.out.index(action), runtime.out.index(end_pkt))
+                self.assertLess(defender['hp'], defender['hpmax'])
+
+    def test_neidan_effect_uses_native_skill_animation_2157(self):
+        """内丹触发特效走原生 2157 c_set_actor 的内丹特效别名技能通道
+        （res_id=内丹编号，cast_act=0 不带施法动作）；不再发 2162 狂暴/致命
+        字效，也不发 2156 的 status 光效包。"""
+        from native946_codec import packet as wire
+        from native946_role_battle import Runtime, nums, NEIDAN_VFX_SKILL
+        from native946_neidan_vfx import vfx_packet
+
+        attacker, defender = fighter(1, 3), fighter(2, 4)
+        attacker['neidan'] = [dict(kind=213, energy=1)]
+        runtime = Runtime({1: attacker, 2: defender}, {}, 1, AlwaysProc(), {})
+        runtime.out = []
+        with patch('native946_neidan_legacy.effect',
+                   return_value=dict(enabled=True, chance=100, damage=500)):
+            runtime.pet_passives(attacker, defender)
+        action = wire(2157, ['number', 'number', ('array', 'number'), 'number'],
+                      [attacker['id'], defender['id'], [defender['id']], NEIDAN_VFX_SKILL[213]])
+        self.assertIn(action, runtime.out)
+        self.assertNotIn(nums(2162, defender['id'], 1), runtime.out)
+        self.assertNotIn(nums(2162, defender['id'], 2), runtime.out)
+        self.assertNotIn(vfx_packet(defender['id'], 213, 0), runtime.out)
+
+    def test_neidan_effect_alias_has_no_cast_action_and_keeps_pill_effect(self):
+        """六种被动内丹的 2157 别名都必须是 cast_act=0 且 res_id 指向内丹本体：
+        这样客户端 play_skill_action 返回 nil（不 set_action('magic')/stand），
+        play_magic 仍按 res_id 加载同一份内丹特效。"""
+        from native946_role_battle import NEIDAN_VFX_SKILL, PILL_ELEMENTS
+
+        self.assertEqual(set(NEIDAN_VFX_SKILL), {211, 212, 213, 214, 231, 235})
+        self.assertEqual(set(NEIDAN_VFX_SKILL), set(PILL_ELEMENTS) | {231, 235})
+        self.assertEqual(NEIDAN_VFX_SKILL,
+                         {211: 5211, 212: 4019, 213: 1220, 214: 4064, 231: 1303, 235: 1228})
+        self.assertTrue(all(alias != pill for pill, alias in NEIDAN_VFX_SKILL.items()))
+
+    def test_neidan_effect_and_number_land_inside_own_action_window(self):
+        """内丹动作窗口包序：2126(1) → 2157(内丹特效别名技能) → 2164 → 2126(2)。"""
+        from native946_codec import packet as wire
+        from native946_role_battle import Runtime, nums, NEIDAN_VFX_SKILL
+
+        attacker, defender = fighter(1, 3), fighter(2, 4)
+        attacker['neidan'] = [dict(kind=213, energy=1)]
+        runtime = Runtime({1: attacker, 2: defender}, {}, 1, AlwaysProc(), {})
+        runtime.out = []
+        with patch('native946_neidan_legacy.effect',
+                   return_value=dict(enabled=True, chance=100, damage=500)):
+            runtime.pet_passives(attacker, defender)
+        begin, end = wire(2126, ['number'], [1]), wire(2126, ['number'], [2])
+        action = wire(2157, ['number', 'number', ('array', 'number'), 'number'],
+                      [attacker['id'], defender['id'], [defender['id']], NEIDAN_VFX_SKILL[213]])
+        number = nums(2164, defender['id'], -500, 1, 0)
+        positions = [runtime.out.index(m) for m in (begin, action, number, end)]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_pill_damage_number_lands_inside_its_action_window(self):
+        """231 浩然正气：2157 动作后紧跟 2164 伤害数字，全部在同一窗口内。"""
+        from native946_codec import packet as wire
+        from native946_role_battle import Runtime, nums, NEIDAN_VFX_SKILL
+
+        attacker, defender = fighter(1, 3), fighter(2, 4)
+        attacker['neidan'] = [dict(kind=231, energy=1)]
+        runtime = Runtime({1: attacker, 2: defender}, {}, 1, AlwaysProc(), {})
+        runtime.out = []
+        with patch('native946_neidan_legacy.effect',
+                   return_value=dict(enabled=True, chance=100, damage=500)):
+            runtime.pet_passives(attacker, defender)
+        begin, end = wire(2126, ['number'], [1]), wire(2126, ['number'], [2])
+        action = wire(2157, ['number', 'number', ('array', 'number'), 'number'],
+                      [attacker['id'], defender['id'], [defender['id']], NEIDAN_VFX_SKILL[231]])
+        number = nums(2164, defender['id'], -500, 1, 0)
+        positions = [runtime.out.index(m) for m in (begin, action, number, end)]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_haoran_and_geshan_never_trigger_fatal_or_cruel(self):
+        """浩然正气(231)/隔山打牛(235) 属内丹效果，不触发致命和狂暴判定：
+        即使角色致命率 100%，伤害也不放大；只发原生 2157 内丹特效别名技能动画，
+        绝不出现 2162 字效，也不发 2156 光效包。"""
+        from native946_codec import packet as wire
+        from native946_role_battle import Runtime, nums, NEIDAN_VFX_SKILL
+        from native946_neidan_vfx import vfx_packet
+
+        for pill in (231, 235):
+            with self.subTest(pill=pill):
+                attacker, defender = fighter(1, 3), fighter(2, 4)
+                other = fighter(3, 4)
+                attacker['neidan'] = [dict(kind=pill, energy=1)]
+                attacker['FatalRate'] = 100  # 角色必出致命，但内丹不该吃到
+                attacker['Cruelty'] = 100
+                # 隔山打牛(235) 追加打到攻击目标之外的另一名敌人。
+                runtime = Runtime({1: attacker, 2: defender, 3: other}, {}, 1, AlwaysProc(), {})
+                with patch('native946_neidan_legacy.effect',
+                           return_value=dict(enabled=True, chance=100, damage=500, ratio=50)), \
+                     patch('native946_book_combat.physical_value', return_value=100):
+                    runtime.pet_passives(attacker, defender)
+                subject = defender if pill == 231 else other
+                action = wire(2157, ['number', 'number', ('array', 'number'), 'number'],
+                              [attacker['id'], subject['id'], [subject['id']], NEIDAN_VFX_SKILL[pill]])
+                self.assertIn(action, runtime.out)
+                self.assertNotIn(nums(2162, subject['id'], 1), runtime.out)
+                self.assertNotIn(nums(2162, subject['id'], 2), runtime.out)
+                self.assertNotIn(vfx_packet(subject['id'], pill, 0), runtime.out)
+                # 伤害未放大：effect.patch 给 damage=500，未被致命 ×1.5 放大。
+                self.assertGreaterEqual(subject['hp'], subject['hpmax'] - 500)
 
     def test_legacy_ocean_pill_uses_water_resistance_and_reduces_hp_limit(self):
         from native946_role_battle import Runtime
@@ -893,12 +1193,16 @@ class InnateEffectTests(unittest.TestCase):
                     return original(a, t, amount, damage_family, **kwargs)
                 runtime.damage = record
                 elemental(runtime, attacker, [defender], skill, family)
-                self.assertEqual(hits[0], {4720: 2100, 4721: 1488, 4722: 3000, 4723: 2700, 4729: 1200, 4732: 1200}[skill])
+                self.assertEqual(hits[0], {4720: 2100, 4721: 1200, 4722: 3000, 4723: 2700, 4729: 1200, 4732: 1200}[skill])
+                if skill == 4721:
+                    # 境·火法狂暴改成独立追段：首段是原伤害，狂暴增量单独一段。
+                    self.assertEqual(hits[1], 288)
                 if skill == 4720:
                     attacker['mag'] = 500
                     defender.update(hp=300000, hpmax=300000)
                     elemental(runtime, attacker, [defender], skill, family)
-                    self.assertEqual(hits[-1], 1200 + 20000)
+                    # 仙法基础伤害按灵性计算：灵性500 → 500×2 + 等级×10 = 2000，再加 4720 的 20000 固定水法加成。
+                    self.assertEqual(hits[-1], 22000)
                 if skill == 4723:
                     self.assertEqual(len(hits), 2)
                 if skill == 4729:
@@ -913,7 +1217,132 @@ class InnateEffectTests(unittest.TestCase):
         from native946_role_battle import Runtime, solo_fighters
         from random import Random
         runtime = Runtime(solo_fighters(self.g), {self.g.character['id']: self.g}, 1, Random(1), self.g.battle)
-        self.assertEqual(runtime.fighters[sid].get('role_shields', {}).get('element'), 1)
+        # 4739 官方是可吸收数值的护盾，不是抵挡一次仙法的计数护盾。
+        guardian = runtime.fighters[sid]
+        basis = guardian.get('unmodified_hpmax', guardian['hpmax'])
+        self.assertEqual(guardian.get('role_absorb_hp', {}).get(4739), basis * 6000 // 10000)
+        self.assertNotIn('element', guardian.get('role_shields', {}))
+
+
+    def test_guardian_shield_entry_plays_cast_and_status_once(self):
+        from native946_codec import packet
+        from native946_role_battle import Runtime, nums
+
+        for skill in (4739, 4806):
+            with self.subTest(skill=skill):
+                caster = fighter(1, 3, (skill,))
+                caster['unmodified_hpmax'] = caster['hpmax']
+                ally = fighter(2, 3)
+                runtime = Runtime({1: caster, 2: ally}, {}, 1, AlwaysProc(), {})
+                prepare(runtime, caster)
+                # 官方顺序：先播「仙芝葆魂/广庇天下」施法组包，收尾之后才贴金色护盾罩。
+                cast_at = runtime.out.index(packet(2157, ['number', 'number', ('array', 'number'), 'number'],
+                                                   [1, 1, [1, 2], skill]))
+                end_at = runtime.out.index(nums(2126, 2), cast_at)
+                self.assertGreater(runtime.out.index(nums(2130, 1, 225, 0)), end_at)
+                self.assertGreater(runtime.out.index(nums(2130, 2, 225, 0)), end_at)
+                self.assertEqual(runtime.out.index(nums(2126, 1)), cast_at - 1)
+                runtime.out.clear()
+                prepare(runtime, caster)
+                self.assertEqual(runtime.out, [])
+                self.assertEqual(caster['role_absorb_hp'][skill] > 0, True)
+
+    def test_cold_water_uses_the_native_slow_status(self):
+        """寒烟羁水减速挂 278 缓速术，不能挂 195 提升速度。"""
+        from native946_role_battle import Runtime, nums, SPEED_DOWN_STATUS
+
+        self.assertEqual(SPEED_DOWN_STATUS, 278)
+        caster = fighter(1, 3, (4043,))
+        caster['innate_skills'][0].update(grade=180, rei=2, fly=1, feng=1)
+        stats(caster)
+        target = fighter(2, 4)
+        runtime = Runtime({1: caster, 2: target}, {}, 1, AlwaysProc(), {})
+        runtime.out.clear()
+        runtime.buff(target, 'initiative', -120, 3, 4043)
+        self.assertLess(target['initiative'], 100)
+        self.assertIn(nums(2130, 2, 278, 0), runtime.out)
+        self.assertNotIn(nums(2130, 2, 195, 0), runtime.out)
+        runtime.out.clear()
+        runtime.buff(target, 'initiative', 120, 3, 99)
+        self.assertIn(nums(2130, 2, 195, 0), runtime.out)
+        runtime.out.clear()
+        runtime.remove_buffs(target, lambda buff: buff['key'] == 'initiative' and buff['amount'] < 0)
+        self.assertIn(nums(2138, 2, 278), runtime.out)
+        self.assertNotIn(nums(2138, 2, 195), runtime.out)
+
+    def test_wind_repeat_passive_now_applies_and_reports_combo_chance(self):
+        from native946_guardian_skill_details import apply_details
+        from native946_innate_effects import elemental, wind_repeat_chance
+        from native946_role_battle import Runtime
+
+        attacker, defender = fighter(1, 3, (4711,)), fighter(2, 4)
+        runtime = Runtime({1: attacker, 2: defender}, {}, 1, AlwaysProc(), {})
+        hits = []
+        original = runtime.damage
+        def record(a, t, amount, family='physical', **kwargs):
+            hits.append(amount)
+            return original(a, t, amount, family, **kwargs)
+        runtime.damage = record
+        elemental(runtime, attacker, [defender], 4711, 'wind')
+        self.assertEqual(hits, [1200, 600])
+        self.assertEqual(wind_repeat_chance(attacker), 390)
+        self.assertEqual(apply_details(attacker, [dict(stunt_id=4711)])[0]['desc'], '{39.0,600}')
+
+    def test_fire_critical_sources_stack_instead_of_overriding(self):
+        from native946_innate_effects import fire_critical_chance
+
+        caster = fighter(1, 3, (4627,))
+        self.assertEqual(fire_critical_chance(caster), 630)
+        caster['innate_skills'].append(dict(stunt_id=4721))
+        self.assertEqual(fire_critical_chance(caster), 3630)
+        self.assertEqual(fire_critical_chance(caster, 346), 4130)
+
+    def test_guangbi_tooltip_matches_absorb_shield(self):
+        from native946_guardian_skill_details import apply_details
+        from native946_innate_effects import guangbi_shield_basis_points
+
+        pet = fighter(1, 3, (4739,))
+        self.assertEqual(guangbi_shield_basis_points(pet), 6000)
+        self.assertEqual(apply_details(pet, [dict(stunt_id=4739)])[0]['desc'], '{6000}')
+
+    def test_water_fire_always_three_segments_fire_water_fire(self):
+        """346/4539 固定三段火→水→火；狂暴只提高第一段火法，不改变段数。"""
+        from native946_role_battle import Runtime
+
+        def hits(rng, skill=4539):
+            caster = fighter(1, 3, (skill,))
+            target = fighter(2, 4)
+            target.update(hp=10**8, hpmax=10**8)
+            runtime = Runtime({1: caster, 2: target}, {}, 1, rng, {})
+            seen = []
+            original = runtime.damage
+
+            def record(a, t, amount, family, **kw):
+                seen.append((family, amount))
+                return original(a, t, amount, family, **kw)
+
+            runtime.damage = record
+            runtime.guardian_cast(self.g, caster, 2, skill)
+            return seen
+
+        class NeverProc:
+            def randrange(self, *args):
+                return 10**9
+
+            def randint(self, low, high):
+                return high
+
+            def random(self):
+                return 1
+
+        never = hits(NeverProc())
+        self.assertEqual([family for family, _ in never], ['fire', 'water', 'fire'])
+        always = hits(AlwaysProc())
+        self.assertEqual([family for family, _ in always], ['fire', 'water', 'fire'])
+        # 第一段火法狂暴后更高，水法不变，第三段固定为首段火法的 2 倍。
+        self.assertGreater(always[0][1], never[0][1])
+        self.assertEqual(always[1][1], never[1][1])
+        self.assertEqual(always[2], never[2])
 
 
 if __name__ == '__main__':

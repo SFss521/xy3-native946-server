@@ -3,7 +3,7 @@
 from time import monotonic
 
 from native946_codec import packet, text_notice
-from native946_equipment import COMPLETION, CROWN_HELP, crown_stats, persist, records
+from native946_equipment import COMPLETION, CROWN_HELP, SHENBING_HELP, DIVINE_RING_TYPES, crown_stats, persist, records
 from native946_refinement import Refinement, debit, state
 
 
@@ -118,7 +118,7 @@ def transition(game,action):
         if category=='境装备':requirements['sanctification']=max(1,requirements.get('sanctification',0))
         import json
         db.execute('UPDATE inventory SET type=? WHERE character_id=? AND id=?',(new,p.cid,iid))
-        if category=='神兵' and new in CROWN_HELP:
+        if category in ('神兵', '圣武') and (str(new) in SHENBING_HELP or new in CROWN_HELP) and new not in DIVINE_RING_TYPES:
             role,requirements,properties=crown_stats(new,grade)
             db.execute('UPDATE native_equipment SET reference_id=?,grade=?,role=?,requirements=?,properties=? '
                        'WHERE item_id=? AND character_id=?',

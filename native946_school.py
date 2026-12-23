@@ -32,6 +32,21 @@ BUZHOU_MASTER_SERVICES = (
     ('我要捐献6～10级作坊物品', 'donate_craft'),
     ('离开', 'leave'),
 )
+# 946 同族其他门派师父的菜单：和本门师父相同的师门服务，但没有
+# 「请师父指点我的秉性」（秉性只能由自己拜师的师父指点）。
+OTHER_MASTER_SERVICES = tuple(item for item in BUZHOU_MASTER_SERVICES if item[1] != 'nature')
+# 本门师父（拜师师父）的菜单：官方 946 师门服务菜单，含秉性与门派天赋。
+OWN_MASTER_SERVICES = (
+    ('师门任务', 'task_menu'),
+    ('技能学习', 'learn'),
+    ('查看门派天赋', 'talent'),
+    ('请师父指点我的秉性', 'nature'),
+    ('打坐修炼', 'meditation'),
+    ('我要兑换修炼物品', 'practice_exchange'),
+    ('捐献物品获得师门贡献', 'donate'),
+    ('我要捐献6～10级作坊物品', 'donate_craft'),
+    ('离开', 'leave'),
+)
 MASTERS.update({(2360,6313):15,(2360,6312):16})
 SUBSTITUTE_INSTRUCTORS = {(2360,6313),(2360,6312)}
 NATIVE_SCHOOL_DESCRIPTIONS = {
@@ -176,46 +191,87 @@ def level_spells(db, cid, role):
 
     # The first five slots are the regular spells from info_school_skill.
     # Keep their existing learning levels and eligibility in the skill catalog.
+    # 魔西天(19) 的 1701-1705 在战斗数据里 source='shadow'（魔影系物理技能），
+    # 归属本门派主修，同样按等级自动习得；否则拜入后师门页/技能栏看不到本门技能。
     for branch in learning_schools(db, cid):
         for skill in SKILLS[branch]:
             meta = profile(skill)
-            if (meta and meta['source'] == 'school' and role['level'] >= meta['level']
+            if (meta and (meta['source'] == 'school' or (branch == 19 and meta['source'] == 'shadow'))
+                    and role['level'] >= meta['level']
                     and meta['race'] in (0, role['race'])
                     and (not meta.get('sex') or meta['sex'] == role['sex'])):
                 yield skill
 
 
-def skill_rows(master, snapshot):
+# 946 原端「技能学习」面板每阶法术所需潜能/金钱（2026-12-17 实机截图）。
+# next_pote 就是客户端面板的「升级需潜数」，next_money 是「升级需金钱」。
+# 师门法术升级不消耗师门贡献；只有门派飞行特技升级才需要 2100 贡献。
+TIER_LEARN_COST = {
+    1: (200, 5), 2: (1250, 30), 3: (6000, 75),
+    4: (6000, 75), 5: (6000, 75), 6: (6000, 75),
+}
+DEFAULT_LEARN_COST = (6000, 75)
+FLIGHT_LEARN_POTE = 100
+FLIGHT_LEARN_CONTRIBUTE = 2100
+FLIGHT_MAX_PRACTICE = 20
+# 单次修习增加 25 点熟练度，十倍即 250 点；门派飞行是 0/20 的特技熟练度，
+# 按 1/10 级成长，不套用普通法术的 25/250。
+PRACTICE_PER_LEARN = 25
+FLIGHT_PRACTICE_PER_LEARN = 1
+
+
+def learn_cost(tier):
+    return TIER_LEARN_COST.get(tier, DEFAULT_LEARN_COST)
+
+
+def practice_step(skill):
+    return FLIGHT_PRACTICE_PER_LEARN if skill in FLIGHT_STUNTS.values() else PRACTICE_PER_LEARN
+
+
+def skill_rows(db, cid, master, snapshot):
     from native946_role_battle import profile
-    from native946_skill6 import EXTRA_FENG_STAGE, SCHOOL_FENG_SKILLS, school_skills
+    from native946_skill6 import SCHOOL_FENG_SKILLS
 
     max_practice = practice_limit(snapshot)
     rows = []
-    offered = SKILLS[master]
-    if base_school(snapshot['school']) == master:
-        offered += EXTRA_SKILLS[master]
     learned = snapshot['skills']
-    # role_feng reflects the current school's actual unlocks for a sealed role.
-    unlocked_feng = snapshot.get('role_feng', {}).keys()
-    if unlocked_feng and snapshot.get('jing_stage', 0) < EXTRA_FENG_STAGE:
-        unlocked_feng = unlocked_feng & school_skills(snapshot['school'])[:1]
-    # A trained spell remains eligible after rebirth lowers the role's level.
-    skills = dict.fromkeys((*offered, *sorted(learned.keys() & SCHOOL_SKILLS)))
-    for skill in skills:
+    owned = base_school(snapshot['school'])
+    master = base_school(master)
+    if master not in SKILLS:
+        return rows
+    # 原端 946「技能学习」面板按“当前请教的师父”展示：只列该师父所在门派的
+    # 5 阶法术；只有本门师父才追加本门门派特技与门派飞行。同族其他门派师父
+    # 各自显示自己门派的技能，不会把角色当前所属门派的技能表套过去，也不会
+    # 混入圣心秘法（圣心秘法走 686 化境/封圣 面板逐条领悟）。
+    offered = [skill for skill in SKILLS[master] if skill not in SCHOOL_FENG_SKILLS]
+    if master == owned:
+        offered += [skill for skill in EXTRA_SKILLS[master] if skill not in SCHOOL_FENG_SKILLS]
+    for skill in offered:
+        if skill not in SCHOOL_SKILL_TIERS:
+            continue
         meta = profile(skill)
         if not meta or meta['race'] not in (0, snapshot['race']):
             continue
-        if skill in SCHOOL_FENG_SKILLS and skill not in unlocked_feng:
-            continue
+        # A trained spell remains eligible after rebirth lowers the role's level.
         if skill not in learned and snapshot['level'] < meta['level']:
             continue
-        if meta.get('sex') and meta['sex']!=snapshot['sex']:
+        if meta.get('sex') and meta['sex'] != snapshot['sex']:
             continue
-        if meta.get('schools') and snapshot['school'] not in meta['schools']:
+        if meta.get('schools') and master not in meta['schools']:
             continue
         tier = SCHOOL_SKILL_TIERS[skill]
+        pote, money = learn_cost(tier)
         rows.append(dict(skill_id=skill, cur_value=learned.get(skill, 0), max_value=max_practice,
-                         next_money=5 * tier, next_contribute=tier if tier > 1 else 0, next_pote=0))
+                         next_money=money, next_contribute=0, next_pote=pote))
+    # 门派飞行特技在 946 的「技能学习」面板里单独成行：客户端按 skill_id
+    # 从 info_hero_stunt_skill.lua 取名字和「门派飞行」法术系。飞行只属于
+    # 角色当前所属门派，因此只有本门师父的面板才显示飞行行。
+    stunt = flight_stunt_id(master) if master == owned else None
+    if stunt:
+        current = learned.get(stunt) or snapshot.get('flight_level', 0) * 10
+        rows.append(dict(skill_id=stunt, cur_value=min(current, FLIGHT_MAX_PRACTICE),
+                         max_value=FLIGHT_MAX_PRACTICE, next_money=0,
+                         next_contribute=FLIGHT_LEARN_CONTRIBUTE, next_pote=FLIGHT_LEARN_POTE))
     return rows
 
 
@@ -232,14 +288,22 @@ class School:
         master = MASTERS.get(key,SCHOOL_LEADERS.get(key))
         snapshot = self.progression.snapshot()
         owned = base_school(snapshot['school'])
+        with self.progression.transaction(write=False) as db:
+            compatible = master in learning_schools(db, self.progression.cid)
+            west = west_school(db,self.progression.cid) if master==19 else 0
+            amount = contribution(db, self.progression.cid)
+            progress = db.execute("SELECT accepted,completed FROM native_npc_activity_progress "
+                                  "WHERE character_id=? AND kind='school' AND day=?",
+                                  (self.progression.cid, day_key())).fetchone() if (master == owned or (owned and compatible)) else None
         if key == BUZHOU_MASTER and not tasks_only:
             from native946_npc_services import NpcServices
 
-            services = BUZHOU_MASTER_SERVICES
-            if master != owned:
-                # 947 只采集了本门弟子的菜单。其他角色沿用本机学法和拜师资格。
-                with self.progression.transaction(write=False) as db:
-                    compatible = master in learning_schools(db, self.progression.cid)
+            if master == owned:
+                services = OWN_MASTER_SERVICES
+            elif owned and compatible:
+                # 同族其他门派师父：与本门师父相同的师门服务菜单，但不含「请师父指点我的秉性」。
+                services = OTHER_MASTER_SERVICES
+            else:
                 entry = ('技能学习', 'learn') if owned else ('拜入门派', 'join')
                 if not compatible:
                     entry = ('查看门派要求', 'requirements')
@@ -265,18 +329,44 @@ class School:
                 choices.append(('查看门派天赋',dict(kind='school',op='talent')))
             from native946_npc_services import NpcServices
             return NpcServices(self.game)._menu(nid,text,choices,speaker=nid)
-        with self.progression.transaction(write=False) as db:
-            compatible = master in learning_schools(db, self.progression.cid)
-            west = west_school(db,self.progression.cid) if master==19 else 0
-            amount = contribution(db, self.progression.cid)
-            progress = db.execute("SELECT accepted,completed FROM native_npc_activity_progress "
-                                  "WHERE character_id=? AND kind='school' AND day=?",
-                                  (self.progression.cid, day_key())).fetchone() if master == owned else None
+        if owned and master == owned and not tasks_only:
+            from native946_npc_services import NpcServices
+
+            # 本门师父（拜师师父）使用官方 946 的统一师门服务菜单：
+            # 师门任务/技能学习/请师父指点我的秉性/打坐修炼/兑换/捐献/离开，
+            # 并且 1025 的 speaker 指向师父 NPC 以显示对话立绘。
+            text = ('力量，才是王道！' if master == 15 else
+                    '想知道，飞的滋味吗？' if master in (16, 17, 18)
+                    else SCHOOL_DESCRIPTIONS.get(master, '请选择师门事务。'))
+            if master not in (15, 16, 17, 18):
+                text += '#r当前师门贡献：' + str(amount)
+            services = list(OWN_MASTER_SERVICES)
+            if key == PRIMARY_MASTERS[master]:
+                from native946_local_guides import practice_ready
+                if practice_ready(snapshot):
+                    services.insert(-1, ('领取升级送大礼（本服）', 'practice_reward'))
+            return NpcServices(self.game)._menu(nid, text, [
+                (label, dict(kind='school', op=op)) for label, op in services
+            ], speaker=nid)
+        if owned and master != owned and compatible and not tasks_only:
+            from native946_npc_services import NpcServices
+
+            # 同族其他门派师父统一弹出同一套师门服务菜单（官方 946 截图），
+            # 仅本门师父才有「请师父指点我的秉性」。
+            services = (('技能学习', 'learn'), ('离开', 'leave')) if key in SUBSTITUTE_INSTRUCTORS else OTHER_MASTER_SERVICES
+            text = ('力量，才是王道！' if master == 15 else
+                    '想知道，飞的滋味吗？' if master in (16, 17, 18)
+                    else SCHOOL_DESCRIPTIONS.get(master, '请选择师门事务。'))
+            return NpcServices(self.game)._menu(nid, text, [
+                (label, dict(kind='school', op=op)) for label, op in services
+            ], speaker=nid)
         choices = []
         text = SCHOOL_DESCRIPTIONS.get(master,'请选择师门事务。')
         if key == LIZARD_MASTER:
             text = '师门任务' if tasks_only else npc['title'] + ' ' + npc['name']
-        if owned and key != LIZARD_MASTER:
+        if tasks_only and master != owned:
+            text = '师门任务'
+        if owned and key != LIZARD_MASTER and master == owned:
             text += '#r当前师门贡献：' + str(amount)
         if master==19 and owned!=19:
             if west:
@@ -296,6 +386,8 @@ class School:
                 if key == PRIMARY_MASTERS[master]:
                     choices.extend((label,dict(kind='school',op=op)) for label,op in BUZHOU_MASTER_SERVICES
                                    if op in MASTER_LOCAL_SERVICES)
+        # 本门师父与同族其他门派师父都可办理师门任务；任务仍按角色自己所属门派分支。
+        if master == owned or (owned and compatible and tasks_only):
             accepted, completed = tuple(progress) if progress else (0, 0)
             text += f'#r今日已领取{accepted}/{TASK_LIMIT}环，完成{completed}环。'
             current = Quests(self.game).active('school')
@@ -330,7 +422,7 @@ class School:
             else:
                 choices.append(('查看门派要求', dict(kind='school', op='requirements')))
         from native946_npc_services import NpcServices
-        return NpcServices(self.game)._menu(nid, text, choices, speaker=nid if key == LIZARD_MASTER else 0)
+        return NpcServices(self.game)._menu(nid, text, choices, speaker=nid)
 
     def execute(self, nid, action):
         from native946_npc_quests import Quests
@@ -361,18 +453,27 @@ class School:
                     '请先到符合角色条件的门派拜师，再向自己的师父领取任务。')
             return self.game.menu(text,npc_id=nid)
         if action['op'] == 'task':
-            return Quests(self.game).accept('school', master, giver=nid)
-        if key in (BUZHOU_MASTER, LIZARD_MASTER) and action['op'] == 'leave':
+            # 同族其他门派师父也可代发师门任务，但任务分支仍按角色自己所属门派。
+            owned = base_school(self.progression.snapshot()['school'])
+            return Quests(self.game).accept('school', owned, giver=nid)
+        if action['op'] == 'leave':
             self.game.dialog_open = False
             self.game.dialog_actions = []
             self.game.dialog_npc = None
             return packet(1183, ['string'], ['dlg_npc_chat'])
-        if key in (BUZHOU_MASTER, LIZARD_MASTER) and action['op'] == 'task_menu':
+        if action['op'] == 'task_menu':
             Quests(self.game).validate_giver(nid, 'school')
             return self.menu(npc, tasks_only=True)
         if action['op'] in (*MASTER_LOCAL_SERVICES, 'school_service_confirm'):
             if key != PRIMARY_MASTERS[master]:
                 raise ValueError('请向本门师父办理。')
+            # 同族其他门派师父也可办理打坐修炼/兑换/捐献，但「秉性」只能由拜师师父指点。
+            owned = base_school(self.progression.snapshot()['school'])
+            if master != owned:
+                if action['op'] == 'nature' or action.get('service') == 'nature':
+                    raise ValueError('请向本门师父办理师门服务。')
+                # 服务按角色本门结算（兼容尚未重载的旧服务模块）。
+                master = owned
             from native946_school_services import execute
             return execute(self.game,nid,master,action)
         if action['op'] == 'practice_reward':
@@ -393,7 +494,8 @@ class School:
                     raise ValueError(f'达到{TASK_LEVEL}级后可开启自动师门。')
                 if not self.game.party_service.participants(self.game):
                     raise ValueError('跟随队长时请先暂离队伍，再开启自动师门。')
-                self.game._auto_school = {'day': day_key(), 'master': key, 'branch': master,
+                self.game._auto_school = {'day': day_key(), 'master': key,
+                                          'branch': base_school(self.progression.snapshot()['school']),
                                           'route': None, 'next': monotonic()}
                 text = '进入自动师门模式。当前任务完成后，将返回师父处领取下一环。'
             else:
@@ -491,6 +593,8 @@ class School:
             db.execute('DELETE FROM skill_shortcuts WHERE character_id=? AND skill_id=?',
                        (cid, flight_stunt_id(current)))
             save(db,cid,'school',dict(school=target))
+            # 拜入后立刻补学本门主修（魔西天 1701-1705 为 source='shadow'，由 level_spells 放行）。
+            self.progression._learn_level_spells(db)
             reply=talent_panel(db,cid,talents(db,cid))
         self.game.npc_service_session=None
         self.game.dialog_open=False
@@ -502,12 +606,13 @@ class School:
         snapshot = self.progression.snapshot()
         owned=snapshot['school']
         branch=base_school(owned)
-        destinations = [branch] if branch in PRIMARY_MASTERS else []
-        if destinations and snapshot['flight_level']:
-            with self.progression.transaction(write=False) as db:
-                secondary = learning_schools(db,self.progression.cid)
-            destinations.extend(p for p in secondary if p not in destinations and any(
-                skill in snapshot['skills'] for skill in SKILLS.get(p,())))
+        # 师门传送图标（1763）在原端按角色的三个可拜门派展示，男女角色分开
+        # （school_choices 已按种族+性别给出三个门派）。无论拜入哪个门派，拜师
+        # 成功后都完整给出三个，不再只给当前门派一个，也不受飞行等级或
+        # 「是否已学该门技能」限制。
+        with self.progression.transaction(write=False) as db:
+            destinations = ([p for p in school_choices(db, self.progression.cid)
+                             if p in PRIMARY_MASTERS] if owned else [])
         if stunt is not None:
             if stunt != flight_stunt_id(owned):
                 raise ValueError('尚未学习此飞行特技。')
@@ -517,7 +622,7 @@ class School:
             return packet(1763,[('array','number'),'number'],[destinations,1])
         if requested == owned:
             requested = branch
-        if requested not in destinations:
+        if requested not in destinations and requested != branch:
             raise ValueError('当前飞行特技没有解锁该门派。')
         return self.fly_to(*PRIMARY_MASTERS[requested], requested)
 
@@ -851,10 +956,19 @@ class School:
 
     def learning_packet(self, db, master, snapshot):
         return packet(701, [('array', 'learn_skill_info'), 'number'],
-                      [skill_rows(master, snapshot), contribution(db, self.progression.cid)])
+                      [skill_rows(db, self.progression.cid, master, snapshot),
+                       contribution(db, self.progression.cid)])
 
     def learn(self, skill, times):
+        """修习师门法术或门派飞行特技。
+
+        原端 946「技能学习」面板：普通法术单次 +25 熟练、十倍 +250，只消耗
+        next_pote 潜能与 next_money 金钱，不消耗师门贡献；门派飞行特技是
+        0/20 的独立熟练度，按 1/10 成长，只消耗 100 潜能与 2100 贡献。
+        接近上限时按实际增加的档数结算费用。
+        """
         from native946_npc_services import NpcServices
+        from native946_potential import stored as stored_pote, ensure as potential_schema
 
         session = NpcServices(self.game)._session('school')
         master = MASTERS[(session['scene'], session['npc'])]
@@ -862,21 +976,33 @@ class School:
             cid = self.progression.cid
             snapshot = self.progression._snapshot(db)
             self.validate_learning(db, master, snapshot)
-            row = next((row for row in skill_rows(master, snapshot) if row['skill_id'] == skill), None)
+            row = next((row for row in skill_rows(db, cid, master, snapshot) if row['skill_id'] == skill), None)
             if row is None:
                 raise ValueError('该法术当前不可修习。')
             rank = row['cur_value']
             remaining = row['max_value'] - rank
             if times not in (1, 10) or remaining <= 0:
                 raise ValueError('当前只能单次或批量修习，且不可超过熟练度上限。')
-            times = min(times, remaining)
-            gold = times * row['next_money']
-            points = times * row['next_contribute']
-            if snapshot['gold'] < gold or contribution(db, cid) < points:
-                raise ValueError('金钱或师门贡献不足。')
+            step = practice_step(skill)
+            steps = min(times, (remaining + step - 1) // step)
+            gain = min(steps * step, remaining)
+            gold = steps * row['next_money']
+            points = steps * row['next_contribute']
+            pote = steps * row['next_pote']
+            current_pote = stored_pote(db, cid)
+            if snapshot['gold'] < gold or contribution(db, cid) < points or current_pote < pote:
+                raise ValueError('金钱、潜能或师门贡献不足。')
             db.execute('UPDATE characters SET gold=gold-? WHERE id=?', (gold, cid))
             add_contribution(db, cid, -points)
+            if pote:
+                potential_schema(db)
+                db.execute('UPDATE native_hero_potential SET pote=pote-? WHERE character_id=?', (pote, cid))
+                self.game.character['pote'] = current_pote - pote
+            new_rank = rank + gain
             db.execute('INSERT INTO learned_skills VALUES(?,?,?) ON CONFLICT(character_id,skill_id) '
-                       'DO UPDATE SET rank=excluded.rank', (cid, skill, rank + times))
+                       'DO UPDATE SET rank=excluded.rank', (cid, skill, new_rank))
+            if skill in FLIGHT_STUNTS.values():
+                # 面板熟练度与旧飞行等级兼容：1 级可飞已学门派，10 级开放城镇落点。
+                save(db, cid, 'school_flight', {'level': 2 if new_rank >= 10 else 1 if new_rank > 0 else 0})
             response = self.learning_packet(db, master, self.progression._snapshot(db))
         return self.game.defer_packets(lambda: (*self.progression.sync(), response, text_notice('法术修习已保存。')))

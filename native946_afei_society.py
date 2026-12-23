@@ -65,7 +65,7 @@ class Chamber:
         self.p = game.progression
 
     def menu(self, message, choices):
-        self.g.dialog_actions = [dict(kind='afei_shop', **action) for _, action in choices]
+        self.g.dialog_actions = [dict(action, kind=action.get('kind', 'afei_shop')) for _, action in choices]
         return self.g.menu(message, [label for label, _ in choices], self.dialog_actor())
 
     def dialog_actor(self):
@@ -105,6 +105,15 @@ class Chamber:
             raise ValueError('请在章嘉处办理商会。')
 
     def root(self):
+        """真服商会总管对话：我要来买点东西 / 我想申请开店 / 我只是路过。"""
+        if self.is_remote():
+            return self.shop_menu()
+        return self.menu('我是管理商会的总管，有什么事情需要我帮忙吗？',
+                         [('我要来买点东西', dict(op='trade')),
+                          ('我想申请开店', dict(op='shop')),
+                          ('我只是路过', dict(kind='close_dialogue'))])
+
+    def shop_menu(self):
         if self.is_remote():
             return self.menu('远程商会', [('查看在售物品', dict(op='browse', page=0)),
                                            ('守护商铺', dict(op='guardian')),
@@ -133,6 +142,7 @@ class Chamber:
         choices.append(('商会寄售与商品搜索',dict(op='newshop')))
         choices.append(('分类搜索物品和守护商铺',dict(op='counter_search')))
         choices.append(('整店转让与选购',dict(op='business_root')))
+        choices.append(('返回', dict(op='root')))
         return self.menu(text, choices)
 
     def paging(self, choices, op, page, total):
@@ -140,7 +150,7 @@ class Chamber:
             choices.append(('上一页', dict(op=op, page=page-1)))
         if (page+1)*LIST_PAGE < total:
             choices.append(('下一页', dict(op=op, page=page+1)))
-        choices.append(('返回商会', dict(op='root')))
+        choices.append(('返回商会', dict(op='shop')))
         return choices
 
     def listing(self, op, page):
@@ -183,7 +193,9 @@ class Chamber:
         from native946_trade import Trade
 
         op = action['op']
-        self.validate_access(nid, op, {'root','browse','buy','guardian','native_item_browse','newshop','counter_search'})
+        self.validate_access(nid, op, {'root','shop','trade','browse','buy','guardian','mount','beast',
+                                       'native_item_browse','native_item_open','native_item_owner',
+                                       'guardian_owner','newshop','counter_search','business_root'})
         if op.startswith('business_'):
             from native946_shop_transfers import dialogue
             return dialogue(self,action)
@@ -200,6 +212,14 @@ class Chamber:
         if op in ('native_item_open','native_item_owner','native_item_browse'):
             from native946_item_chamber import enter
             return enter(self.g,op)
+        if op == 'shop':
+            return self.shop_menu()
+        if op == 'trade':
+            from native946_shop_trade import open_window
+            return (CLOSE, open_window(self.g))
+        if op in ('mount','beast'):
+            from native946_mount_beast import panel
+            return panel(self.g, op)
         if op == 'guardian':
             from native946_guardian_chamber import GuardianChamber
             return GuardianChamber(self.g).root()

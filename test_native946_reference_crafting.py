@@ -85,8 +85,9 @@ class ReferenceProductionTests(unittest.TestCase):
                 reader = MessageReader(reply[3:])
                 self.assertEqual(reader.integer(), item_id)
                 tooltip = reader.string().decode('gb18030')
-                for line in ('【等级】13','【等级要求】90','【耐久】450/450',
-                             *(f"{name}+{value}{'%' if name == '加强震慑' else ''}" for name, value in properties.items())):
+                for line in ('【等级】13','【等级需求】90','【耐久】450',
+                             *(f"{name}+{value:.1f}%" if name == '加强震慑' else f"{name}+{value}"
+                               for name, value in properties.items())):
                     self.assertIn(line, tooltip)
                 with self.assertRaisesRegex(ValueError, '等级或转生'):
                     p.move_item(item_id, 1, part)
@@ -233,9 +234,9 @@ class ReferenceProductionTests(unittest.TestCase):
         reader = MessageReader(response[3:])
         self.assertEqual(reader.integer(), item)
         tooltip = reader.string().decode('gb18030')
-        for line in ('【需要灵性】335', '【等级要求】90级', '【加强消融】26'):
+        for line in ('【灵性需求】335', '【等级需求】90', '加强消融+26'):
             self.assertIn(line, tooltip)
-        self.assertNotIn('【加强消融】26%', tooltip)
+        self.assertNotIn('加强消融+26%', tooltip)
         with self.assertRaisesRegex(ValueError, '等级或转生'):
             fresh.move_item(item, 1, 4)
         with p.transaction() as db:
@@ -289,7 +290,7 @@ class ReferenceProductionTests(unittest.TestCase):
         reader = MessageReader(reply[3:])
         self.assertEqual(reader.integer(), iid)
         tooltip = reader.string().decode('gb18030')
-        for line in ('【等级要求】90级','【需要力量】335','【攻击】840','【连击几率】14.4%'):
+        for line in ('【等级需求】90','【力量需求】335','攻击+840','连击几率+14.4%'):
             self.assertIn(line, tooltip)
         with self.assertRaisesRegex(ValueError, '等级或转生'):
             p.move_item(iid, 1, 4)
@@ -318,7 +319,7 @@ class ReferenceProductionTests(unittest.TestCase):
         result=next(p for p in response if mid(p)==5471);reader=MessageReader(result[3:])
         self.assertEqual(reader.integer(),iid);self.assertEqual((reader.integer(),reader.integer()),(0,0))
         old,new=reader.string().decode('gb18030'),reader.string().decode('gb18030');reader.finish()
-        self.assertIn(recipe['material_base_name'],old);self.assertIn(recipe['result_name'],new);self.assertIn('【攻击】',new)
+        self.assertIn(recipe['material_base_name'],old);self.assertIn(recipe['result_name'],new);self.assertIn('攻击+',new)
 
     def test_same_request_replays_after_cold_load_without_recharging(self):
         recipe,ids,iid=self.produce();before=self.snapshot();properties=self.rows('native_equipment')
@@ -405,7 +406,7 @@ class ReferenceProductionTests(unittest.TestCase):
         p.move_item(iid,1,4);self.assertEqual(p.snapshot()['attack'],before+amount)
         from native946_login import MessageReader
         reader=MessageReader(p.item_description(iid)[3:]);self.assertEqual(reader.integer(),iid)
-        self.assertIn('【攻击】'+str(amount),reader.string().decode('gb18030'))
+        self.assertIn('攻击+'+str(amount),reader.string().decode('gb18030'))
         p.move_item(iid,8,1);self.assertEqual(p.snapshot()['attack'],before)
 
     def test_wrong_role_and_slot_cannot_equip_new_weapon(self):

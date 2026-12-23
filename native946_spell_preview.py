@@ -36,7 +36,7 @@ FIELDS = {
     'wind': ('连击率', '法术伤害', '仙法加点'),
     'water': ('法术伤害', '仙法加点'),
     'thunder': ('法术伤害', '仙法加点'),
-    'guard_buff': ('物理减伤', '妖法加点'),
+    'guard_buff': ('物理防御', '妖法加点'),
     'attack_buff': ('加攻程度', '妖法加点'),
     'speed_buff': ('加速程度', '妖法加点'),
     'shock': ('震慑气血', '震慑法力', '妖法加点'),
@@ -95,6 +95,17 @@ def calculator_stats(skill, actor):
     grade = actor.get('level', 1)
     stats = dict(grade=grade, mag=actor.get('mag', grade), cor=actor.get('cor', grade),
                  str=actor.get('strength', grade), dodall=actor.get('initiative', 0), fly=actor.get('ascension', 0))
+    # 妖族 1-5 阶增益的原生公式（native946_spell_calculator.json）里写的是
+    # (1+adddefskill/1000)/(1+addattskill/1000)/(1+adddodskill/1000)，对应装备的
+    # 「加强加防/加强加攻/加强加速」。以前没注入这三个变量，公式里恒等于 1，
+    # 穿戴加成装备完全不生效——这就是「增益增效不生效」。这里按服务端装备口径
+    # （native946_equipment.PERCENT：加强加攻/防/速 → RoleLineup*Buff，单位千分比）
+    # 注入，和原生 /1000 的口径一致。cultivation 里的同类加成也一并算上。
+    def _equip(key):
+        return (actor.get('cultivation', {}).get(key, 0) or 0) + (actor.get(key, 0) or 0)
+    stats['adddefskill'] = _equip('RoleLineupGuardBuff')
+    stats['addattskill'] = _equip('RoleLineupAttackBuff')
+    stats['adddodskill'] = _equip('RoleLineupSpeedBuff')
     for tier, spell in enumerate(GROUP_BY_SPELL[skill], 1):
         stats[f'practice{tier}'] = familiar(actor, spell)
     # Neutral target and no calculator-only strengthening overrides.
@@ -144,12 +155,25 @@ def native_calculator_description(skill, template, actor, family):
     for field in slots:
         if field in bonuses:
             values.append(bonuses[field])
+        elif field == '命中增幅':
+            # 93/94 的模板给命中留了 %f/%g 槽，原生公式表没有这一列；
+            # 与战斗层 91~95 的固定命中加成保持一致。
+            values.append({93: 10, 94: 15}.get(skill, 0))
         elif field in formulas:
             effect=calculator_value(formulas[field],stats)
             values.append(effect / 10 if field in PERCENT_FIELDS else math.floor(effect))
         else:
             values.append(None)
     return render(template, values) + '#r#Y数值为原生计算器预览。#n'
+
+
+def extra_targets(skill, level):
+    """附加元素效果的单位数：优先用原端 4 级基准表，缺表时按模型目标数推算。"""
+    from native946_feng_panel_data import feng_targets_at_level
+    value = feng_targets_at_level(skill, max(0, int(level or 0)))
+    if value is not None:
+        return max(1, int(value[1]))
+    return 2
 
 
 def local_spell_description(meta, actor):
@@ -167,9 +191,7 @@ def local_spell_description(meta, actor):
     power=role_battle.spell_feng_power(actor,sid)
     text=None
     if sid==6127:
-        conversion = role_battle.absorb_conversion(actor, role_battle.ABSORB_CONVERSION_LIMIT)
-        text=(targets+'将目标的物理吸收转为物理防御。'
-              f'按当前力量可降低物理吸收#G{conversion/10:g}#n个百分点，'
+        text=(targets+f'将目标现有物理吸收的#G{role_battle.ABSORB_CONVERSION_PERCENT}%#n转为防御，'
               f'最多降低#G{role_battle.ABSORB_CONVERSION_LIMIT/10:g}#n个百分点。'
               f'受到的治疗降低#G{role_battle.ABSORB_HEAL_REDUCTION/10:g}%#n，持续#G{rounds}#n回合。')
     elif sid==6140:
@@ -188,9 +210,6 @@ def local_spell_description(meta, actor):
         else:
             text=(targets+f'可复活倒地目标，基础治疗和气血上限恢复均为#G{base}#n点，'
                   '另恢复目标最大法力的#G25%#n。')
-        chance = role_battle.STUNT_RULES['cleanse_chance_basis_points'][str(sid)] / 100
-        condition = '禁回蓝' if sid == 16 else '禁疗'
-        text += f'每个受术者有#G{chance:g}%#n机会先解除{condition}。'
     elif sid==6124:
         healing=role_battle.xuelong_heal_rate(actor)/10
         text=(targets+f'按目标最大气血的#G{healing:g}%#n计算基础治疗，单次回血最多#R20000#n。'
@@ -205,9 +224,7 @@ def local_spell_description(meta, actor):
         text=(targets+f'蛊术持续#G5#n回合。对无抗性怪物，物攻反噬#G{physical}#n，'
               f'施法反噬#G{spell}#n。每个中蛊目标有#G{rate:g}%#n机会被禁用物品#G{rounds}#n回合。')
     elif sid==56:
-        power = role_battle.STUNT_ELEMENT_POWER / 10
-        text=(targets+f'人物仙法、守护仙法特技与仙法类内丹伤害提高#G{power:g}%#n，'
-              f'持续#G{rounds}#n回合。')
+        text=targets+f'提高角色仙法基础伤害#G20%#n，持续#G{rounds}#n回合。'
     elif sid==66:
         defense=200+actor.get('level',1)
         text=(targets+f'降低封、混、睡抗性#G200#n点和四系仙法抗性#G200#n点，'
@@ -219,19 +236,16 @@ def local_spell_description(meta, actor):
         effect='混乱' if sid==86 else '只能待机'
         text=targets+f'命中后使对方#G{effect}#n，持续#G{role_battle.CONTROL_ROUNDS}#n回合。'
     elif sid==116:
-        thresholds = role_battle.STUNT_RULES['desperate_targets']['hp_percent_lte']
-        text=targets+f'气血降至#G{thresholds[0]}%#n和#G{thresholds[1]}%#n时各增加一个目标。'
-        text+='法力上限越高、已损失气血越多，伤害越高。速度越高，伤害越低。'
+        text=targets+'法力上限越高、已损失气血越多，伤害越高；速度越高，伤害越低。'
         if all(key in actor for key in ('mpmax','hpmax','hp')):
             text+=f'当前状态下的基础伤害为#G{role_battle.desperate_damage(actor)}#n点。'
     elif sid in (26,36,106,1701,1702,1703,1704,1705,1706,6036,6105):
-        scale=role_battle.physical_spell_scale(meta, familiar(actor, sid))/1000
+        scale=role_battle.physical_spell_scale(meta)/10
         if sid==36 and role_battle.level(actor,7021):
             targets='可攻击#G2#n个目标。'
         text=targets+f'目标防御扣减前，基础倍率为攻击力的#G{scale:g}%#n。'
         if sid==26:
-            chance = role_battle.STUNT_RULES['cleanse_chance_basis_points']['26'] / 100
-            text+=f'造成伤害前有#G{chance:g}%#n机会解除目标的混乱。'
+            text+='造成伤害前尝试解除目标的混乱。'
         elif sid in (36,1702,1704):
             hits=3 if sid==36 else 2
             text+=f'连续攻击#G{hits}#n次。'
@@ -241,11 +255,6 @@ def local_spell_description(meta, actor):
             text+=(f'消耗所有棍势，基础1次，每点棍势追加1次。命中后封魂概率为'
                    f'#G{role_battle.STICK_SEAL_RATE/10:g}%#n，单次伤害低于'
                    f'#G{role_battle.STICK_SEAL_DAMAGE}#n时减半。')
-        if sid in (36, 106):
-            multiplier = role_battle.physical_stunt_hit_multiplier(actor, sid)
-            training_floor = role_battle.STUNT_RULES['physical_hit']['after_practice']
-            text += (f'当前实际命中率为原命中率的#G{multiplier/10:g}%#n。'
-                     f'熟练度超过#G{training_floor}#n后提高命中率。')
         if 1701<=sid<=1705:
             text+='施放后积累1点棍势。'
     elif sid==1710:
@@ -288,8 +297,17 @@ def local_spell_description(meta, actor):
     elif sid in (6016,6018,6020,6022,6032,6034):
         element='水' if family=='thunder' else '雷'
         spell={'thunder':'雷','wind':'风','water':'水','fire':'火'}[family]
-        text=(targets+f'造成{spell}法伤害，存活目标有#G{rate:g}%#n机会额外受{element}法伤害，'
-              f'追加伤害按{element}法基础值的#G70%#n计算。')
+        primary=role_battle.feng_spell_base(actor,meta)
+        secondary=max(1,primary*70//100)
+        # 附加效果的「人数」也要写清楚：原端是「N 人有 X％ 机会受另一种元素伤害」，
+        # 人数上限由秘法等级决定（4 级基准 + 10 级特殊位 +1）。
+        extra_count=extra_targets(sid, role_battle.feng_level(actor,sid))
+        text=(targets+f'对无抗性目标，{spell}法基础杀伤力约#G{primary}#n。'
+              f'其中#G{extra_count}#n个存活目标有#G{rate:g}%#n机会额外受{element}法伤害，'
+              f'追加伤害约#G{secondary}#n（按{element}法基础杀伤力的#G70%#n）。'
+              '实际伤害随目标抗性、阵法与加点浮动。')
+        if family=='water':
+            text+=('命中后同时降低目标的#R气血上限#n，实际降幅随秘法等级与血法加点提高。')
         if sid==6018:
             text+=f'本次施法另有#G{rate:g}%#n机会追加一次攻击。'
     elif sid==6004:

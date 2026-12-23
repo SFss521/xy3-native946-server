@@ -3,6 +3,7 @@ from time import time
 
 from native946_codec import packet
 from native946_growth import guardian_defaults,guardian_stats,species
+from native946_level_exp import guardian_cost
 import native946_guardian_chamber as guardian_chamber
 
 
@@ -75,8 +76,8 @@ class Summons:
         self.progression = progression
         self.wire_version = WIRE_VERSION
         with progression.transaction(write=False) as db:
-            names={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE name IN ('summons','summon_battle_rewards','one_fighting_summon','one_showing_summon','native_guardian_marks','native_guardian_mark_names','native_guardian_books','native_guardian_equipment')")}
-            ready=len(names)==8
+            names={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE name IN ('summons','summon_battle_rewards','one_fighting_summon','one_showing_summon','native_guardian_marks','native_guardian_mark_names','native_guardian_books','native_guardian_equipment','native_guardian_fate','native_guardian_mix_pills')")}
+            ready=len(names)==10
             if ready:ready=db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('native_new_neidan','native_guardian_jade','native_guardian_jade_luck','native_guardian_stones','native_guardian_special_slot')").fetchone()[0]==5
             if ready:ready='tier' in {r[1] for r in db.execute('PRAGMA table_info(native_guardian_books)')}
             if ready:
@@ -87,7 +88,9 @@ class Summons:
             if ready:
                 columns={r[1] for r in db.execute('PRAGMA table_info(summons)')}
                 required={'formula_version','direction','growth_base','initial_hp_adj','initial_mp_adj','initial_attack_adj',
-                          'initial_speed_adj','high_growth','longgu','rebirth','ascension','sanctification','honesty','amity','endurance'}
+                          'initial_speed_adj','high_growth','longgu','rebirth','ascension','sanctification','honesty','amity','endurance',
+                          'alter_hp','alter_mp','alter_attack','alter_speed',
+                          'mix_pill_hp','mix_pill_mp','mix_pill_attack','mix_pill_speed'}
                 ready=required<=columns
             if ready:
                 ready=(db.execute("SELECT 1 FROM sqlite_sequence WHERE name='summons' AND seq>=?", (SUMMON_ID_MIN - 1,)).fetchone()
@@ -133,6 +136,8 @@ class Summons:
             new_neidan_schema(db)
             from native946_guardian_jade import schema as jade_schema
             jade_schema(db)
+            from native946_guardian_lianqi import schema as lianqi_schema
+            lianqi_schema(db)
             for saved in db.execute('SELECT * FROM summons WHERE character_id=? AND formula_version=0',
                                     (self.progression.cid,)).fetchall():
                 row=dict(saved);old_hpmax=70+row['cor']*3+row['level']*5;old_mpmax=20+row['mag']*2+row['level']*3
@@ -161,6 +166,14 @@ class Summons:
             row['show_type'],row['weapon_color']=ornament_appearance(db,self.progression.cid,row['id'],row['type'])
         for key in ATTRS:row[key]+=gear.pop(key,0)
         row.update(guardian_stats(row))
+        from native946_guardian_jing import modifiers as jing_modifiers
+        from native946_guardian_jing import record as jing_record
+        with self.progression.transaction(write=False) as db:
+            row.update(jing_modifiers(row, db, row['id']))
+            # c_summon / summon_list 的 Jing 字段：化境天数（1..150）。
+            # 客户端 get_summon_lv_text 在等级后面拼 get_jing_str(Jing)，
+            # 为 0 时就只显示「封圣185级」。
+            row['jing_steps'] = jing_record(db, row['id'])['steps']
         row['unmodified_hpmax']=row['hpmax']
         row['unmodified_attack']=row['attack']
         from native946_training import effects
@@ -168,12 +181,20 @@ class Summons:
             bonus=effects(db,self.progression.cid)
         row['hpmax']+=bonus.get('SummonHpValue',0)
         row['initiative']+=bonus.get('SummonDodAll',0)
-        row.update(defense=row['cor']//5,expnext=LEVEL_EXPERIENCE_FACTOR*row['level'])
+        # 凝神丹孔位的固定加成：原生说明为永久提升气血/法力/攻击/速度的定值。
+        row['hpmax']+=row.get('mix_pill_hp',0)
+        row['mpmax']+=row.get('mix_pill_mp',0)
+        row['attack']+=row.get('mix_pill_attack',0)
+        row['initiative']+=row.get('mix_pill_speed',0)
+        row.update(defense=row['cor']//5,expnext=guardian_cost(row['level'],row['level']+1,row))
         from native946_neidan_legacy import raw_list
         from native946_neidan import attributes as new_neidan_attributes, installed
         with self.progression.transaction(write=False) as db:
             row['neidan']=raw_list(db,row['id'])
             new_neidan_attributes(row,installed(db,row['id']))
+            # 守护属性界面的凝神丹孔位：固定 10 位，'1' 开孔、'0' 封孔、2-9 为丹药。
+            from native946_guardian_lianqi import mix_pill_str, pill_capacity, pill_slots
+            row['mix_pill_str'] = mix_pill_str(pill_slots(db, row['id']), pill_capacity(row))
         from native946_skillbooks import effective_books,effects as book_effects
         with self.progression.transaction(write=False) as db:row['learned_books']=effective_books(db,row)
         from native946_guardian_innate import records as innate_records
@@ -181,6 +202,11 @@ class Summons:
         with self.progression.transaction(write=False) as db:
             row['innate_training']=trained_records(db,row['id'],row)
             row['jing_books']=jing_books(db,row['id'])
+            # 珍稀进阶吸附的技能先放在「可领悟池」，不是直接装进技能格；
+            # 守护技能页第 4/5 格点「悟」时才由 763 真正写入 native_innate_training。
+            from native946_rare_guardians import state as rare_state
+
+            row['rare_absorbed']=list(rare_state(db,row['id'])['absorbed'])
             row['innate_skills']=innate_records(row)
             row['innate_skills']=visible_innate(db,row)
         hidden_books={entry['base'] for entry in row['jing_books']}
@@ -296,7 +322,7 @@ class Summons:
             db.execute('UPDATE summons SET fight=0,show=0 WHERE id=?', (sid,))
             return record
 
-    def acquire(self, kind, grant_key, *, level=1):
+    def acquire(self, kind, grant_key, *, level=0):
         """One owned native species per server-authorized acquisition source."""
         from native946_wilderness import DATA, carry_rank
         from secrets import randbelow, choice
@@ -304,7 +330,8 @@ class Summons:
         if native is None:raise ValueError('该守护未在当前版本开放。')
         if not isinstance(grant_key,str) or not grant_key or len(grant_key)>160:
             raise ValueError('守护取得来源无效。')
-        if type(level) is not int or not 1<=level<=180:raise ValueError('守护等级无效。')
+        # 官服新获得的守护显示为 0 级（0转0级）。
+        if type(level) is not int or not 0<=level<=180:raise ValueError('守护等级无效。')
         with self.progression.transaction() as db:
             previous=db.execute('SELECT id FROM summons WHERE character_id=? AND grant_key=?',
                                 (self.progression.cid,grant_key)).fetchone()
@@ -358,8 +385,12 @@ class Summons:
 
     def _apply_experience(self, db, row, experience, cap):
         level = row['level']
-        while level < cap and experience >= LEVEL_EXPERIENCE_FACTOR * level:
-            experience -= LEVEL_EXPERIENCE_FACTOR * level
+        # 逐级经验取《大话3等级经验表》的守护段（转生/飞升/封圣分别成表）。
+        while level < cap:
+            cost = guardian_cost(level, level + 1, row)
+            if experience < cost:
+                break
+            experience -= cost
             level += 1
         gained = level - row['level']
         sid = row['id']
@@ -378,7 +409,7 @@ class Summons:
 
     def _restore_stage_cap(self, db, row, cap):
         excess = row['level'] - cap
-        refund = LEVEL_EXPERIENCE_FACTOR * excess * (cap + row['level'] - 1) // 2
+        refund = guardian_cost(cap, row['level'], row)
         attrs = [max(cap, row[key] - excess) for key in ATTRS]
         points = row['points'] - 4 * excess
         if points < 0:
@@ -393,9 +424,8 @@ class Summons:
     def reconcile_levels(self):
         with self.progression.transaction() as db:
             owner_level = self._owner_level(db)
-            rows = db.execute('SELECT * FROM summons WHERE character_id=? '
-                              'AND (level>? OR (level<? AND experience>=?*level)) AND '+guardian_chamber.AVAILABLE,
-                              (self.progression.cid, STAGE_LEVEL_CAPS[0], owner_level + 10, LEVEL_EXPERIENCE_FACTOR)).fetchall()
+            rows = db.execute('SELECT * FROM summons WHERE character_id=? AND '+
+                              guardian_chamber.AVAILABLE, (self.progression.cid,)).fetchall()
             changed = False
             for row in rows:
                 stage_cap = guardian_stage_level_cap(row)
@@ -403,7 +433,7 @@ class Summons:
                 if row['level'] > stage_cap:
                     self._restore_stage_cap(db, row, stage_cap)
                     changed = True
-                elif row['level'] < cap and row['experience'] >= LEVEL_EXPERIENCE_FACTOR * row['level']:
+                elif row['level'] < cap and row['experience'] >= guardian_cost(row['level'], row['level'] + 1, row):
                     self._apply_experience(db, row, row['experience'], cap)
                     changed = True
             return changed
@@ -414,7 +444,7 @@ class Summons:
             cap = guardian_level_cap(self._owner_level(db), row)
             if row['level'] >= cap:
                 raise ValueError(f'守护已达到当前等级上限（{cap}级），已存经验保留。')
-            if row['experience'] < LEVEL_EXPERIENCE_FACTOR * row['level']:
+            if row['experience'] < guardian_cost(row['level'], row['level'] + 1, row):
                 raise ValueError('守护升级经验不足。')
             self._apply_experience(db, row, row['experience'], row['level'] + 1)
 
@@ -467,11 +497,13 @@ class Summons:
                            (changes.get('hp', subject['hp']), changes.get('mp', subject['mp']), sid))
             return changes
 
-    def use_item(self, sid, item_id):
+    def use_item(self, sid, item_id, count=1):
         """Use items from an open bag atomically on an owned guardian."""
         from native946_mall_bags import pages
         from native946_inventory_locks import require_unlocked
         from native946_progression import medicine_effects, medicine_recovery
+        if type(count) is not int or count < 1:
+            raise ValueError('物品数量不足。')
         with self.progression.transaction() as db:
             s=self.stats(self._owned(db,sid))
             item=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',
@@ -488,8 +520,10 @@ class Summons:
                 return
             from native946_guardian_xp_forge import DIRECT_USE_TYPES, use_experience
             if item is not None and item['type'] in DIRECT_USE_TYPES:
-                use_experience(self, db, s, item)
+                use_experience(self, db, s, item, count)
                 return
+            if count != 1:
+                raise ValueError('该物品一次只能使用一个。')
             from native946_neidan import ENERGY_ITEM_TYPE,ITEM_TYPES,NewNeidan
             if item is not None and (item['type'] in ITEM_TYPES or item['type']==ENERGY_ITEM_TYPE):
                 NewNeidan(self).use(db,s,item)
@@ -513,6 +547,7 @@ class Summons:
         values=dict(Name=s['name'],Amity=s['amity'],Grow=s['growth'],ShowGrow=s['growth']*10,DefAll=s['defense'],
                     NoTrade=int(not s['can_trade']),Kind=WILDERNESS['kind_names'][str(native['kind'])],CanTakeGrade=carry_label(native['take_grade_num']),
                     Fly=s['ascension'],Rei=s['rebirth'],Feng=s['sanctification'],LongGu=s['longgu'],
+                    Jing=s.get('jing_steps',0),
                     DoubleRate=(s['amity']//4000)*10,FatalRate=(s['amity']//7000)*10,
                     DoubleCount=s['amity']//7000)
         values.update(AttValue=s.get('book_hit',0),DodValue=s.get('book_dodge',0),
@@ -529,9 +564,11 @@ class Summons:
         return dict(Id=s['id'], SId=str(s['id']), Mark=s.get('mark','{}'), Type=s['type'], ShowType=s['show_type'],
                     Name=s['name'], Grade=s['level'], Race=native['race'], Kind=native['kind'], ValueType=s['direction'],
                     Rei=s['rebirth'], Fly=s['ascension'], Feng=s['sanctification'],
+                    Jing=s.get('jing_steps',0),
                     Fight=s['fight'], Show=s['show'], Canjun=s.get('canjun',0), CanTrade=int(s.get('can_trade',False)),Lock=s.get('lock',0),Wildness=int(s.get('grant_key','').startswith('capture:')),
                     Color1=s.get('color1',0),Color2=s.get('color2',0),Color3=s.get('color3',0),Halo=s.get('halo',0),FootHalo=s.get('foot_halo',0),
-                    LockBlockTime=s.get('lock_block_time',0),WeaponColor=s['weapon_color'])
+                    LockBlockTime=s.get('lock_block_time',0),WeaponColor=s['weapon_color'],
+                    MixPillStr=s.get('mix_pill_str',''))
 
     @staticmethod
     def info_record(s):
@@ -545,7 +582,9 @@ class Summons:
                     Grow=s['growth'], RealGrow=s['growth'], Honest=s['honesty'], SummonEndure=s['endurance'],
                     IniHpAdj=s['initial_hp_adj'], IniMpAdj=s['initial_mp_adj'],
                     IniAttAdj=s['initial_attack_adj'], IniDodAdj=s['initial_speed_adj'],
-                    Rei=s['rebirth'],Fly=s['ascension'],Feng=s['sanctification'],Lock=s.get('lock',0),SummonScore=s['score'])
+                    AlterIniHp=s.get('alter_hp',0), AlterIniMp=s.get('alter_mp',0),
+                    AlterIniAtt=s.get('alter_attack',0), AlterIniDod=s.get('alter_speed',0),
+                    Rei=s['rebirth'],Fly=s['ascension'],Feng=s['sanctification'],Jing=s.get('jing_steps',0),Lock=s.get('lock',0),SummonScore=s['score'])
 
     def info_packets(self, sid, *, refresh_appearance=False):
         from native946_guardian_equipment import equipment_page

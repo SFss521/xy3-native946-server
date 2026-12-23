@@ -261,7 +261,8 @@ class ProgressionTests(unittest.TestCase):
             db.execute('UPDATE characters SET experience=731266 WHERE id=?',(self.p.cid,))
         self.p.level_up(72)
         self.assertEqual((self.p.snapshot()['level'],self.p.snapshot()['experience']),(72,7))
-        self.assertEqual(level_up_cost(70,71,cultivation={'rebirth':1}),7000)
+        self.assertEqual(level_up_cost(70,71,cultivation={'rebirth':1}),
+                         70**3+3*70**2+4*70+52)  # 1转官方公式 n³+3n²+4n+52
 
     def test_shortcut_initialization_does_not_open_skill_panel_but_explicit_request_does(self):
         game=NativeGameplay(self.character,self.characters,lambda:())

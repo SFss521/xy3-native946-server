@@ -158,7 +158,18 @@ class RecommendationTests(unittest.TestCase):
             self.assertTrue(self.fixture.login.receive(payload).startswith(packet(98,[],[])))
 
     def test_sidebar_query_uses_current_native_pair_record(self):
-        self.assertEqual(self.fixture.login.receive(packet(4310,[],[])),packet(4309,[('array','pair_string')],[[]]))
+        from native946_activities import ACTIVITY_TIMEZONE
+        from native946_activity_entrances import activity_query_rows
+
+        moment = datetime(2026, 12, 26, 16, 0, tzinfo=ACTIVITY_TIMEZONE)  # 周六
+        with patch('native946_activity_entrances.timezone_now', lambda now=None: moment):
+            rows = activity_query_rows()
+            reply = self.fixture.login.receive(packet(4310, [], []))
+        self.assertEqual(reply, packet(4309, [('array', 'pair_string')], [rows]))
+        keys = {row['key'] for row in rows}
+        self.assertTrue({100151, 100241, 100201}.issubset(keys))
+        self.assertNotIn(100181, keys)  # 蟠桃盛会是周日
+        self.assertTrue(all(row['value'] == '' for row in rows))
 
 
 if __name__=='__main__':unittest.main()

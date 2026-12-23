@@ -85,7 +85,13 @@ class InventoryButtons:
                 if 'JingHoleInfo' in keys:
                     from native946_gear_sockets import extras
                     value.update(extras(db,iid))
-            value['JingPlanIndex']=current[0] if current else 1 if alternatives==2 else 0
+            # JingPlanIndex 只在道具 tooltip 标题旁显示「经脉/属性方案切换」金色双箭头按钮。
+            # 客户端 Lua 把数值 0 当真值：以前对没有方案的普通物品也下发 JingPlanIndex=0，
+            # 导致所有装备/道具/物品的提示框标题旁都错误显示该切换图标（用户实测每件都带）。
+            # 没有真实方案时不下发该字段，客户端读到 nil 便不显示图标；真有激活方案或
+            # 双方案的神器仍下发 1/2，切换图标与功能完整保留，不影响游戏。
+            if current or alternatives == 2:
+                value['JingPlanIndex'] = current[0] if current else 1
             return packet(3756,['number','string'],[iid,lua_data({k:value[k] for k in keys if k in value})])
         if mid in (798,799):
             iid=r.integer();r.finish()

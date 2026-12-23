@@ -324,6 +324,35 @@ class WorldGameplayTests(unittest.TestCase):
                 self.assertEqual(self.game.character['map_id'],route['to'])
                 self.assertEqual((self.stored()['x'],self.stored()['y']),tuple(route['arrival']))
 
+    def test_school_transport_has_no_race_limit_and_no_restriction_label(self):
+        catalog=world()
+        restricted=next(r for r in catalog.data['npc_transports']
+                        if r['from']==2001 and r['npc_id']==1139 and r['trans_index']==1)
+        for race,sex in ((1,1),(2,2),(3,1),(7,2)):
+            character={'race':race,'sex':sex}
+            with self.subTest(race=race,sex=sex):
+                self.assertTrue(catalog.eligible(restricted,character))
+                self.assertIn(restricted,catalog.available_transports(2001,1139,character))
+        npc=catalog.npc(2001,1139)
+        self.assertEqual(catalog.npc_route(2001,1139,1,(npc['x'],npc['y']),
+                                           {'race':7,'sex':2})['id'],restricted['id'])
+
+        route=next(r for r in catalog.data['npc_transports']
+                   if r['from']==2057 and r['npc_id']==2059)
+        self.assertEqual(catalog.transport_label(route),'长安东市')
+        self.assertNotIn('仅限',catalog.clean_native_label('可传送到：#r#R长安东市（仅限妖族）'))
+
+        self.game.character.update(race=1,sex=2)
+        npc=catalog.npc(2057,2059)
+        self.place(2057,load_map(2057).nearest_walkable(npc['x']//20,npc['y']//20))
+        menu=self.game.receive(1034,MessageReader(number(2059)))
+        reader=MessageReader(menu[3:])
+        for _ in range(reader.take(1)[0]):
+            reader.string()
+            reader.integer()
+        choices=[reader.string().decode('gb18030') for _ in range(reader.take(1)[0])]
+        self.assertEqual(choices,['长安东市'])
+
     def test_remote_wrong_scene_and_unknown_portal_do_not_move_role(self):
         before=self.stored()
         route=world().portals[2001][0]

@@ -1,115 +1,1017 @@
 {
-  "source": "client-946/resource/configs.wdf#info/info_scene.lua",
-  "source_sha256": "2d49ff996844c4130fc54ee83bbe632e4f79de1ecb4fd923d3059076daa2a19e",
-  "coordinates_source": "两仪之阴进场落点据 724 香雪海实录，其余为本机配置；在客户端地形文件核对可行走格",
-  "scenes": {
-    "2461": {"scene_name":"农场大作战","map_id":2461,"music_i":2001,"width":2362,"height":2362,"is_smap":0,"smap":2228,"auto_walk":1,"show_in_worldmap":0,"arrival":[98,94]},
-    "8085": {
-      "scene_name": "两仪之阳",
-      "map_id": 8036,
-      "width": 1500,
-      "height": 1057,
-      "is_smap": 1,
-      "smap": 8036,
-      "auto_walk": 1,
-      "show_in_worldmap": 0,
-      "arrival": [59, 20]
-    },
-    "8086": {
-      "scene_name": "两仪之阴",
-      "map_id": 8059,
-      "width": 1589,
-      "height": 1176,
-      "is_smap": 1,
-      "smap": 8059,
-      "auto_walk": 1,
-      "show_in_worldmap": 0,
-      "music_i": 2013,
-      "arrival": [46, 13]
-    },
-    "8716": {
-      "scene_name": "朱紫国",
-      "map_id": 2457,
-      "width": 5192,
-      "height": 4455,
-      "arrival": [
-        135,
-        113
-      ],
-      "guide": [
-        137,
-        113
-      ]
-    },
-    "8717": {
-      "scene_name": "金圣宫寝殿",
-      "map_id": 2454,
-      "width": 2145,
-      "height": 1494,
-      "arrival": [
-        53,
-        38
-      ],
-      "guide": [
-        55,
-        38
-      ]
-    },
-    "8718": {
-      "scene_name": "五凤楼大殿",
-      "map_id": 2455,
-      "width": 1200,
-      "height": 905,
-      "arrival": [
-        33,
-        23
-      ],
-      "guide": [
-        35,
-        23
-      ]
-    },
-    "8627": {
-      "scene_name": "时空隧道",
-      "map_id": 8028,
-      "width": 5530,
-      "height": 3573,
-      "arrival": [
-        143,
-        85
-      ],
-      "guide": [
-        145,
-        85
-      ]
-    },
-    "8628": {
-      "scene_name": "昔时·天之涯",
-      "map_id": 2381,
-      "width": 3780,
-      "height": 2380,
-      "arrival": [
-        92,
-        60
-      ],
-      "guide": [
-        94,
-        60
-      ]
-    },
-    "8634": {
-      "scene_name": "时间之隙",
-      "map_id": 8005,
-      "width": 2000,
-      "height": 1200,
-      "arrival": [
-        50,
-        30
-      ],
-      "guide": [
-        52,
-        30
-      ]
-    }
+ "source": "client-946/resource/configs.wdf#info/info_scene.lua",
+ "source_sha256": "2d49ff996844c4130fc54ee83bbe632e4f79de1ecb4fd923d3059076daa2a19e",
+ "coordinates_source": "两仪之阴进场落点据 724 香雪海实录；两仪幻境 3–15 关据 BV1Dr4y1G78L 视频逐帧；地图资源复用 946 客户端 8036 场景，落点为本机配置。",
+ "scenes": {
+  "2461": {
+   "scene_name": "农场大作战",
+   "map_id": 2461,
+   "music_i": 2001,
+   "width": 2362,
+   "height": 2362,
+   "is_smap": 0,
+   "smap": 2228,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    98,
+    94
+   ]
+  },
+  "8085": {
+   "scene_name": "两仪之阳",
+   "map_id": 8036,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    38,
+    29
+   ]
+  },
+  "8086": {
+   "scene_name": "两仪之阴",
+   "map_id": 8059,
+   "width": 1589,
+   "height": 1176,
+   "is_smap": 1,
+   "smap": 8059,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "music_i": 2013,
+   "arrival": [
+    46,
+    13
+   ]
+  },
+  "8716": {
+   "scene_name": "朱紫国",
+   "map_id": 2457,
+   "width": 5192,
+   "height": 4455,
+   "arrival": [
+    135,
+    113
+   ],
+   "guide": [
+    137,
+    113
+   ]
+  },
+  "8717": {
+   "scene_name": "金圣宫寝殿",
+   "map_id": 2454,
+   "width": 2145,
+   "height": 1494,
+   "arrival": [
+    53,
+    38
+   ],
+   "guide": [
+    55,
+    38
+   ]
+  },
+  "8718": {
+   "scene_name": "五凤楼大殿",
+   "map_id": 2455,
+   "width": 1200,
+   "height": 905,
+   "arrival": [
+    33,
+    23
+   ],
+   "guide": [
+    35,
+    23
+   ]
+  },
+  "8627": {
+   "scene_name": "时空隧道",
+   "map_id": 8028,
+   "width": 5530,
+   "height": 3573,
+   "arrival": [
+    143,
+    85
+   ],
+   "guide": [
+    145,
+    85
+   ]
+  },
+  "8628": {
+   "scene_name": "昔时·天之涯",
+   "map_id": 2381,
+   "width": 3780,
+   "height": 2380,
+   "arrival": [
+    92,
+    60
+   ],
+   "guide": [
+    94,
+    60
+   ]
+  },
+  "8634": {
+   "scene_name": "时间之隙",
+   "map_id": 8005,
+   "width": 2000,
+   "height": 1200,
+   "arrival": [
+    50,
+    30
+   ],
+   "guide": [
+    52,
+    30
+   ]
+  },
+  "8087": {
+   "scene_name": "太一径",
+   "map_id": 8058,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    19,
+    40
+   ]
+  },
+  "8088": {
+   "scene_name": "四象宫",
+   "map_id": 8042,
+   "width": 1600,
+   "height": 1200,
+   "is_smap": 1,
+   "smap": 8042,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    42,
+    28
+   ]
+  },
+  "8089": {
+   "scene_name": "八卦乾天境",
+   "map_id": 8038,
+   "width": 1390,
+   "height": 1679,
+   "arrival": [
+    34,
+    43
+   ],
+   "guide": [
+    34,
+    43
+   ]
+  },
+  "8090": {
+   "scene_name": "八卦坤地境",
+   "map_id": 8061,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    74,
+    22
+   ]
+  },
+  "8091": {
+   "scene_name": "八卦巽风境",
+   "map_id": 8062,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    32,
+    45
+   ]
+  },
+  "8092": {
+   "scene_name": "八卦坎水境",
+   "map_id": 8060,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    31,
+    24
+   ]
+  },
+  "8093": {
+   "scene_name": "八卦震雷境",
+   "map_id": 8057,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    34,
+    40
+   ]
+  },
+  "8094": {
+   "scene_name": "八卦离火境",
+   "map_id": 8054,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    30,
+    53
+   ]
+  },
+  "8095": {
+   "scene_name": "艮兑山泽境",
+   "map_id": 8055,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    34,
+    45
+   ]
+  },
+  "8096": {
+   "scene_name": "天市仙苑",
+   "map_id": 8056,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    40,
+    39
+   ]
+  },
+  "8097": {
+   "scene_name": "紫微府",
+   "map_id": 8068,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    74,
+    55
+   ]
+  },
+  "8098": {
+   "scene_name": "太微亭",
+   "map_id": 8052,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    82,
+    60
+   ]
+  },
+  "8099": {
+   "scene_name": "六道太极门",
+   "map_id": 8069,
+   "width": 1500,
+   "height": 1057,
+   "is_smap": 1,
+   "smap": 8036,
+   "auto_walk": 1,
+   "show_in_worldmap": 0,
+   "arrival": [
+    81,
+    56
+   ]
+  },
+  "8070": {
+   "scene_name": "通天台",
+   "map_id": 2270,
+   "width": 2028,
+   "height": 1620,
+   "arrival": [
+    50,
+    40
+   ],
+   "guide": [
+    50,
+    40
+   ]
+  },
+  "8071": {
+   "scene_name": "春华梦境",
+   "map_id": 2271,
+   "width": 1421,
+   "height": 971,
+   "arrival": [
+    35,
+    24
+   ],
+   "guide": [
+    35,
+    24
+   ]
+  },
+  "8072": {
+   "scene_name": "夏炎烈境",
+   "map_id": 2272,
+   "width": 1448,
+   "height": 1028,
+   "arrival": [
+    36,
+    25
+   ],
+   "guide": [
+    36,
+    25
+   ]
+  },
+  "8073": {
+   "scene_name": "秋实风境",
+   "map_id": 2273,
+   "width": 1379,
+   "height": 1044,
+   "arrival": [
+    34,
+    26
+   ],
+   "guide": [
+    34,
+    26
+   ]
+  },
+  "8074": {
+   "scene_name": "冬寒水境",
+   "map_id": 2274,
+   "width": 1275,
+   "height": 965,
+   "arrival": [
+    33,
+    27
+   ],
+   "guide": [
+    33,
+    27
+   ]
+  },
+  "8100": {
+   "scene_name": "狮驼岭",
+   "map_id": 2384,
+   "width": 2945,
+   "height": 4420,
+   "arrival": [
+    73,
+    110
+   ],
+   "guide": [
+    73,
+    110
+   ]
+  },
+  "8102": {
+   "scene_name": "白龙剑冢",
+   "map_id": 2389,
+   "width": 3644,
+   "height": 2400,
+   "arrival": [
+    92,
+    61
+   ],
+   "guide": [
+    92,
+    61
+   ]
+  },
+  "8077": {
+   "scene_name": "月棠寺",
+   "map_id": 2381,
+   "width": 3780,
+   "height": 2380,
+   "arrival": [
+    94,
+    59
+   ],
+   "guide": [
+    94,
+    59
+   ]
+  },
+  "8119": {
+   "scene_name": "无底洞",
+   "map_id": 2410,
+   "width": 2888,
+   "height": 2123,
+   "arrival": [
+    67,
+    48
+   ],
+   "guide": [
+    67,
+    48
+   ]
+  },
+  "8120": {
+   "scene_name": "无界孤城",
+   "map_id": 2391,
+   "width": 3500,
+   "height": 2400,
+   "arrival": [
+    84,
+    54
+   ],
+   "guide": [
+    84,
+    54
+   ]
+  },
+  "8023": {
+   "scene_name": "封印古墓室A-往生殿",
+   "map_id": 8023,
+   "width": 1469,
+   "height": 1081,
+   "arrival": [
+    36,
+    27
+   ],
+   "guide": [
+    36,
+    27
+   ]
+  },
+  "8024": {
+   "scene_name": "封印古墓室B-灭世深渊",
+   "map_id": 8024,
+   "width": 1800,
+   "height": 1360,
+   "arrival": [
+    45,
+    34
+   ],
+   "guide": [
+    45,
+    34
+   ]
+  },
+  "8025": {
+   "scene_name": "封印古墓室C-虚空洞",
+   "map_id": 8025,
+   "width": 1500,
+   "height": 1140,
+   "arrival": [
+    46,
+    25
+   ],
+   "guide": [
+    46,
+    25
+   ]
+  },
+  "8026": {
+   "scene_name": "封印古墓室D-守灵室",
+   "map_id": 8026,
+   "width": 1549,
+   "height": 1059,
+   "arrival": [
+    38,
+    26
+   ],
+   "guide": [
+    38,
+    26
+   ]
+  },
+  "8027": {
+   "scene_name": "封印古墓室E-封印大殿",
+   "map_id": 8027,
+   "width": 1700,
+   "height": 1100,
+   "arrival": [
+    42,
+    27
+   ],
+   "guide": [
+    42,
+    27
+   ]
+  },
+  "2416": {
+   "scene_name": "万妖谷",
+   "map_id": 2416,
+   "width": 2080,
+   "height": 2691,
+   "arrival": [
+    52,
+    67
+   ],
+   "guide": [
+    52,
+    67
+   ]
+  },
+  "8529": {
+   "scene_name": "火焰山",
+   "map_id": 2256,
+   "width": 5347,
+   "height": 3245,
+   "arrival": [
+    132,
+    82
+   ],
+   "guide": [
+    132,
+    82
+   ]
+  },
+  "8530": {
+   "scene_name": "芭蕉洞",
+   "map_id": 2257,
+   "width": 1822,
+   "height": 1143,
+   "arrival": [
+    41,
+    32
+   ],
+   "guide": [
+    41,
+    32
+   ]
+  },
+  "8523": {
+   "scene_name": "玉华州·竹节山",
+   "map_id": 2439,
+   "width": 4800,
+   "height": 3000,
+   "arrival": [
+    130,
+    92
+   ],
+   "guide": [
+    130,
+    92
+   ]
+  },
+  "8524": {
+   "scene_name": "玉华州王府",
+   "map_id": 2004,
+   "width": 3200,
+   "height": 1920,
+   "arrival": [
+    81,
+    47
+   ],
+   "guide": [
+    81,
+    47
+   ]
+  },
+  "8541": {
+   "scene_name": "三清道场",
+   "map_id": 8060,
+   "width": 1587,
+   "height": 1180,
+   "arrival": [
+    39,
+    29
+   ],
+   "guide": [
+    39,
+    29
+   ]
+  },
+  "8769": {
+   "scene_name": "双生之境",
+   "map_id": 2436,
+   "width": 4000,
+   "height": 3000,
+   "arrival": [
+    100,
+    75
+   ],
+   "guide": [
+    100,
+    75
+   ]
+  },
+  "8772": {
+   "scene_name": "双生煞境-阴",
+   "map_id": 2427,
+   "width": 1350,
+   "height": 1004,
+   "arrival": [
+    33,
+    26
+   ],
+   "guide": [
+    33,
+    26
+   ]
+  },
+  "8773": {
+   "scene_name": "双生煞境-阳",
+   "map_id": 2422,
+   "width": 1230,
+   "height": 1007,
+   "arrival": [
+    30,
+    25
+   ],
+   "guide": [
+    30,
+    25
+   ]
+  },
+  "8660": {
+   "scene_name": "地不动境",
+   "map_id": 2413,
+   "width": 4579,
+   "height": 3961,
+   "arrival": [
+    114,
+    100
+   ],
+   "guide": [
+    114,
+    100
+   ]
+  },
+  "8661": {
+   "scene_name": "风不止境",
+   "map_id": 2442,
+   "width": 4795,
+   "height": 3593,
+   "arrival": [
+    119,
+    89
+   ],
+   "guide": [
+    119,
+    89
+   ]
+  },
+  "8662": {
+   "scene_name": "火不灭境",
+   "map_id": 2436,
+   "width": 4000,
+   "height": 3000,
+   "arrival": [
+    100,
+    75
+   ],
+   "guide": [
+    100,
+    75
+   ]
+  },
+  "8663": {
+   "scene_name": "水不竭境",
+   "map_id": 2391,
+   "width": 3500,
+   "height": 2400,
+   "arrival": [
+    84,
+    54
+   ],
+   "guide": [
+    84,
+    54
+   ]
+  },
+  "2459": {
+   "scene_name": "境",
+   "map_id": 2459,
+   "width": 6020,
+   "height": 4637,
+   "arrival": [
+    160,
+    104
+   ],
+   "guide": [
+    160,
+    104
+   ]
+  },
+  "2446": {
+   "scene_name": "净土",
+   "map_id": 2446,
+   "width": 3356,
+   "height": 2546,
+   "arrival": [
+    83,
+    63
+   ],
+   "guide": [
+    83,
+    63
+   ]
+  },
+  "8515": {
+   "scene_name": "战火天宫",
+   "map_id": 2430,
+   "width": 8000,
+   "height": 6240,
+   "arrival": [
+    203,
+    152
+   ],
+   "guide": [
+    203,
+    152
+   ]
+  },
+  "8516": {
+   "scene_name": "战火灵霄殿",
+   "map_id": 2055,
+   "width": 2568,
+   "height": 1442,
+   "arrival": [
+    64,
+    36
+   ],
+   "guide": [
+    64,
+    36
+   ]
+  },
+  "8546": {
+   "scene_name": "魔狱幻境",
+   "map_id": 8024,
+   "width": 1800,
+   "height": 1360,
+   "arrival": [
+    45,
+    34
+   ],
+   "guide": [
+    45,
+    34
+   ]
+  },
+  "8052": {
+   "scene_name": "了然之境",
+   "map_id": 8052,
+   "width": 3271,
+   "height": 2494,
+   "arrival": [
+    81,
+    60
+   ],
+   "guide": [
+    81,
+    60
+   ]
+  },
+  "2251": {
+   "scene_name": "泉之源",
+   "map_id": 8056,
+   "width": 1600,
+   "height": 1200,
+   "arrival": [
+    40,
+    30
+   ],
+   "guide": [
+    40,
+    30
+   ]
+  },
+  "2250": {
+   "scene_name": "寒冰居",
+   "map_id": 8055,
+   "width": 1280,
+   "height": 1680,
+   "arrival": [
+    32,
+    42
+   ],
+   "guide": [
+    32,
+    42
+   ]
+  },
+  "8057": {
+   "scene_name": "万蝎窟入口",
+   "map_id": 8057,
+   "width": 1780,
+   "height": 1449,
+   "arrival": [
+    40,
+    28
+   ],
+   "guide": [
+    40,
+    28
+   ]
+  },
+  "8039": {
+   "scene_name": "炼狱深渊室-冗道",
+   "map_id": 8039,
+   "width": 7000,
+   "height": 6300,
+   "arrival": [
+    177,
+    155
+   ],
+   "guide": [
+    177,
+    155
+   ]
+  },
+  "8040": {
+   "scene_name": "炼狱深渊室A-无极之门",
+   "map_id": 8040,
+   "width": 4121,
+   "height": 4014,
+   "arrival": [
+    154,
+    150
+   ],
+   "guide": [
+    154,
+    150
+   ]
+  },
+  "8041": {
+   "scene_name": "炼狱深渊室B-火之聚鼎",
+   "map_id": 8041,
+   "width": 6398,
+   "height": 3652,
+   "arrival": [
+    159,
+    91
+   ],
+   "guide": [
+    159,
+    91
+   ]
+  },
+  "8042": {
+   "scene_name": "炼狱深渊室C-宝盒之钥",
+   "map_id": 8042,
+   "width": 1600,
+   "height": 1200,
+   "arrival": [
+    40,
+    30
+   ],
+   "guide": [
+    40,
+    30
+   ]
+  },
+  "8043": {
+   "scene_name": "炼狱深渊室D-灼热之火",
+   "map_id": 8043,
+   "width": 1800,
+   "height": 1350,
+   "arrival": [
+    45,
+    33
+   ],
+   "guide": [
+    45,
+    33
+   ]
+  },
+  "8044": {
+   "scene_name": "炼狱深渊室E-炼狱之心",
+   "map_id": 8044,
+   "width": 4000,
+   "height": 2100,
+   "arrival": [
+    100,
+    52
+   ],
+   "guide": [
+    100,
+    52
+   ]
+  },
+  "8654": {
+   "scene_name": "轮回秘境",
+   "map_id": 2394,
+   "width": 3591,
+   "height": 2308,
+   "arrival": [
+    81,
+    48
+   ],
+   "guide": [
+    81,
+    48
+   ]
+  },
+  "2223": {
+   "scene_name": "襄阳",
+   "map_id": 2223,
+   "width": 3308,
+   "height": 2000,
+   "arrival": [
+    82,
+    50
+   ],
+   "guide": [
+    82,
+    50
+   ]
+  },
+  "2030": {
+   "scene_name": "方寸山",
+   "map_id": 2030,
+   "width": 7680,
+   "height": 3840,
+   "arrival": [
+    188,
+    82
+   ],
+   "guide": [
+    188,
+    82
+   ]
+  },
+  "2286": {
+   "scene_name": "蟠桃盛会",
+   "map_id": 2286,
+   "width": 3200,
+   "height": 7220,
+   "arrival": [
+    88,
+    186
+   ],
+   "guide": [
+    88,
+    186
+   ]
+  },
+  "2255": {
+   "scene_name": "联盟大战",
+   "map_id": 2255,
+   "width": 7884,
+   "height": 3440,
+   "arrival": [
+    197,
+    86
+   ],
+   "guide": [
+    197,
+    86
+   ]
+  },
+  "2242": {
+   "scene_name": "天地劫",
+   "map_id": 2242,
+   "width": 3200,
+   "height": 5760,
+   "arrival": [
+    80,
+    144
+   ],
+   "guide": [
+    80,
+    144
+   ]
+  },
+  "2435": {
+   "scene_name": "帮派",
+   "map_id": 2435,
+   "width": 12274,
+   "height": 7086,
+   "arrival": [
+    306,
+    177
+   ],
+   "guide": [
+    306,
+    177
+   ]
   }
+ }
 }

@@ -15,7 +15,10 @@ ROSTER = []
 for row in RULE['roster']:
     stats = dict(row['combat_stats'])
     stats['skills'] = {int(skill): points for skill, points in stats['skills'].items()}
-    ROSTER.append(dict(row, combat_stats=stats))
+    unit = dict(row, combat_stats=stats)
+    # 数量：内容工作台写的 count 表示这一条派生几个同名怪，没写就是 1。
+    for _ in range(max(1, int(row.get('count') or 1))):
+        ROSTER.append(dict(unit, combat_stats=dict(stats, skills=dict(stats['skills']))))
 
 NPC_BASE = 8_200_000
 NPC_RANGE = 100_000

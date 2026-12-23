@@ -6,11 +6,13 @@ weapon-model selector are local test services, not official economy rules.
 from pathlib import Path
 from time import time,monotonic
 import json,re,secrets
+RIDER_SCENE_SWITCH = True  # 客户端按 rider_shape=坐骑编号查表（见 native946_characters.scene_actor_packet）
+
 from native946_codec import packet
 from native946_codec import text_notice
 from native946_child_fashion import REQUESTS as CHILD_FASHION_REQUESTS
 from native946_classified_mall import DATA as CLASSIFIED_MALL_DATA, REQUESTS as CLASSIFIED_REQUESTS, WRITES as CLASSIFIED_WRITES
-REFERENCE_WIRE_VERSION=10
+REFERENCE_WIRE_VERSION=12
 LOCAL_UNLIMITED_YUBO_ACCOUNTS={'123123123'}
 LOCAL_UNLIMITED_YUBO_BALANCE=2000000000
 
@@ -96,6 +98,10 @@ for _kind,_skin in sorted(DATA['skills'].items(),key=lambda v:int(v[0])):
     SKIN_TYPES.setdefault((_skin['SkillId'],_skin['SkinId']),int(_kind))
 PAGES=tuple(range(25,29))+tuple(range(5800,5816))
 WEAR_PAGE=29
+# 光环/足迹/流光这三类特效挂在角色对象上，只发 1621 的单下标客户端不会立刻
+# 重画（实测换“光环变”后仍是旧特效），所以这些字段变化必须重建场景对象。
+# 其余外观只改模型贴图/染色，1620/2501 就能即时生效，不重建以免多发包。
+RECREATE_FIELDS=('halo','foot_halo','trace_halo')
 REQUESTS={825,826,827,830,831,833,834,835,836,837,838,3128,3663,3664,3665,3666,3667,3668,3669,3670,3671,3672,3679,3685,3689,4823,4824,1033}
 WRITES={826,827,830,835,836,838,3665,3666,3671,3679,4823,1033}
 REQUESTS.update(FASHION_REQUESTS)
@@ -176,6 +182,24 @@ def default_weapon_model(role, kind):
     return next((row['wiwc'] for row in NATIVE['weapon'].get(str(role), ()) if row['shape'] == icon), None)
 
 
+def feng_totem_ids():
+    """封圣/化境徽记用的图腾 id（客户端 INFO_TOTEM 的键）。
+
+    946 客户端只认这几个图腾 id：101（shape 101，无名）、205~209（守护凝神丹图腾
+    1~5）、1001~1021（龙行虎步/丹凤朝阳/虎视凤叹/心花怒放 四款染色）、
+    1022（shape 210，名“化境”）。改同目录 native946_feng_totem.json 的
+    {"feng": 101, "jing": 1022} 即可换档位对应的徽记，热更后重进场景生效。
+    """
+    ids={'feng':101,'jing':1022}
+    try:
+        raw=json.loads((Path(__file__).with_name('native946_feng_totem.json')).read_text('utf8'))
+        for key in ('feng','jing'):
+            if raw.get(key) is not None: ids[key]=int(raw[key])
+    except Exception:
+        pass
+    return ids
+
+
 def appearance(db,cid):
     row=db.execute('SELECT * FROM cosmetic_state WHERE character_id=?',(cid,)).fetchone()
     values={k:int(row[k]) if row else 0 for k in ['weapon_idx','weapon_color','color1','color2','color3']}
@@ -200,12 +224,20 @@ def appearance(db,cid):
     values.update(shape=role,follow_info='')
     from native946_fashion import title as fashion_title
     values['title']=fashion_title(db,cid)
+    # 场景对象（1590 c_create_player / 1592 c_create_rider / 2501 c_change_3d_clothes）
+    # 直接拿 hat_id/suit_id/cloak_id 当 GarmentId 用（如 12017/22017/32017）去取模型：
+    # 日志实测发 12017/22017/32017 时 load crm 为 s=201*3*20132*10705*30132（有衣服），
+    # 发物品 ItemType 56227/56228/56229 时变成 s=201*0（模型全 0，人物裸体/默认造型）。
+    # 会查 INFO_ITEM_MALL.GarmentInfo[key].GarmentId 的只有外观面板预览类
+    # PlayerPreviewNishang / PlayerPreviewNishangWithZuoQi，预览自己用物品 id 查即可。
+    # 因此下行外观字段必须发 GarmentId/CharmId 等 meta['value']，绝不能发 ItemType。
     from native946_fashion_refinement import ITEMS as PHYSICAL_FASHION, cosmetic_type
     for equipped in db.execute('SELECT type FROM inventory WHERE character_id=? AND page=?',
                                (cid,active_page(db,cid))):
         kind=equipped['type']
         if str(kind) in PHYSICAL_FASHION:
-            meta=DATA['wearables'][str(cosmetic_type(kind,sex))]
+            cosmetic=cosmetic_type(kind,sex)
+            meta=DATA['wearables'][str(cosmetic)]
             values[fields[meta['kind']]]=meta['value']
     followers={}
     for row in db.execute('SELECT i.type,coalesce(e.expires,0) expires,d.selected FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id LEFT JOIN native_fashion_colors d ON d.item=i.id WHERE i.character_id=? AND i.page=29',(cid,)):
@@ -233,11 +265,14 @@ def appearance(db,cid):
     saved=features(db,cid);ride=saved.get('ride',{}).get('value',0)
     totem=saved.get('totem_current',{}).get('value',0)
     values.update(left_totem=totem if 'totem:'+str(totem) in saved else 0,right_totem=0)
-    if 1 <= ride <= len(USE_DATA['mounts']) and 'mount:'+str(ride) in saved:
+    # 客户端在 oci_create_rider 里断言失败（Rider 第4参数 nil），一旦下发 1592 骑乘对象，
+    # 客户端先删人物再建坐骑失败，人物与坐骑都不显示、下坐骑也无法移动。
+    # 由此开关控制是否切换骑乘外观；与 native946_mall_uses.RIDER_SCENE_SWITCH 一起改。
+    if RIDER_SCENE_SWITCH and 1 <= ride <= len(USE_DATA['mounts']) and 'mount:'+str(ride) in saved:
         from native946_mall_mounts import equipped_colors
         from native946_mount_growth import mount_colors
         values['mount_shape']=USE_DATA['mounts'][ride-1]['shape']
-        values['_mount_ride_expires'] = saved[f'mount:{ride}']['expires']
+        values['mount_ride']=ride
         values.update(zip(('hcolor1','hcolor2','hcolor3'),mount_colors(db,cid,saved,ride,equipped_colors)))
         if dye := saved.get(f'mount_random_dye:{ride}'):
             values['_mount_dye_expires'] = dye['expires']
@@ -253,13 +288,32 @@ def appearance(db,cid):
         from native946_hero_titles import current as current_title
         values.update(current_title(db,cid))
     from native946_training import state as cultivation
+    from native946_training import wire_stage
     from native946_role_growth import jing
     stage=cultivation(db,cid)
-    values.update(rei=stage['rebirth'],fly=stage['ascension'],feng=stage['sanctification'],jing=jing(db,cid)['level'])
-    # INFO_AURA_RESOURCE assigns 100 to fly_1 and 101 to 封圣. A selected
-    # wearable takes precedence and removal reveals the stage aura again.
-    if not values['halo']:
-        values['halo']=101 if values['feng'] else 100 if values['fly'] else 0
+    jing_level=jing(db,cid)['level']
+    values.update(wire_stage(stage['rebirth'],stage['ascension'],stage['sanctification']),
+                  jing=jing_level)
+    # 封圣/化境名字前那个「金圈+圣」是客户端原生「图腾」位，不是官职圆牌、
+    # 也不是头顶旗：gui_player 的 left_totem 走 Player:set_ltotem → 客户端
+    # INFO_TOTEM[id] 取 shape，用 UAnimation 加载 player_totem/%04d.tcp，
+    # 位置固定在名字左侧（_update_totem_pos：nameX - size*2，nameY + h/2）。
+    # 946 的 INFO_TOTEM 里 101（shape 101，无名）与 1022（shape 210，名“化境”）
+    # 就是两个修行档的徽记；已买过图腾的玩家保留自己的。
+    if not values.get('left_totem'):
+        totem=feng_totem_ids()
+        if jing_level and totem.get('jing'):
+            values['left_totem']=int(totem['jing'])
+        elif stage['sanctification'] and totem.get('feng'):
+            values['left_totem']=int(totem['feng'])
+    # INFO_AURA_RESOURCE assigns 100 to fly_1 and 101 to 封圣（player_effect/封圣.tcp）.
+    # 阶段光环只是“没穿戴时”的默认外观：玩家换上的光环变必须能顶掉它，
+    # 否则封圣/飞升角色换了光环也看不到变化。封圣徽章由 rei/feng 品阶决定，
+    # 不受 halo 槽位影响。
+    if not values['halo'] and stage['sanctification']:
+        values['halo']=101
+    elif values['fly'] and not values['halo']:
+        values['halo']=100
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_wedding_parades'").fetchone():
         from native946_wedding_parade import appearance as parade_appearance
         parade_appearance(db,cid,values)
@@ -318,19 +372,26 @@ class Cosmetics:
     def refresh(self):
         with self.p.transaction(write=False) as db:self.g.character['appearance']=appearance(db,self.p.cid)
 
-    def visual_packets(self,recreate=False,*,scene_only=False):
+    def visual_packets(self,recreate=False,*,scene_only=False,with_fashion=True,skip_mids=(),skip_shape_sync=None):
         self.refresh();c=self.g.character;a=c['appearance']
+        # 骑乘态下 1592 c_create_rider 已带 shape，进场补发的 1621 c_sync_int(3,1,shape)
+        # 会令客户端用默认槽重建 Rider 3D 装备，冲掉 2501/1592 已设好的粉色时装。
+        # 默认仅在骑乘态跳过这条冗余 shape 同步，覆盖所有 visual_packets 调用点。
+        if skip_shape_sync is None:
+            skip_shape_sync=bool(a.get('mount_ride'))
         previous=getattr(self.g,'_published_cosmetic_appearance',None)
         stage_changed=previous is not None and any(
-            previous.get(key,0)!=a[key] for key in ('rei','fly','feng','jing'))
-        mount_changed = previous is not None and previous.get('mount_shape') != a.get('mount_shape')
-        recreate=recreate or stage_changed or mount_changed
+            previous.get(key,0)!=a.get(key,0) for key in ('rei','fly','feng','jing'))
+        look_changed=previous is not None and any(
+            previous.get(key,0)!=a.get(key,0) for key in RECREATE_FIELDS)
+        recreate=recreate or stage_changed or look_changed
         values=[c['id'],a['shape'],a['weapon_idx'],a['weapon_color'],0,*[a['color'+str(i)] for i in (1,2,3)],*[a[k] for k in ['hat_id','suit_id','cloak_id','charm_nimbus','charm_head','charm_shoulder']]]
-        result=(packet(1620,['number']+['byte']*5,[c['id'],a['weapon_idx'],a['weapon_color'],*[a['color'+str(i)] for i in (1,2,3)]]),
-                packet(2501,['number']*4+['byte']*4+['number']*6,values),
-                *(packet(1621,['number']*3,[c['id'],index,a[name]]) for index,name in [(1,'shape'),(8,'halo'),(9,'foot_halo'),(10,'left_totem'),(11,'right_totem'),(12,'trace_halo'),(16,'team_flag')]),
-                packet(1622,['number','number','string'],[c['id'],20,a['follow_info']]),
-                packet(818,['number']*3,[a['color'+str(i)] for i in (1,2,3)]))
+        tagged=((1620,packet(1620,['number']+['byte']*5,[c['id'],a['weapon_idx'],a['weapon_color'],*[a['color'+str(i)] for i in (1,2,3)]])),
+                (2501,packet(2501,['number']*4+['byte']*4+['number']*6,values)),
+                *((1621,packet(1621,['number']*3,[c['id'],index,a[name]])) for index,name in [(1,'shape'),(8,'halo'),(9,'foot_halo'),(10,'left_totem'),(11,'right_totem'),(12,'trace_halo'),(16,'team_flag')] if not (skip_shape_sync and index==1)),
+                (1622,packet(1622,['number','number','string'],[c['id'],20,a['follow_info']])),
+                (818,packet(818,['number']*3,[a['color'+str(i)] for i in (1,2,3)])))
+        result=tuple(p for mid,p in tagged if mid not in skip_mids)
         if scene_only:
             # The scene header already creates the local actor using the current appearance.
             return result[:-1]
@@ -342,9 +403,20 @@ class Cosmetics:
             result=(remove,scene_actor_packet(c),packet(1585,['number']*2,[c['id'],c['id']]),*result)
         # A deferred render can retry if reading the wardrobe or frame panel is busy.
         # Finish the owner's reply before marking the scene update as published.
-        fashion = Fashion(self.g)
-        reply = (*result, *fashion.sync(), fashion.style_sync(), *FashionShop(self.g).frame_packets())
+        # 穿脱外观只改模型贴图，和称谓/头像框/日月形态无关：with_fashion=False 时
+        # 不再把这三组（各要单独查库）塞进同一次回包，客户端也少重建三个面板。
+        if with_fashion:
+            fashion = Fashion(self.g)
+            reply = (*result, *fashion.sync(), fashion.style_sync(), *FashionShop(self.g).frame_packets())
+        else:
+            reply = result
         service=getattr(self.g,'party_service',None)
+        relink=()
+        refresh=()
+        # 换乘骑（上下坐骑/换坐骑编号）会改 mount_ride / mount_shape。
+        ride_changed = previous is not None and (
+            previous.get('mount_ride',0)!=a.get('mount_ride',0) or
+            previous.get('mount_shape',0)!=a.get('mount_shape',0))
         if service is not None:
             with service.lock:
                 team = service.team(c['id']) if stage_changed else None
@@ -358,8 +430,80 @@ class Cosmetics:
                             service.enqueue(other,*published)
                 if team:
                     service.publish(team)
-                self.g._published_cosmetic_appearance=dict(a)
+                if recreate:
+                    relink=self.team_relink_after_recreate(service,c)
+                if ride_changed and not self.g.battle:
+                    refresh=self.team_scene_refresh_after_ride(service,c)
+        if relink:
+            # 重建包（删旧对象 + 1592/1590）之后补 2026，让本人客户端重新挂回队伍。
+            reply=(*reply,*relink)
+        if ride_changed and not self.g.battle and not refresh:
+            # 单人未组队换乘骑也整场重进场景（1597 c_enter_place），效果同离队。
+            travel=getattr(self.g,'travel_scene_packets',None)
+            if callable(travel):
+                refresh=travel()
+        if refresh:
+            # 换乘骑后追加整场重建（1597 c_enter_place）：和离队/入队一样让画面
+            # 重新进入场景，本人与同图队友都看到「画面刷新」且队伍关系重新挂好。
+            reply=(*reply,*refresh)
+        # 记住本次已下发的完整外观：即便本机没有组队服务，下次换外观也要能比出差异。
+        self.g._published_cosmetic_appearance=dict(a)
         return reply
+
+    def team_scene_refresh_after_ride(self,service,c):
+        """换乘骑后按「离队」口径整场重建场景：1597 c_enter_place + 整场对象。
+
+        换乘骑只发 1596/1592 重建角色对象，不会重新进入场景；离队/入队走
+        `travel_scene_packets()`（1597 开头的整场重建）客户端会 `c_enter_place`
+        重画场景。用户要的「离队的特效（画面产生变化）」即此效果：换乘骑时给
+        同图未战斗的队伍成员各发一份（本人排在其换骑回包之后，其他人排在新
+        1592/1590 之后），最后附 `view` 保持队伍面板一致。
+        """
+        team=service.team(c['id'])
+        if not team:return ()
+        packets=[]
+        for row in team['members']:
+            mid=row['character_id']
+            other=service.online(mid)
+            if other is None or other.battle or other.character['map_id']!=c['map_id']:
+                continue
+            if other is self.g:
+                packets.extend(other.travel_scene_packets())
+                packets.extend(service.view(other,team))
+            else:
+                service.enqueue(other,*other.travel_scene_packets(),*service.view(other,team))
+            other.last_event=dict(action='team_scene_resynced',character_id=mid,
+                                  team_id=team['id'],leader_id=team['leader_id'])
+        return tuple(packets)
+
+    def team_relink_after_recreate(self,service,c):
+        """队长换乘骑/外观重建会先删掉队长场景对象，队员客户端随即失去队长引用。
+
+        客户端 `oci_create_rider` 新建队长对象时用 `team_leader=自己id` 走 `create_team`，
+        只得到空队伍；旧队员对象仍挂着已删除的旧队长，跟随锁定和「队伍」按钮都会失效。
+        重建包发完后按 2026(队长, 队员) 重新 add_team_member：本人侧补进 reply 末尾，
+        其他客户端在广播之后单独入队，确保 2026 排在新的 1592/1590 之后。
+        """
+        team=service.team(c['id'])
+        if not team:return ()
+        leader_id=team['leader_id']
+        links=[]
+        if c['id']==leader_id:
+            for row in team['members']:
+                mid=row['character_id']
+                if mid==c['id'] or row.get('away'):continue
+                other=service.online(mid)
+                if not other or other.battle or other.character['map_id']!=c['map_id']:continue
+                link=packet(2026,['number','number'],[c['id'],mid])
+                links.append(link)
+                if other is not self.g:service.enqueue(other,link)
+        else:
+            link=packet(2026,['number','number'],[leader_id,c['id']])
+            links.append(link)
+            leader=service.online(leader_id)
+            if leader and leader is not self.g and not leader.battle:
+                service.enqueue(leader,link)
+        return tuple(links)
 
     def mall(self,selected=0,refresh=False):
         from native946_progression import lua_data
@@ -541,7 +685,10 @@ class Cosmetics:
 
     def _add(self,db,kind,amount=1,backpack=False,*,recipient=None):
         cid = self.p.cid if recipient is None else recipient
-        backpack=backpack or str(kind) not in DATA['wearables']
+        # 时装（DATA['wearables']）只能进异宝匣 PAGES(25-28/5800+)。旧逻辑
+        # backpack=backpack or not wearable 会让调用方传 backpack=True 的时装
+        # 落进普通背包（8-13 页），客户端异宝匣里看不到，表现为「时装莫名掉背包」。
+        backpack=str(kind) not in DATA['wearables']
         from native946_mall_bags import pages as bag_pages
         pages=bag_pages(db,cid) if backpack else PAGES
         maximum=min(500,DATA['items'][str(kind)]['max_stack'])
@@ -576,10 +723,13 @@ class Cosmetics:
         db.execute('UPDATE cosmetic_state SET '+','.join(k+'=?' for k in values)+' WHERE character_id=?',(*values.values(),self.p.cid))
 
     def use(self,item_id):
+        source_page=None
+        moved=set()
         with self.p.transaction() as db:
             item=db.execute('SELECT i.*,coalesce(e.expires,0) AS expires FROM inventory i LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.id=? AND i.character_id=?',(item_id,self.p.cid)).fetchone()
             if not item:raise ValueError('该外观不属于当前角色。')
             kind=str(item['type'])
+            source_page=int(item['page'])
             from native946_mall_bags import pages as bag_pages
             if item['page'] not in (*PAGES,WEAR_PAGE,*bag_pages(db,self.p.cid)):raise ValueError('请先取出该物品。')
             if 0<item['expires']<=time():raise ValueError('该外观已到期。')
@@ -602,65 +752,95 @@ class Cosmetics:
                     return (result,self.g.defer_packets(Fashion(self.g).sync)) if scored else result
                 if kind not in DATA['goods']:raise ValueError('此物品未开放穿戴。')
                 if meta.get('sex',self.g.character['sex'])!=self.g.character['sex']:raise ValueError('该外观的性别不符。')
-                if item['page']==WEAR_PAGE:self.move(item_id,PAGES[0],-1)
-                else:self.move(item_id,WEAR_PAGE,meta['slot'])
+                if item['page']==WEAR_PAGE:self._move(db,item_id,PAGES[0],-1,moved=moved)
+                else:self._move(db,item_id,WEAR_PAGE,meta['slot'],moved=moved)
         # c_skill_skin_open (4822) opens the panel; it is not a passive sync.
         # Only using a skill-skin license should open it after item use.
-        return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.visual_packets(),
+        # 穿戴/卸下只改动异宝匣与装备槽：发这几页的增量记录就够，
+        # 以前每次全量 item_packets（上百条记录）客户端要重建整个背包列表，
+        # 穿脱一次就明显卡顿。
+        # **来源页也要发**：时装在道具栏里右键穿上的，记录会从背包页挪到 29，
+        # 只发异宝匣页的话客户端那一格会一直留着旧图标（看着像「时装跑回背包」）。
+        # 日月形态/头像框这两组跟穿衣服无关，不再跟着回包（各自要单独查库）。
+        # 只发真正挪动过的那几格：以前按页发（异宝匣 20 页），一件时装换下来
+        # 会把整页十几条 789 全推一遍，客户端要重建整个格子表，右键脱装就卡住。
+        # 实测一次穿脱曾发近 200 条 789；现在只剩被挪动的 1~3 格。
+        moved.add(int(item_id))
+        item_ids=set(moved)
+        # 穿脱衣柜物品只改模型贴图与格子，不改变华丽度/称号/图鉴：
+        # 以前这里无条件再发一次 Fashion.sync()（695/696/694/824 共 4 个包，
+        # 每个都要单独查库），与 with_fashion=False 的省包目的互相抵消，
+        # 穿脱一次就多出 4 次查库与 4 个面板重建，造成右键脱装轻微卡顿。
+        # 首次使用带来华丽度的外观仍在上面的 MallUses 分支单独 sync。
+        return self.g.defer_packets(lambda:(*self.p.item_packets(item_ids=item_ids),
+                                           *self.visual_packets(with_fashion=False),
                                            *((self.skin_packet(),) if kind in DATA['skills'] else ())))
 
     def move(self,item_id,page,slot):
+        moved=set()
         with self.p.transaction() as db:
-            from native946_mall_bags import pages as bag_pages
-            normal=bag_pages(db,self.p.cid);withdraw=bag_pages(db,self.p.cid,True)
-            row=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',(item_id,self.p.cid)).fetchone()
-            if not row or row['page'] not in (*PAGES,WEAR_PAGE,*withdraw):raise ValueError('物品位置已变化。')
-            if page not in (*PAGES,WEAR_PAGE,*normal):raise ValueError('目标物品栏尚未开启或已到期。')
-            if str(row['type']) not in DATA['goods'] and str(row['type']) not in DATA['skills']:raise ValueError('这不是可收入异宝匣的外观物品。')
-            from native946_child_fashion import is_fashion
-            child_fashion=is_fashion(row['type'])
-            if child_fashion and (row['page'] in PAGES)!=(page in PAGES):
-                raise ValueError('请使用道具选择孩子，已绑定的孩子时装保存在异宝匣。')
-            if page in PAGES and str(row['type']) not in DATA['wearables'] and not child_fashion:
-                raise ValueError('该商品应存放在背包中。')
-            meta=DATA['wearables'].get(str(row['type']))
-            if page==WEAR_PAGE:
-                if not meta or str(row['type']) not in DATA['goods'] or slot!=meta['slot']:raise ValueError('外观穿戴槽不匹配。')
-                if meta.get('sex',self.g.character['sex'])!=self.g.character['sex']:raise ValueError('该角色不能穿戴此部件。')
-                expiry=db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(item_id,)).fetchone()
-                if expiry and 0<expiry[0]<=time():raise ValueError('该外观已到期。')
-                # Native GarmentInfo compares Part with the other BanPart in
-                # both directions. Displace conflicting pieces atomically.
-                part={'GARMENT_HEAD':1,'GARMENT_CLOTHES':2,'GARMENT_SHOULDER':3}.get(meta['kind'])
-                if part:
-                    for worn in db.execute('SELECT * FROM inventory WHERE character_id=? AND page=29 AND id<>?',(self.p.cid,item_id)).fetchall():
-                        other_meta=DATA['wearables'].get(str(worn['type']),{})
-                        other_part={'GARMENT_HEAD':1,'GARMENT_CLOTHES':2,'GARMENT_SHOULDER':3}.get(other_meta.get('kind'))
-                        if other_part and (meta.get('ban')==other_part or other_meta.get('ban')==part):self.move(worn['id'],PAGES[0],-1)
-            elif page not in (*PAGES,8):raise ValueError('外观物品只能放入异宝匣或背包。')
-            if slot in (-1,0) and page!=WEAR_PAGE:
-                places={(r[0],r[1]) for r in db.execute('SELECT page,slot FROM inventory WHERE character_id=?',(self.p.cid,))}
-                options=PAGES if page in PAGES else normal
-                place=next(((p,s) for p in options for s in range(1,25) if (p,s) not in places),None)
-                if not place:raise ValueError('目标栏已满。')
-                page,slot=place
-            if page!=WEAR_PAGE and not 1<=slot<=24:raise ValueError('格子无效。')
-            other=db.execute('SELECT * FROM inventory WHERE character_id=? AND page=? AND slot=?',(self.p.cid,page,slot)).fetchone()
-            if other and other['id']==item_id:return
-            if other and is_fashion(other['type']) and (row['page'] in PAGES)!=(page in PAGES):
-                raise ValueError('孩子时装需要保留在原有物品栏。')
-            if other and row['page'] in withdraw and row['page'] not in normal:raise ValueError('到期百纳袋只能取出物品，不能交换存入。')
-            if other and row['page']==WEAR_PAGE:
-                om=DATA['wearables'].get(str(other['type']))
-                expiry=db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(other['id'],)).fetchone()
-                if (not om or str(other['type']) not in DATA['goods'] or om['slot']!=row['slot'] or
-                    om.get('sex',self.g.character['sex'])!=self.g.character['sex'] or
-                    (expiry and 0<expiry[0]<=time())):raise ValueError('不能将该物品交换到外观穿戴槽。')
-            db.execute('UPDATE inventory SET page=-2,slot=-2 WHERE id=?',(item_id,))
-            if other:db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?',(row['page'],row['slot'],other['id']))
-            db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?',(page,slot,item_id))
-            if page==WEAR_PAGE:record_use(db,self.p.cid,row['type'])
-            elif other and row['page']==WEAR_PAGE:record_use(db,self.p.cid,other['type'])
+            self._move(db,item_id,page,slot,moved=moved)
+        return moved
+
+    def _move(self,db,item_id,page,slot,moved=None):
+        """穿脱/摆放的实际逻辑，复用调用方已开的事务。
+
+        以前 `use()` 先开一个写事务、再调 `move()` 又开一个写事务，穿脱一次
+        要提交两遍、角色快照缓存也失效两遍，客户端那边看起来就是「卡一下」。
+        """
+        from native946_mall_bags import pages as bag_pages
+        normal=bag_pages(db,self.p.cid);withdraw=bag_pages(db,self.p.cid,True)
+        row=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',(item_id,self.p.cid)).fetchone()
+        if not row or row['page'] not in (*PAGES,WEAR_PAGE,*withdraw):raise ValueError('物品位置已变化。')
+        if page not in (*PAGES,WEAR_PAGE,*normal):raise ValueError('目标物品栏尚未开启或已到期。')
+        if str(row['type']) not in DATA['goods'] and str(row['type']) not in DATA['skills']:raise ValueError('这不是可收入异宝匣的外观物品。')
+        from native946_child_fashion import is_fashion
+        child_fashion=is_fashion(row['type'])
+        if child_fashion and (row['page'] in PAGES)!=(page in PAGES):
+            raise ValueError('请使用道具选择孩子，已绑定的孩子时装保存在异宝匣。')
+        if page in PAGES and str(row['type']) not in DATA['wearables'] and not child_fashion:
+            raise ValueError('该商品应存放在背包中。')
+        meta=DATA['wearables'].get(str(row['type']))
+        if page==WEAR_PAGE:
+            if not meta or str(row['type']) not in DATA['goods'] or slot!=meta['slot']:raise ValueError('外观穿戴槽不匹配。')
+            if meta.get('sex',self.g.character['sex'])!=self.g.character['sex']:raise ValueError('该角色不能穿戴此部件。')
+            expiry=db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(item_id,)).fetchone()
+            if expiry and expiry[0] and expiry[0]<=time():raise ValueError('该外观已到期。')
+            # Native GarmentInfo compares Part with the other BanPart in
+            # both directions. Displace conflicting pieces atomically.
+            part={'GARMENT_HEAD':1,'GARMENT_CLOTHES':2,'GARMENT_SHOULDER':3}.get(meta['kind'])
+            if part:
+                for worn in db.execute('SELECT * FROM inventory WHERE character_id=? AND page=29 AND id<>?',(self.p.cid,item_id)).fetchall():
+                    other_meta=DATA['wearables'].get(str(worn['type']),{})
+                    other_part={'GARMENT_HEAD':1,'GARMENT_CLOTHES':2,'GARMENT_SHOULDER':3}.get(other_meta.get('kind'))
+                    if other_part and (meta.get('ban')==other_part or other_meta.get('ban')==part):self._move(db,worn['id'],PAGES[0],-1,moved=moved)
+        elif page not in (*PAGES,8):raise ValueError('外观物品只能放入异宝匣或背包。')
+        if slot in (-1,0) and page!=WEAR_PAGE:
+            places={(r[0],r[1]) for r in db.execute('SELECT page,slot FROM inventory WHERE character_id=?',(self.p.cid,))}
+            options=PAGES if page in PAGES else normal
+            place=next(((p,s) for p in options for s in range(1,25) if (p,s) not in places),None)
+            if not place:raise ValueError('目标栏已满。')
+            page,slot=place
+        if page!=WEAR_PAGE and not 1<=slot<=24:raise ValueError('格子无效。')
+        other=db.execute('SELECT * FROM inventory WHERE character_id=? AND page=? AND slot=?',(self.p.cid,page,slot)).fetchone()
+        if other and other['id']==item_id:return
+        if other and is_fashion(other['type']) and (row['page'] in PAGES)!=(page in PAGES):
+            raise ValueError('孩子时装需要保留在原有物品栏。')
+        if other and row['page'] in withdraw and row['page'] not in normal:raise ValueError('到期百纳袋只能取出物品，不能交换存入。')
+        if other and row['page']==WEAR_PAGE:
+            om=DATA['wearables'].get(str(other['type']))
+            expiry=db.execute('SELECT expires FROM cosmetic_expiry WHERE item_id=?',(other['id'],)).fetchone()
+            if (not om or str(other['type']) not in DATA['goods'] or om['slot']!=row['slot'] or
+                om.get('sex',self.g.character['sex'])!=self.g.character['sex'] or
+                (expiry and expiry[0] and expiry[0]<=time())):raise ValueError('不能将该物品交换到外观穿戴槽。')
+        db.execute('UPDATE inventory SET page=-2,slot=-2 WHERE id=?',(item_id,))
+        if other:db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?',(row['page'],row['slot'],other['id']))
+        db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?',(page,slot,item_id))
+        if moved is not None:
+            moved.add(int(item_id))
+            if other:moved.add(int(other['id']))
+        if page==WEAR_PAGE:record_use(db,self.p.cid,row['type'])
+        elif other and row['page']==WEAR_PAGE:record_use(db,self.p.cid,other['type'])
 
     def menu(self,npc):
         nid=npc['npc_id'];dye='染色' in npc.get('title','')
@@ -900,3 +1080,15 @@ class Cosmetics:
             return self.skin_packet() if kind==4824 else self.closet(open_panel=True)
         if mid==3679:r.string();r.finish();raise ValueError('请逐件购买套装部件，避免重复购买已拥有的部件。')
         raise ValueError('暂不支持该商城请求。')
+
+
+def add_fashion(db,p,kind,amount=1):
+    """把时装放进异宝匣（PAGES）并登记时限。
+
+    奖励、兑换、活动等没有 game 实例的发放路径可以复用这里的规则，
+    避免各自写 INSERT 时把时装塞进普通背包。
+    """
+    helper=Cosmetics.__new__(Cosmetics)
+    helper.g=None
+    helper.p=p
+    return helper._add(db,kind,amount)

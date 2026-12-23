@@ -1,28 +1,91 @@
 {
   "org_flag_info": [
-    ["all_win", "number"],
-    ["is_cross", "number"],
-    ["score", "number"],
-    ["all_count", "number"],
-    ["group_type", "number"],
-    ["now_rank", "number"],
-    ["now_score", "number"],
-    ["rank", "number"]
+    [
+      "all_win",
+      "number"
+    ],
+    [
+      "is_cross",
+      "number"
+    ],
+    [
+      "score",
+      "number"
+    ],
+    [
+      "all_count",
+      "number"
+    ],
+    [
+      "group_type",
+      "number"
+    ],
+    [
+      "now_rank",
+      "number"
+    ],
+    [
+      "now_score",
+      "number"
+    ],
+    [
+      "rank",
+      "number"
+    ]
   ],
   "orgfight2023_rec": [
-    ["flyreigrade", "number"],
-    ["win", "number"],
-    ["id", "number"],
-    ["offline_time", "string"],
-    ["collect_blessing", "number"],
-    ["capture_flag", "number"],
-    ["kill", "number"],
-    ["name", "string"],
-    ["wincombo", "number"],
-    ["score", "number"],
-    ["respoint", "number"],
-    ["count", "number"],
-    ["lose", "number"]
+    [
+      "flyreigrade",
+      "number"
+    ],
+    [
+      "win",
+      "number"
+    ],
+    [
+      "id",
+      "number"
+    ],
+    [
+      "offline_time",
+      "string"
+    ],
+    [
+      "collect_blessing",
+      "number"
+    ],
+    [
+      "capture_flag",
+      "number"
+    ],
+    [
+      "kill",
+      "number"
+    ],
+    [
+      "name",
+      "string"
+    ],
+    [
+      "wincombo",
+      "number"
+    ],
+    [
+      "score",
+      "number"
+    ],
+    [
+      "respoint",
+      "number"
+    ],
+    [
+      "count",
+      "number"
+    ],
+    [
+      "lose",
+      "number"
+    ]
   ],
   "furniture_limit": [
     [
@@ -1414,8 +1477,8 @@
   ],
   "shop_info": [
     [
-      "owner_name",
-      "string"
+      "id",
+      "number"
     ],
     [
       "type",
@@ -1426,7 +1489,7 @@
       "string"
     ],
     [
-      "id",
+      "valid_count",
       "number"
     ],
     [
@@ -1434,18 +1497,18 @@
       "number"
     ],
     [
-      "date",
-      "number"
+      "owner_name",
+      "string"
     ],
     [
-      "valid_count",
+      "date",
       "number"
     ]
   ],
   "shop_buy": [
     [
-      "owner_name",
-      "string"
+      "id",
+      "number"
     ],
     [
       "type",
@@ -1456,19 +1519,19 @@
       "string"
     ],
     [
-      "id",
+      "date",
       "number"
     ],
     [
-      "showid",
-      "number"
+      "owner_name",
+      "string"
     ],
     [
       "owner_id",
       "number"
     ],
     [
-      "date",
+      "showid",
       "number"
     ]
   ],
@@ -1734,7 +1797,7 @@
   ],
   "found_player": [
     [
-      "race",
+      "id",
       "number"
     ],
     [
@@ -1746,7 +1809,7 @@
       "number"
     ],
     [
-      "id",
+      "race",
       "number"
     ],
     [
@@ -3704,26 +3767,6 @@
   ],
   "zuoqi_equip_info": [
     [
-      "score",
-      "number"
-    ],
-    [
-      "ctrl_zuoqi",
-      "number"
-    ],
-    [
-      "equip_name",
-      "string"
-    ],
-    [
-      "desc",
-      "string"
-    ],
-    [
-      "ctrl_lingfu",
-      "number"
-    ],
-    [
       "equip_no",
       "number"
     ],
@@ -3733,6 +3776,26 @@
     ],
     [
       "shape",
+      "number"
+    ],
+    [
+      "ctrl_lingfu",
+      "number"
+    ],
+    [
+      "ctrl_zuoqi",
+      "number"
+    ],
+    [
+      "desc",
+      "string"
+    ],
+    [
+      "equip_name",
+      "string"
+    ],
+    [
+      "score",
       "number"
     ],
     [
@@ -4032,11 +4095,11 @@
       "number"
     ],
     [
-      "price",
+      "amount",
       "number"
     ],
     [
-      "amount",
+      "price",
       "number"
     ]
   ],
@@ -6438,6 +6501,32 @@
     [
       "dye_name",
       "string"
+    ]
+  ],
+  "summon_merge_data": [
+    [
+      "fate_count_rate",
+      "number"
+    ],
+    [
+      "amityrate",
+      "number"
+    ],
+    [
+      "id",
+      "number"
+    ],
+    [
+      "totalrate",
+      "string"
+    ],
+    [
+      "faterate",
+      "number"
+    ],
+    [
+      "cash",
+      "number"
     ]
   ]
 }

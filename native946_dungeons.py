@@ -4,12 +4,20 @@ from time import time
 import json
 
 from native946_codec import packet,text_notice
+from native946_dungeon_route_plan import ROUTES
 
 DATA=json.loads(Path(__file__).with_name('native946_dungeon_catalog.json').read_text('utf8'))
 VERIFIED_RULES=json.loads(Path(__file__).with_name('native946_dungeon_verified_rules.json').read_text('utf8'))
 RECORDS={row['Index']:row for row in DATA['DungeonConfig']}
 BY_NAME={row['Name']:row for row in RECORDS.values()}
 ENTRANCES={int(key):value for key,value in DATA['entrances'].items()}
+# 逆转时轮原版是每日 15:45/21:45 在净土、北冥、蟠桃园、竹节山随机刷新的临时入口。
+# 本机改为固定在净土「时轮上人」（946 原生 NPC 7996）处领取，仍是原生对话。
+if not ENTRANCES.get(11):
+    ENTRANCES[11]=[dict(scene=2446,npc=7996,name='时轮上人',x=97,y=63)]
+# 无限挑战原版入口是灵山（158,38）的空间裂隙，不是 NPC；本机改挂到襄阳剑客（946 原生 NPC 5991）。
+if not ENTRANCES.get(18):
+    ENTRANCES[18]=[dict(scene=2223,npc=5991,name='剑客',x=69,y=38)]
 NPC_RECORDS={}
 for key,targets in ENTRANCES.items():
     for target in targets:NPC_RECORDS.setdefault((target['scene'],target['npc']),[]).append(key)
@@ -17,6 +25,7 @@ PAGE_SIZE=7
 TIANPENG=26
 DAILY_ONCE_IDS=frozenset(BY_NAME[name]['Index'] for name in VERIFIED_RULES['daily_entry_revision']['names'])
 PUZZLE_REQUEST=4168
+ROUTE_KEYS=frozenset(ROUTES)
 
 
 def schema(db):
@@ -157,6 +166,10 @@ class Dungeons:
             text+='#r本机流程为单人、每天一次，通关奖励为经验与现金。'
         elif key==25:
             text+='#r原入口已接本机战斗和奖励流程。原版逐战规则待接通。'
+        elif key in ROUTE_KEYS:
+            route=ROUTES[key]
+            text+=f'#r#r接入状态：已接本机战斗与奖励流程（{len(route["waves"])} 场阶段战斗），'
+            text+='每天一次，通关按原版奖励发经验、现金与道具。'
         else:
             text+='#r#r接入状态：完整副本流程、战斗与奖励结算待接通。'
         if key in DAILY_ONCE_IDS or key==TIANPENG:

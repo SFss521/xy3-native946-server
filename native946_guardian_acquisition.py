@@ -67,9 +67,14 @@ class GuardianAcquisition:
             random_rule=DATA.get('random_rules',{}).get(key)
             if random_rule:
                 self.g.guardian_egg_session=dict(item_id=iid,item_type=item['type'],mode='random',until=monotonic()+180)
-                text=ITEMS[key]['name']+'#r'+random_rule['local_rule']+'#r使用消耗'+str(random_rule['count'])+'个；候选共'+str(len(random_rule['guardians']))+'种。'
-                if random_rule.get('substitution'):text+='#r'+random_rule['substitution']
-                return self._menu(text,[('确认使用',dict(op='random_guardian',item_id=iid)),('取消，保留道具',dict(op='cancel'))],self.p.cid)
+                label=ITEMS[key]['name']
+                # 原生确认框：以玩家本人形象开口，只问「是否确认砸开」。
+                if '超级' in label:
+                    text='砸开'+label+'后将有机会获得所有超级守护中的任意一只，是否确认砸开？'
+                else:
+                    text='开启'+label+'后将有机会获得所有高级守护中的任意一只，是否确认开启？'
+                return self._menu(text,[('确定',dict(op='random_guardian',item_id=iid)),
+                                        ('取消',dict(op='cancel'))],self.p.cid,speaker=self.p.cid)
             guardian_choice=DATA.get('choice_guardians',{}).get(key)
             choice=DATA['choice_eggs'].get(key)
             if not choice and not guardian_choice:raise ValueError(DATA['pending'].get(key,{}).get('reason','此守护道具的发放规则尚未核定，物品未消耗。'))
@@ -113,7 +118,15 @@ class GuardianAcquisition:
                 (json.dumps(dict(op='guardian_random',summon_id=sid,guardian_type=kind,cost=rule['count'],
                     distribution=rule['distribution'],eligible_pool=candidates)),receipt))
             name=self.s.get(sid)['name']
-        return self.g.defer_packets(lambda:self._finish('本服等概率抽取成功，已获得守护：'+name+'。'))
+        def _opened(name=name):
+            # 只走系统频道（98）：玩家名蓝色、守护名绿色、其余黄字，末尾带 130 号表情。
+            label = ITEMS[str(item['type'])]['name']
+            middle = '蛋中蹦出了一只' if '蛋' in label else '其中蹦出了一只'
+            text = ('#c00FFFF' + str(self.g.character['name']) + '#n'
+                    + '#Y费了九牛二虎之力砸开了' + label + '，定眼一看，'
+                    + middle + '#G' + name + '#n#Y随他而去。#89')
+            return self._finish(text)
+        return self.g.defer_packets(_opened)
 
     def exchange_fragments(self,db,item,rule):
         self._consume_material(db,item,rule['count'])
@@ -242,9 +255,9 @@ class GuardianAcquisition:
         name=ITEMS[str(reward_type)]['name']
         return self.g.defer_packets(lambda:self._finish('已获得'+name+'，可在背包中继续使用。'))
 
-    def _menu(self,text,choices,nid):
+    def _menu(self,text,choices,nid,*,speaker=None):
         self.g.dialog_actions=[dict(kind='guardian_acquisition',**action) for _,action in choices]
-        return self.g.menu(text,[name for name,_ in choices],nid)
+        return self.g.menu(text,[name for name,_ in choices],nid,speaker=speaker)
 
     def execute(self,callback,action):
         if callback!=self.p.cid:raise ValueError('守护蛋选择会话不匹配。')

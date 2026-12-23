@@ -1,5 +1,5 @@
 """Native star realm, gold body, realm points and school talents."""
-import json,re,secrets
+import json,random,re,secrets
 from time import time
 from native946_role_systems import DATA,RULES,state,save,wire,text,notice,require,number,character,grade,pay,take,count,counter
 
@@ -13,6 +13,14 @@ def color_packet(game,skill):
     # IDs or replacement visual files are required.
     return (packet(3167,['number'],[colors[str(skill)]]),)
 def jing(db,cid):return state(db,cid,'jing',dict(level=0,exp=0))
+def jing_days(s):
+    """化境已提升的天数（0-150）。老存档只记境数，按「N 境 = N×10 天」折算。"""
+    total=int(RULES['jing_max_level'])*int(RULES.get('jing_days_per_level',10))
+    if 'days' not in s:return min(int(s.get('level') or 0)*int(RULES.get('jing_days_per_level',10)),total)
+    return min(max(0,int(s['days'])),total)
+def jing_level_of(days):
+    """天数折算境数：第 1-10 天是壹境，第 11 天进贰境。"""
+    return 0 if days<=0 else (int(days)-1)//int(RULES.get('jing_days_per_level',10))+1
 def talents(db,cid):return state(db,cid,'talent',dict(levels={},switches=0,zhenqi=0))
 def school(db,cid):
     return int(state(db,cid,'school',{}).get('school',0))
@@ -166,25 +174,260 @@ def gold_practice(db,cid,rank,s):
     number(rank,1,10,'金身境位');lv=s['ranks'][rank-1];race=str(character(db,cid)['race']);rows=DATA['god_body_buff_config']['info'].get(race,DATA['god_body_buff_config']['info']['1']);desc=rows[rank-1]['desc']
     cost=RULES['goldbody_practice_exp']*(lv+1)*rank
     return wire(3178,rank,lv,desc+'#r当前按满级效果的'+str(lv*10)+'%生效。',desc+'#r本机线性培养：下一级'+str(min(100,(lv+1)*10))+'%。',str(RULES['goldbody_practice_cash']*rank),str(RULES['goldbody_user_exp']*rank),'凝气经验 '+str(cost),s['exp'],cost)
+JING_ATTR_KEYS = ('Cor', 'Mag', 'Str', 'Spe')
+JING_ATTR_NAMES = {'Cor': '根骨', 'Mag': '灵性', 'Str': '力量', 'Spe': '敏捷'}
+# 人物抗性点落位用的是 resistance_points 里原生认的九项（AbsorbPoint 只在守护那边有）。
+JING_RESIST_KEYS = ('FirePoint', 'WaterPoint', 'WindPoint', 'ThunderPoint', 'FaintPoint',
+                    'SealPoint', 'DisorderPoint', 'PoisonPoint', 'GushuPoint')
+JING_RESIST_NAMES = {'FirePoint': '抗火', 'WaterPoint': '抗水', 'WindPoint': '抗风',
+                     'ThunderPoint': '抗雷', 'FaintPoint': '抗震慑',
+                     'SealPoint': '抗封', 'DisorderPoint': '抗混乱',
+                     'PoisonPoint': '抗毒伤害', 'GushuPoint': '抗遗忘'}
+# 面板十行：最后一行抗吸本地人物不加点，固定发 0。
+JING_PANEL_RESIST_KEYS = JING_RESIST_KEYS + ('AbsorbPoint',)
+# 化境面板底部提示（实机截图 2026-12-17）：每升一级（一天）可得 8~10 点人物属性、
+# 1~3 点抗性，点数自动落到四项属性与十项抗性上，重悟只重排这些点。
+JING_ATTR_PER_DAY = (8, 10)
+JING_RESIST_PER_DAY = (1, 3)
+JING_RESIST_CAP = 115
+
+
+def credit_jing(db, cid, s):
+    """按化境天数补发人物属性点与抗性点（幂等），并记下化境自己的分配。
+
+    `jing` 里记 days（已提升天数）、awarded（已记账天数）、attrs（化境发到四项上的
+    分配）、resists（化境发到十项抗性上的分配）。面板与重悟只看 attrs/resists，
+    封圣 185 级之前升级加的属性点不会混进来。
+
+    老存档没有 awarded：当年按 100 点/境直接放进待分配池，抗性按 30 点/境轮转落位。
+    这里把池里属于化境的那部分收回来，按新口径 8~10 点/天落到四维；抗性沿用存档
+    里已经落好的分配，不重复发放。
+    """
+    days = jing_days(s)
+    s['days'] = days
+    s['level'] = jing_level_of(days) or int(s.get('level') or 0)
+    awarded = s.get('awarded')
+    if awarded is None:
+        s['attrs'] = {}
+        s['resists'] = {}
+        if days > 0:
+            row = db.execute('SELECT points FROM progression WHERE character_id=?',
+                             (cid,)).fetchone()
+            pool = int(row[0]) if row else 0
+            reclaim = min(pool, int(s.get('credited') or 0) * int(RULES['jing_point_per_level']))
+            if reclaim:
+                db.execute('UPDATE progression SET points=points-? WHERE character_id=?',
+                           (reclaim, cid))
+            totals = [0, 0, 0, 0]
+            for _ in range(days):
+                increments, _count = _roll_day()
+                for index, value in enumerate(increments):
+                    totals[index] += value
+            _add_attrs(db, cid, totals)
+            s['attrs'] = dict(zip(JING_ATTR_KEYS, totals))
+            _adopt_resists(db, cid, s, days)
+        s['awarded'] = days
+        save(db, cid, 'jing', s)
+        return s
+    # 记账了却没有任何抗性分配（旧版重悟清空过、或迁移中途写入）：按已获得点数补一次。
+    if days > 0 and not s.get('resists'):
+        _adopt_resists(db, cid, s, days)
+        save(db, cid, 'jing', s)
+    if days <= int(awarded):
+        return s
+    attrs = {key: int((s.get('attrs') or {}).get(key, 0)) for key in JING_ATTR_KEYS}
+    previous = {key: int(value) for key, value in (s.get('resists') or {}).items()
+                if key in JING_RESIST_KEYS and int(value) > 0}
+    resists = dict(previous)
+    totals = [0, 0, 0, 0]
+    gained = 0
+    for _ in range(days - int(awarded)):
+        increments, count = _roll_day()
+        for index, value in enumerate(increments):
+            totals[index] += value
+        for _ in range(count):
+            key = _pick_resist(resists)
+            if not key:
+                break
+            resists[key] = resists.get(key, 0) + 1
+            gained += 1
+    _add_attrs(db, cid, totals)
+    for index, key in enumerate(JING_ATTR_KEYS):
+        attrs[key] += totals[index]
+    if gained:
+        db.execute('INSERT OR IGNORE INTO cultivation_state(character_id,earned_points) '
+                   'VALUES(?,0)', (cid,))
+        db.execute('UPDATE cultivation_state SET earned_points=earned_points+? '
+                   'WHERE character_id=?', (gained, cid))
+        _write_resist(db, cid, previous, resists)
+    s['attrs'] = attrs
+    s['resists'] = resists
+    s['awarded'] = days
+    save(db, cid, 'jing', s)
+    return s
+
+
+def _adopt_resists(db, cid, s, days):
+    """老存档抗性落位：沿用十项里已有的分配，再把只记账没落位的部分补上。"""
+    current = {r['attribute']: int(r['value']) for r in db.execute(
+        'SELECT attribute,value FROM resistance_points WHERE character_id=?', (cid,))}
+    adopted = {key: current[key] for key in JING_RESIST_KEYS if current.get(key)}
+    row = db.execute('SELECT earned_points FROM cultivation_state WHERE character_id=?',
+                     (cid,)).fetchone()
+    have = int(row[0]) if row else 0
+    resists = dict(adopted)
+    cap = days * JING_RESIST_PER_DAY[1]
+    pending = min(max(0, have - sum(adopted.values())), max(0, cap - sum(adopted.values())))
+    for _ in range(pending):
+        key = _pick_resist(resists)
+        if not key:
+            break
+        resists[key] = resists.get(key, 0) + 1
+    s['resists'] = resists
+    if pending:
+        _write_resist(db, cid, adopted, resists)
+    filled = sum(resists.values())
+    if have < filled:
+        # 化境抗性点算已获得点数，修炼面板的「可分配抗性」才不会变成负数。
+        db.execute('INSERT OR IGNORE INTO cultivation_state(character_id,earned_points) '
+                   'VALUES(?,0)', (cid,))
+        db.execute('UPDATE cultivation_state SET earned_points=? WHERE character_id=?',
+                   (filled, cid))
+
+
+def _roll_day():
+    """一天的化境发点：8~10 点属性随机分到四项，1~3 点抗性（返回点数）。"""
+    increments = [0, 0, 0, 0]
+    for _ in range(random.randint(*JING_ATTR_PER_DAY)):
+        increments[random.randrange(4)] += 1
+    return increments, random.randint(*JING_RESIST_PER_DAY)
+
+
+def _add_attrs(db, cid, increments):
+    db.execute('UPDATE progression SET cor=cor+?,mag=mag+?,strength=strength+?,speed=speed+? '
+               'WHERE character_id=?', (*increments, cid))
+
+
+def _pick_resist(values):
+    keys = [key for key in JING_RESIST_KEYS if values.get(key, 0) < JING_RESIST_CAP]
+    return random.choice(keys) if keys else ''
+
+
+def _write_resist(db, cid, previous, values):
+    """把化境抗性的新分配写回十项，其他玩法落在同一项上的点原样保留。"""
+    current = {r['attribute']: int(r['value']) for r in db.execute(
+        'SELECT attribute,value FROM resistance_points WHERE character_id=?', (cid,))}
+    for key in JING_RESIST_KEYS:
+        value = current.get(key, 0) - int(previous.get(key, 0)) + int(values.get(key, 0))
+        if value > 0:
+            db.execute('INSERT INTO resistance_points VALUES(?,?,?) '
+                       'ON CONFLICT(character_id,attribute) DO UPDATE SET value=excluded.value',
+                       (cid, key, value))
+        elif current.get(key):
+            db.execute('DELETE FROM resistance_points WHERE character_id=? AND attribute=?',
+                       (cid, key))
+
+
+def reroll_jing_attrs(db, cid, s):
+    """人物化境「属性重悟」：总数不变，把化境发到的点数重新随机分到四项。
+
+    只动 attrs 记的化境点数；封圣 185 级之前升级/加点的属性原样保留。
+    返回 (old, new, total) 三元组，old/new 都是 dict{key:value}，供上层拼 notice。
+    """
+    old = {key: int((s.get('attrs') or {}).get(key, 0)) for key in JING_ATTR_KEYS}
+    total = sum(old.values())
+    if total <= 0:
+        return old, old, 0
+    new = [0, 0, 0, 0]
+    for _ in range(total):
+        new[random.randrange(4)] += 1
+    _add_attrs(db, cid, [new[index] - old[key] for index, key in enumerate(JING_ATTR_KEYS)])
+    new_dict = dict(zip(JING_ATTR_KEYS, new))
+    s['attrs'] = new_dict
+    save(db, cid, 'jing', s)
+    return old, new_dict, total
+
+
+def reroll_jing_resists(db, cid, s):
+    """人物化境「抗性重悟」：总数不变，把化境抗性点重新随机落到九项（人物不含抗吸）。
+
+    返回 (old, new, total) 三元组，old/new 都是 dict{key:value}。
+    """
+    old = {key: int(value) for key, value in (s.get('resists') or {}).items()
+           if key in JING_RESIST_KEYS and int(value) > 0}
+    total = sum(old.values())
+    if total <= 0:
+        return old, old, 0
+    new = {}
+    for _ in range(total):
+        key = _pick_resist(new)
+        if not key:
+            break
+        new[key] = new.get(key, 0) + 1
+    _write_resist(db, cid, old, new)
+    s['resists'] = {key: value for key, value in new.items() if value}
+    save(db, cid, 'jing', s)
+    return old, new, sum(new.values())
+
+
+# 化境面板（2548）当前境界/下一境界两行的绿字说明。
+# 原版按境界里程碑递进：贰境「圣心秘法可研修至12级」、叁境「天机秘法可研修至220级」、
+# 肆境「人物修炼开启化境（第四境）」（实机截图 2026-12-11）。与 skill6 的
+# JING_FENG_STAGE=2、role_arts 的 JGS_JING_STAGE=3、hero_resistance 的第四境同口径，
+# 这里只列截图确认过的三档，没确认的境界不造文案。
+JING_UNLOCK_DESC = {
+    2: '圣心秘法可研修至12级',
+    3: '天机秘法可研修至220级',
+    4: '人物修炼开启化境（第四境）',
+}
+
+
+def jing_unlock_desc(stage):
+    """当前境界已达成的解锁说明；未到里程碑时留空，由调用方保留上限说明。"""
+    return JING_UNLOCK_DESC.get(stage, '')
+
+
+def jing_next_unlock_desc(stage):
+    """下一境界将解锁的说明：取当前之后最近的一档里程碑。"""
+    for candidate in sorted(JING_UNLOCK_DESC):
+        if candidate > stage:
+            return JING_UNLOCK_DESC[candidate]
+    return ''
+
+
 def jing_panel(db,cid,s):
-    raw=db.execute('SELECT cor,mag,strength,speed FROM progression WHERE character_id=?',(cid,)).fetchone()
-    from native946_training import state as training_state
-    resist={r['attribute']:r['value'] for r in db.execute('SELECT * FROM resistance_points WHERE character_id=?',(cid,))}
+    credit_jing(db,cid,s)
+    # 面板只发化境自己发到的点数：封圣 185 级之前升级/加点得到的属性与别处来的
+    # 抗性点都不算进来（实机面板里「总点数」就是化境这一段的分配）。
+    attrs={key:int((s.get('attrs') or {}).get(key,0)) for key in JING_ATTR_KEYS}
+    resists={key:int((s.get('resists') or {}).get(key,0)) for key in JING_RESIST_KEYS}
     # The original 946 panel (018d16f6/[0,0]) indexes these keys directly.
-    attributes=[dict(key=key,value=value) for key,value in zip(('Cor','Mag','Str','Spe'),raw)]
-    keys=('FirePoint','WaterPoint','WindPoint','ThunderPoint','FaintPoint','SealPoint',
-          'DisorderPoint','PoisonPoint','GushuPoint','AbsorbPoint')
-    resists=[dict(key=key,value=resist.get(key,0)) for key in keys]
+    attributes=[dict(key=key,value=attrs[key]) for key in JING_ATTR_KEYS]
+    resist_rows=[dict(key=key,value=resists.get(key,0)) for key in JING_PANEL_RESIST_KEYS]
     level=s['level']
-    next_level=level+1 if level<RULES['jing_max_level'] else 0
-    desc='本机升级消耗人物经验，每重增加4点人物属性和1点抗性。' if next_level else ''
-    current=f'本机化境{level}重。配点栏显示角色当前基础配点。'
-    return wire(2548,level,current,next_level,desc,character(db,cid)['experience'],
-                RULES['jing_upgrade_exp']*next_level,str(level*RULES['jing_point_per_level']),
-                attributes,str(training_state(db,cid)['earned_points']),resists)
+    days=jing_days(s)
+    maximum=int(RULES['jing_max_level'])*int(RULES.get('jing_days_per_level',10))
+    next_days=days+1 if days<maximum else 0
+    # 客户端 2548 的 Jing/NextGrade 收的是「化境天数」（每境 10 天，0-150），
+    # 由 GInfo 自己按 10 天折算成「X境Y天」。Exp/ExpNext 画成经验条两侧的数字：
+    # 已提升天数与下一天，升级消耗同一条曲线：第 n 天 = 1亿 + 0.1亿×n。
+    from native946_level_exp import jing_step_cost
+    cost=jing_step_cost(days)
+    # JingDesc 写当前境界已达成的解锁、NextGradeDesc 写下一境界将解锁的内容。
+    # 无里程碑可显示时统一填「暂未开放」（化境后续境界/重悟本机未开放）。
+    current=jing_unlock_desc(level) or '暂未开放'
+    desc=jing_next_unlock_desc(level) or '暂未开放'
+    attr_total=sum(attrs.values());resist_total=sum(resists.values())
+    # 总点数按实机面板写成「已获得/上限」，上限=天数×每天最多发点数。
+    attr_cap=max(days*JING_ATTR_PER_DAY[1],attr_total)
+    resist_cap=max(days*JING_RESIST_PER_DAY[1],resist_total)
+    return wire(2548,days,current,next_days,desc,character(db,cid)['experience'],cost,
+                '%d/%d'%(attr_total,attr_cap),attributes,
+                '%d/%d'%(resist_total,resist_cap),resist_rows)
 
 
-JING_RESET_UNAVAILABLE='化境重悟暂未开放，原版重悟规则待核实。'
+JING_RESET_ITEM = 46222
+JING_RESET_ITEM_NAME = '道境无边'
 
 def receive(game,db,mid,a):
     cid=game.progression.cid
@@ -209,21 +452,53 @@ def receive(game,db,mid,a):
     if mid in (2549,2550,2551,2799):
         s=jing(db,cid)
         if mid==2550:
-            number(a[0],1,2,'重悟类型')
-            raise ValueError(JING_RESET_UNAVAILABLE)
+            kind=number(a[0],1,2,'重悟类型')
+            require(jing_days(s)>0,'尚未开启化境，无法重悟。')
+            # 重悟只重排化境页面里的属性点/抗性点，封圣 185 级之前加的点不动；
+            # 每次消耗 1 个道境无边，没有道具时保持原样并报错。
+            points=(sum((s.get('attrs') or {}).values()) if kind==1
+                    else sum((s.get('resists') or {}).values()))
+            require(points>0,'化境还没有可重悟的点数。')
+            require(count(db,cid,JING_RESET_ITEM)>=1,
+                    '需消耗1个'+JING_RESET_ITEM_NAME+'才能重悟人物'+('属性' if kind==1 else '抗性'))
+            if kind==1:
+                old,new,_=reroll_jing_attrs(db,cid,s)
+                old_seg=' '.join('%s+%d'%(JING_ATTR_NAMES[k],old.get(k,0)) for k in JING_ATTR_KEYS)
+                new_seg=' '.join('%s+%d'%(JING_ATTR_NAMES[k],new.get(k,0)) for k in JING_ATTR_KEYS)
+                notice_text='重悟人物属性：%s → %s' % (old_seg,new_seg)
+            else:
+                old,new,_=reroll_jing_resists(db,cid,s)
+                keys=JING_RESIST_KEYS
+                old_seg=' '.join('%s+%d'%(JING_RESIST_NAMES[k],old.get(k,0)) for k in keys)
+                new_seg=' '.join('%s+%d'%(JING_RESIST_NAMES[k],new.get(k,0)) for k in keys)
+                notice_text='重悟抗性属性：%s → %s' % (old_seg,new_seg)
+            take(db,cid,JING_RESET_ITEM)
+            game.last_event=dict(action='role_jing_reset',kind=kind,old=old,new=new)
+            return [jing_panel(db,cid,s), notice(notice_text)]
         if mid==2799:
             raise ValueError('道境无边兑换暂未开放，原版兑换条件及价格待核实。')
         if mid==2551:
             from native946_cultivation import SANCTIFICATION_LIMIT
             from native946_training import state as training_state
+            from native946_level_exp import jing_step_cost
 
             require(training_state(db,cid)['sanctification'] and character(db,cid)['level']>=SANCTIFICATION_LIMIT,
                     '化境需封圣185级。')
             require(s['level'] > 0, '请先在幽冥地府找地藏王完成化境·五蕴。')
-            require(s['level']<RULES['jing_max_level'],'化境已达最高重。')
-            cost=RULES['jing_upgrade_exp']*(s['level']+1);pay(db,cid,exp=cost);s['level']+=1
-            db.execute('UPDATE progression SET points=points+? WHERE character_id=?',(RULES['jing_point_per_level'],cid))
-            db.execute('UPDATE cultivation_state SET earned_points=earned_points+? WHERE character_id=?',(RULES['jing_resist_per_level'],cid));save(db,cid,'jing',s)
+            maximum=int(RULES['jing_max_level'])*int(RULES.get('jing_days_per_level',10))
+            days=jing_days(s)
+            require(days<maximum,
+                    '化境已达最高境（%d境%d天）。' % (RULES['jing_max_level'],RULES.get('jing_days_per_level',10)))
+            from native946_role_systems import day as today, RULES as ROLE_RULES
+            stamp=today(); daily=s.get('daily',0) if s.get('stamp')==stamp else 0
+            limit=int(ROLE_RULES.get('jing_daily_days',30))
+            require(daily+1<=limit,
+                    '今日化境已提升%d天（每日上限%d天），明天再来。' % (daily,limit))
+            # 按天推进：第 n 天消耗 1亿 + 0.1亿×n（1境1天 1.1亿，1境2天 1.2亿……）。
+            cost=jing_step_cost(days);pay(db,cid,exp=cost)
+            days+=1;s['days']=days;s['level']=jing_level_of(days)
+            s['daily']=daily+1;s['stamp']=stamp
+            credit_jing(db,cid,s);save(db,cid,'jing',s)
         return [jing_panel(db,cid,s)]
     if mid==5022:
         op,index=a;number(op,1,6,'天赋操作');s=talents(db,cid);sid=school(db,cid)

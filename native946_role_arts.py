@@ -50,8 +50,32 @@ def validate_lineup(db,cid,index):
     return validate(db,cid,index)
 
 def tianji(db,cid):return state(db,cid,'tianji',dict(points=[0]*6,total=[0]*6,exp=[0]*6,active=[],craft=None,choice=1))
-def tianji_panel(s):
-    return wire(854,s['points'],sum(s['total']),1+sum(s['total'])//20,0,dict(exp=s['exp'][0],exp_next=1000),text({str(k).zfill(3):1 for k in s['active']}),1,0,s['choice'])
+# 2014-09-10 五蕴化境公告的突破表：封圣封顶 200 级，化境叁境界「天机可研习至220级」。
+# 客户端 c_open_jgs_panel 的等级式是 jgs_grade = 1 + total // 20（854 第三段），
+# 所以 200 级 = 3980 点、220 级 = 4380 点，换算不另造数。
+JGS_POINT_PER_GRADE = 20
+JGS_GRADE_CAP = RULES['tianji_grade_cap']
+JGS_GRADE_CAP_JING = RULES['tianji_grade_cap_jing']
+JGS_JING_STAGE = 3
+
+def jgs_grade_cap(jing_level):
+    number(jing_level,0,15,'化境境界')
+    return JGS_GRADE_CAP_JING if jing_level>=JGS_JING_STAGE else JGS_GRADE_CAP
+
+def jgs_point_cap(jing_level):
+    return (jgs_grade_cap(jing_level)-1)*JGS_POINT_PER_GRADE
+
+def jing_level(db,cid):
+    from native946_role_growth import jing
+    return jing(db,cid)['level']
+
+def tianji_panel(s,jing=0):
+    cap=jgs_grade_cap(jing)
+    grade=min(cap,1+sum(s['total'])//JGS_POINT_PER_GRADE)
+    # 854 第八段 jing_flag_jgs 是客户端天机工坊的化境锁（同 686 的 jing_flag_fengskill）：
+    # 1=已达叁境界。
+    return wire(854,s['points'],sum(s['total']),grade,0,dict(exp=s['exp'][0],exp_next=1000),
+                text({str(k).zfill(3):1 for k in s['active']}),1,int(jing>=JGS_JING_STAGE),s['choice'])
 def tianji_node(raw):
     require(isinstance(raw,str) and raw.isdigit() and len(raw)<=5,'天机点位无效。');key=str(int(raw));require(key in DATA['tianji_point'],'天机点位不存在。');return key,DATA['tianji_point'][key]
 def node_cost(meta):
@@ -107,19 +131,22 @@ def receive(game,db,mid,a):
     if 875<=mid<=880:
         from native946_lineups import receive as formation_receive
         return formation_receive(game,db,mid,a)
-    s=tianji(db,cid)
+    s=tianji(db,cid);jing=jing_level(db,cid)
     if mid in (858,859):
+        cap=jgs_point_cap(jing)
         if mid==858:
-            pay(db,cid,exp=RULES['tianji_exp_per_point']);require(sum(s['total'])<RULES['tianji_max_points'],'本机天机点已达到上限。');s['points'][0]+=1;s['total'][0]+=1
+            require(sum(s['total'])<cap,'天机已到%d级上限%s。'%(jgs_grade_cap(jing),
+                    '' if jing>=JGS_JING_STAGE else '，化境达到叁境界可研习至%d级'%JGS_GRADE_CAP_JING))
+            pay(db,cid,exp=RULES['tianji_exp_per_point']);s['points'][0]+=1;s['total'][0]+=1
         else:
             from native946_inventory_features import owned,consume
             item=owned(db,cid,a[0]);amount=number(a[1],1,99,'培养数量');m=DATA['tianji_items'].get(str(item['type']));require(m,'此物品不能培养天机。');consume(db,cid,a[0],amount)
             for i,field in enumerate(('normal_pt','pt1','pt2','pt3','pt4','pt5')):
                 s['exp'][i]+=m[field]*amount;gained=s['exp'][i]//1000;s['exp'][i]%=1000;s['total'][i]+=gained;s['points'][i]+=gained
-            require(sum(s['total'])<=RULES['tianji_max_points'],'本次培养会超过天机点上限。')
+            require(sum(s['total'])<=cap,'本次培养会超过天机%d级上限。'%jgs_grade_cap(jing))
         save(db,cid,'tianji',s)
-    if mid==860:return [wire(846,s['points'][:5],s['total'][:5],[1+v//20 for v in s['total'][:5]],[dict(exp=v,exp_next=1000) for v in s['exp'][:5]])]
-    if mid==864:return [wire(853,1+sum(s['total'])//20,0,sum(s['total']),s['points'][0],s['exp'][0],1000,0,0,99,1,1)]
+    if mid==860:return [wire(846,s['points'][:5],s['total'][:5],[min(jgs_grade_cap(jing),1+v//JGS_POINT_PER_GRADE) for v in s['total'][:5]],[dict(exp=v,exp_next=1000) for v in s['exp'][:5]])]
+    if mid==864:return [wire(853,min(jgs_grade_cap(jing),1+sum(s['total'])//JGS_POINT_PER_GRADE),0,sum(s['total']),s['points'][0],s['exp'][0],1000,0,0,99,1,1)]
     if mid in (863,856,857):
         key,meta=tianji_node(a[0]);cost=node_cost(meta);color=number(meta['color'],1,6,'天机颜色');validate_node(s,key)
         if mid==863:return [wire(851,str(int(key)).zfill(3),color,cost,s['points'][color-1])]
@@ -134,7 +161,7 @@ def receive(game,db,mid,a):
         if mid==866:return [formula(db,cid,s,zf,a[1])]
         kind=a[1];amount=number(a[2],1,99,'制作数量');formula(db,cid,s,zf,kind);pay(db,cid,RULES['tianji_craft_cash']*amount);give(db,game.progression,kind,amount)
         return [wire(849,kind),wire(848),notice('天机作坊制作完成。')]
-    return [tianji_panel(s)]
+    return [tianji_panel(s,jing)]
 
 def effects(db,cid,target=None):
     result={};s=ling(db,cid);v=s['effects'].get(str(target or cid))

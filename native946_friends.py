@@ -123,17 +123,19 @@ class Friends:
         from native946_mall_portraits import current as portrait
         from native946_role_growth import jing, school
         from native946_school import base_school
-        from native946_training import state as training
+        from native946_training import state as training, wire_stage
 
         cid = row['id']
         stage = training(db, cid)
+        ranks = wire_stage(stage['rebirth'], stage['ascension'], stage['sanctification'])
         from native946_role_systems import state
         sign = state(db,cid,'friend_signature').get('text','')
         return dict(id=cid, name=row['name'], shape=row['role_id'], signature=sign,
                     icon=portrait(db, cid) or row['role_id'], race=row['race'], sex=row['sex'],
-                    school=base_school(school(db, cid)), level=row['level'],
-                    rei=stage['rebirth'], fly=stage['ascension'], feng=stage['sanctification'],
-                    jing=jing(db, cid)['level'], relation='0', group_id=group, alias=alias,
+                    school=base_school(school(db, cid)), level=row['level'], **ranks,
+                    # 好友列表/资料卡与人物属性、队伍面板同口径：发化境天数。
+                    # 客户端 get_jing_str 按天数折成「X境Y天」，发境数会少一个数量级。
+                    jing=jing(db, cid)['level'] * 10, relation='0', group_id=group, alias=alias,
                     showid=identity(db, cid)['showid'])
 
     def initial_packets(self):
@@ -221,29 +223,38 @@ class Friends:
                 return self.update_group(mid, reader, db)
             return self.update_contact(mid, reader, db)
 
+    def add_contact(self, db, cid, group):
+        if cid == self.cid:
+            raise ValueError('不能添加自己。')
+        self.group(db, group)
+        if group in SYSTEM_GROUPS - {NORMAL, BLOCKED, TEMPORARY}:
+            raise ValueError('请选择可添加好友的分组。')
+        row = self.target(db, cid)
+        saved = db.execute('SELECT group_id,alias FROM native_contacts WHERE character_id=? AND target_id=?',
+                           (self.cid, cid)).fetchone()
+        if saved:
+            return text_notice('该角色已在列表中，可用移动分组调整。')
+        if db.execute('SELECT count(*) FROM native_contacts WHERE character_id=?', (self.cid,)).fetchone()[0] >= 254:
+            raise ValueError('好友列表已满。')
+        db.execute('INSERT INTO native_contacts(character_id,target_id,group_id) VALUES(?,?,?)', (self.cid, cid, group))
+        active = visible(self.service.online(cid)) if group != BLOCKED else 0
+        return packet(583, ['friend_info'], [self.record(db, row, group)]), fields(593, cid, active)
+
     def update_contact(self, mid, reader, db):
         cid = reader.integer()
-        if mid in (599,4946):
-            if mid==4946 and reader.integer()!=0:
-                raise ValueError('这位玩家来自其他服务器，本服通讯录无法投递到该服。')
+        if mid == 4946:
+            # 资料卡上的"好友/聊天"走的是跨服版 s_friend_add_cross(4946)：
+            # player_id, server_id, group, tag。本机只有一个服，跨服字段直接忽略。
+            reader.integer()
+            group = reader.integer()
+            reader.integer()
+            reader.finish()
+            return self.add_contact(db, cid, group)
+        if mid == 599:
             group = reader.integer()
             reader.integer()  # Native entry-point tag (why).
             reader.finish()
-            if cid == self.cid:
-                raise ValueError('不能添加自己。')
-            self.group(db, group)
-            if group in SYSTEM_GROUPS - {NORMAL, BLOCKED, TEMPORARY}:
-                raise ValueError('请选择可添加好友的分组。')
-            row = self.target(db, cid)
-            saved = db.execute('SELECT group_id,alias FROM native_contacts WHERE character_id=? AND target_id=?',
-                               (self.cid, cid)).fetchone()
-            if saved:
-                return text_notice('该角色已在列表中，可用移动分组调整。')
-            if db.execute('SELECT count(*) FROM native_contacts WHERE character_id=?', (self.cid,)).fetchone()[0] >= 254:
-                raise ValueError('好友列表已满。')
-            db.execute('INSERT INTO native_contacts(character_id,target_id,group_id) VALUES(?,?,?)', (self.cid, cid, group))
-            active = visible(self.service.online(cid)) if group != BLOCKED else 0
-            return packet(583, ['friend_info'], [self.record(db, row, group)]), fields(593, cid, active)
+            return self.add_contact(db, cid, group)
 
         saved_group, alias = self.contact(db, cid)
         if mid == 600:

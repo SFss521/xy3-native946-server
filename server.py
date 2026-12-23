@@ -60,7 +60,7 @@ NATIVE_LOGIN_REQUESTS = {
     2178: "s_operate_self",
     2184: "s_turn_end",
     2185: "s_use",
-    739: "s_hero_mod_point", 748: "s_hero_upgrade", 749: "s_learn_skill",
+    738: "s_hero_exc_pote", 739: "s_hero_mod_point", 748: "s_hero_upgrade", 749: "s_learn_skill",
     742: "s_hero_skill_list", 803: "s_item_move", 795: "s_item_pure_move",
     804: "s_item_movel_all_temppage", 810: "s_temppage_item_spemove",
     842: "s_item_transfer", 3236: "s_storage_item_can_tidy", 3816: "s_storage_item_can_one_key_put_in",
@@ -134,6 +134,26 @@ def prepare_client(client, version, x3_version, server_list):
             f"Note2URL={BASE_URL}/notice.html\r\n"
         ).encode("ascii")
     )
+
+
+def message_id_of(payload):
+    if not payload:
+        return None
+    return int.from_bytes(payload[1:3], "little") if payload[:1] == b"\x00" else payload[0]
+
+
+# 施法流程排障：战斗相关报文把完整 payload 一起落盘（hex），
+# 这样才能解出 98 提示、2185 的法术/目标参数、2151/2152 的 actor。
+# 只记战斗指令段，避免普通请求把日志撑爆。
+BATTLE_CAPTURE_IDS = frozenset({
+    98, 1364, 2126, 2135, 2139, 2141, 2142, 2146, 2147, 2148, 2149,
+    2151, 2152, 2157, 2158, 2164, 2167, 2168, 2703, 3817, 3818, 4886, 5349,
+    2176, 2177, 2178, 2181, 2182, 2183, 2184, 2185,
+})
+
+
+def capture_payload(message_id, payload):
+    return payload.hex() if message_id in BATTLE_CAPTURE_IDS and payload else None
 
 
 def record(event, **details):
@@ -344,6 +364,30 @@ def native_ticket_reply(tickets, username, public_key, route):
             + string_field(LOCAL_SERVER_NAME) + native_channel_integer(0))
 
 
+def native_reply_messages(reply):
+    """Split one handler reply into individually encodable server messages.
+
+    A handler must return bytes or a (possibly nested) tuple/list of bytes. An
+    unexpected element used to raise TypeError inside sendall, which killed the
+    connection thread and showed the client 网络繁忙; flatten bytes and report
+    the bad element instead.
+    """
+    if reply is None:
+        return [], []
+    pending = list(reply) if isinstance(reply, (tuple, list)) else [reply]
+    messages, invalid = [], []
+    while pending:
+        message = pending.pop(0)
+        if isinstance(message, (tuple, list)):
+            pending[0:0] = list(message)
+        elif isinstance(message, (bytes, bytearray)):
+            if message:
+                messages.append(bytes(message))
+        elif message is not None:
+            invalid.append(message)
+    return messages, invalid
+
+
 def native_receive_block(payload):
     """Encode one server message as the client's 12-bit literal codes and block delimiter."""
     pending = 0
@@ -464,8 +508,11 @@ class ConnectionHandler(socketserver.BaseRequestHandler):
             from native946_acceptance import cleanup
             cleanup(game_login,notify=True)
         if reply is None:return
-        messages=reply if isinstance(reply,tuple) else (reply,)
-        self.request.sendall(b''.join(native_receive_block(message) for message in messages))
+        messages,invalid=native_reply_messages(reply)
+        for message in invalid:
+            record('native_reply_shape_error',source_port=source_port,element_type=type(message).__name__,preview=repr(message)[:120])
+        if messages:
+            self.request.sendall(b''.join(native_receive_block(message) for message in messages))
         if game is not None and game.last_event:
             record('native_gameplay',source_port=source_port,**game.last_event)
             game.last_event=None
@@ -610,29 +657,49 @@ class ConnectionHandler(socketserver.BaseRequestHandler):
                     try:
                         for size, acknowledgment, request_name, group_id, payload in frames.feed(data):
                             native_acknowledged |= acknowledgment
+                            frame_mid=(int.from_bytes(payload[1:3], "little")
+                                       if payload[:1] == b"\x00" else payload[0] if payload else None)
                             record(
                                 "tcp_native_frame", source_port=source_port, payload_bytes=size,
                                 bootstrap_acknowledgment=acknowledgment, request_name=request_name,
-                                message_id=(int.from_bytes(payload[1:3], "little")
-                                            if payload[:1] == b"\x00" else payload[0] if payload else None),
+                                message_id=frame_mid, payload_hex=capture_payload(frame_mid, payload),
                             )
                             if native_acknowledged:
                                 receiver = game_login if game_login is not None and (
                                     game_login.checked or request_name in (
                                         "s_g_check_pto", "s_g_public_key", "s_g_login_with_ticket")) else login
                                 with game_call():
-                                    reply = receiver.receive(payload) if receiver is not None and not acknowledgment else None
+                                    try:
+                                        reply = receiver.receive(payload) if receiver is not None and not acknowledgment else None
+                                    except Exception as error:
+                                        # 意外异常以前会一路抛出 handle()，连接线程直接结束：
+                                        # 客户端既收不到回包也收不到断线提示，战斗施法面板就永远
+                                        # 停在“法术已选、放不出去”。这里记一条事件，回一条提示，
+                                        # 连接继续用；游戏状态在各自的写事务里已经回滚。
+                                        import traceback
+                                        record("receive_exception", source_port=source_port,
+                                               request_name=request_name,
+                                               message_id=message_id_of(payload),
+                                               error=repr(error), trace=traceback.format_exc())
+                                        from native946_codec import text_notice
+                                        reply = text_notice('操作未能执行，请重新选择。')
                                 if reply is None:
                                     reply = native_channel_reply(request_name, group_id, self.server.patch_version)
                                 if reply is not None:
-                                    messages=reply if isinstance(reply,tuple) else (reply,)
-                                    self.request.sendall(b''.join(native_receive_block(message) for message in messages))
+                                    messages,invalid=native_reply_messages(reply)
+                                    for message in invalid:
+                                        record('native_reply_shape_error', source_port=source_port,
+                                               request_name=request_name, element_type=type(message).__name__,
+                                               preview=repr(message)[:120])
+                                    if messages:
+                                        self.request.sendall(b''.join(native_receive_block(message) for message in messages))
                                     for message in messages:
+                                        reply_mid=(int.from_bytes(message[1:3], "little")
+                                                   if message[0] == 0 else message[0])
                                         record(
                                             "tcp_native_reply", source_port=source_port,
                                             request_name=request_name, group_id=group_id,
-                                            message_id=(int.from_bytes(message[1:3], "little")
-                                                        if message[0] == 0 else message[0]),
+                                            message_id=reply_mid, payload_hex=capture_payload(reply_mid, message),
                                         )
                                     if login is not None and request_name == "s_l_account_enter":
                                         record("native_local_account_result", source_port=source_port,

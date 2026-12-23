@@ -115,7 +115,7 @@ class ShangyuExchangeTests(unittest.TestCase):
         top = next(row[0] for row in self.inventory() if row[1] == 21406)
         desc = p.item_description(top)
         self.assertNotIn('待核'.encode('gb18030'), desc)
-        self.assertIn('【耐久】3000/3000'.encode('gb18030'), desc)
+        self.assertIn('【耐久】3000'.encode('gb18030'), desc)
 
     def test_level_six_pendant_card_requires_wearing_the_exchanged_item(self):
         from native946_codec import packet

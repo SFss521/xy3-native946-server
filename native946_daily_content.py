@@ -54,9 +54,9 @@ LU_YI_OPTIONS = ('我要兑换一些装备。', '我要兑换一些炼化用品�
                  '我有些装备用不着了，卖给你。', '按套装浏览装备。', '随便看看，你忙吧。')
 LU_YI_DIALOGUE = ('除了好装备外，最近我还引进了一些炼化道具#Y星辰精华#n，只要携带足够的三界令我就可以换给你。'
                   '我也可以回收一些你用过的旧的三界令装备，不过价格就只有一半了哦…')
-STAT_LABELS = {'连击率':'连击几率', '反击率':'反击几率', '致命率':'致命几率', '狂暴率':'狂暴几率',
-               '抗中毒':'抗中毒几率', **{f'抗{element}':f'抗{element}法' for element in '风雷水火'}}
-STATS_WITHOUT_PERCENT_SIGN = frozenset({'抗混乱', '抗封印', '抗昏睡', '抗中毒几率', '加强消融'})
+# 官服 tooltip 格式化统一在 native946_equipment 实现，两条装备路径共用。
+from native946_equipment import (STAT_LABELS, STATS_WITHOUT_PERCENT_SIGN, stat_value,
+                                 stat_label_value)
 # The client indexes WEAPON_COLOR_TEXT by weapon_color + 1 (b9fe7661).
 WEAPON_COLOR_TEXT = ('一帆风顺', '二龙腾飞', '三阳开泰', '四季发财',
                      '五谷丰登', '六畜兴旺', '七星报喜', '八仙过海')
@@ -281,12 +281,6 @@ def equipment_role_limit(kind, role):
     return ''
 
 
-def stat_value(name, value, is_percent):
-    if is_percent and STAT_LABELS.get(name, name) not in STATS_WITHOUT_PERCENT_SIGN:
-        return f'{value:+.1f}%'
-    return f'{value:+g}'
-
-
 def suit_details(suit_id, snapshot):
     from native946_equipment import SANJIE_FLAT, suit_effect_supported, suit_piece_counts, worn_instances
 
@@ -312,7 +306,10 @@ def equipment_details(instance, snapshot, *, role_limit='', warning='', dye=''):
         return STAT_LABELS.get(name, name) + stat_value(name, value, is_percent)
 
     need = instance['requirements']
-    lines = [f"#W【等级】{instance['grade']}", f"#W【耐久】{instance['durability']}"]
+    from native946_equipment import _durability_text
+    lines = [f"#W【等级】{instance['grade']}", f"#W【耐久】{_durability_text(instance)}"]
+    if seal := (need.get('seal') or need.get('封印') or instance.get('seal')):
+        lines.append(f'#W【封印】{seal}')
     if role_limit:
         lines.append(role_limit)
     if need['level']:

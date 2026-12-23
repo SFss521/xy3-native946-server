@@ -99,6 +99,37 @@ class LegacyStorageTests(unittest.TestCase):
         with self.p.transaction(write=False) as db:
             self.assertEqual({row['kind'] for row in db.execute('SELECT kind FROM legacy_neidan_items')},set(KINDS))
 
+    def test_neidan_eff_packet_encodes_rebirth_stage_pairs(self):
+        """2155 neidanid：key=种类，value=转生次数+1（官方四段光环）。"""
+        from native946_neidan_legacy import neidan_eff_packet
+        sid=self.s.claim_starter()
+        with self.p.transaction(write=False) as db:
+            self.assertIsNone(neidan_eff_packet(db,sid,7001))
+        iid=self.item(211)
+        self.n.use(sid,iid)
+        with self.p.transaction() as db:
+            db.execute('UPDATE legacy_neidan SET rebirth=2 WHERE summon_id=? AND kind=211',(sid,))
+        with self.p.transaction(write=False) as db:
+            packet=neidan_eff_packet(db,sid,7001)
+        from native946_game_login import message_id
+        self.assertTrue(packet.startswith(message_id(2155)))
+        # host_id=7001 + 数组长 1 + record{key=211,value=3}（record 是字段串联，无前缀）
+        body=packet[len(message_id(2155)):]
+        self.assertEqual(body[:3],number(7001))
+        self.assertEqual(body[3],1)
+        self.assertEqual(body[4:],number(211)+number(3))
+
+    def test_battle_entry_sends_neidan_eff_after_guardian_init_fighter(self):
+        self.n.use(self.sid,self.item(213))
+        entry=self.game.begin_battle()
+        entry=entry if isinstance(entry,tuple) else (entry,)
+        def mid_of(p):return int.from_bytes(p[1:3],'little') if p[0]==0 else p[0]
+        mids=[mid_of(p) for p in entry]
+        self.assertIn(2147,mids)
+        self.assertIn(2155,mids)
+        # 客户端先建守护 sobj（c_init_fighter）再收 2155，顺序不能颠倒。
+        self.assertLess(mids.index(2147),mids.index(2155))
+
     def test_existing_character_login_does_not_wait_for_schema_write_lock(self):
         with closing(sqlite3.connect(self.path)) as blocker:
             blocker.execute('BEGIN IMMEDIATE')

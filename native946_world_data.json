@@ -9664,7 +9664,7 @@
         "scene_id": 2001,
         "npc_id": 3439,
         "npc_type": 5,
-        "head_ani": -1,
+        "head_ani": 15,
         "desc": "仓库总管"
       },
       {
@@ -84891,12 +84891,24 @@
       "from": 2011,
       "npc_id": 5718,
       "trans_index": 1,
-      "from_pos": [228, 1064],
-      "source": [11, 53],
+      "from_pos": [
+        228,
+        1064
+      ],
+      "source": [
+        11,
+        53
+      ],
       "to": 2266,
       "to_npc": 5703,
-      "to_pos": [1481, 469],
-      "arrival": [68, 26],
+      "to_pos": [
+        1481,
+        469
+      ],
+      "arrival": [
+        68,
+        26
+      ],
       "eligibility": [],
       "arrival_adjustment": 6,
       "source_route_ids": [],
@@ -84907,12 +84919,24 @@
       "from": 2266,
       "npc_id": 5703,
       "trans_index": 1,
-      "from_pos": [1481, 469],
-      "source": [74, 23],
+      "from_pos": [
+        1481,
+        469
+      ],
+      "source": [
+        74,
+        23
+      ],
       "to": 2011,
       "to_npc": 5718,
-      "to_pos": [228, 1064],
-      "arrival": [11, 53],
+      "to_pos": [
+        228,
+        1064
+      ],
+      "arrival": [
+        11,
+        53
+      ],
       "eligibility": [],
       "arrival_adjustment": 0,
       "source_route_ids": [],
@@ -85206,6 +85230,142 @@
         62
       ],
       "label": "破除邪阵（100级以上）"
+    },
+    {
+      "id": 30016,
+      "from": 2001,
+      "npc_id": 4192,
+      "trans_index": 1,
+      "source": [
+        274,
+        26
+      ],
+      "to": 2008,
+      "to_npc": 2005,
+      "arrival": [
+        308,
+        149
+      ],
+      "label": "天姥(坐骑培养任务)"
+    },
+    {
+      "id": 30017,
+      "from": 2001,
+      "npc_id": 4192,
+      "trans_index": 2,
+      "source": [
+        274,
+        26
+      ],
+      "to": 2027,
+      "to_npc": 2018,
+      "arrival": [
+        381,
+        207
+      ],
+      "label": "垂云叟"
+    },
+    {
+      "id": 30018,
+      "from": 2001,
+      "npc_id": 4192,
+      "trans_index": 3,
+      "source": [
+        274,
+        26
+      ],
+      "to": 2089,
+      "to_npc": 3444,
+      "arrival": [
+        34,
+        26
+      ],
+      "label": "陆任颐(任务链)"
+    },
+    {
+      "id": 30019,
+      "from": 2001,
+      "npc_id": 4192,
+      "trans_index": 4,
+      "source": [
+        274,
+        26
+      ],
+      "to": 2001,
+      "to_npc": 1052,
+      "arrival": [
+        233,
+        187
+      ],
+      "label": "赵妈(夫妻任务)"
+    },
+    {
+      "id": 30020,
+      "from": 2001,
+      "npc_id": 4192,
+      "trans_index": 5,
+      "source": [
+        274,
+        26
+      ],
+      "to": 2001,
+      "to_npc": 1056,
+      "arrival": [
+        258,
+        175
+      ],
+      "label": "无花(购买“金兰花种”)"
+    },
+    {
+      "id": 30021,
+      "from": 2001,
+      "npc_id": 4192,
+      "trans_index": 6,
+      "source": [
+        274,
+        26
+      ],
+      "to": 2028,
+      "to_npc": 1699,
+      "arrival": [
+        66,
+        24
+      ],
+      "label": "灵吉菩萨(领取法宝)"
+    },
+    {
+      "id": 30022,
+      "from": 2001,
+      "npc_id": 4192,
+      "trans_index": 7,
+      "source": [
+        274,
+        26
+      ],
+      "to": 2236,
+      "to_npc": 5473,
+      "arrival": [
+        78,
+        16
+      ],
+      "label": "小菩提(领取菩提札记)"
+    },
+    {
+      "id": 30023,
+      "from": 2001,
+      "npc_id": 4192,
+      "trans_index": 8,
+      "source": [
+        274,
+        26
+      ],
+      "to": 2221,
+      "to_npc": 4544,
+      "arrival": [
+        80,
+        57
+      ],
+      "label": "精细鬼（领取莲花洞任务）"
     }
   ]
 }

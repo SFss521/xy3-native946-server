@@ -11,6 +11,9 @@
 「死亡回调」和「三界令无敌标记」两个通用钩子。
 """
 
+import json
+from pathlib import Path
+
 VERSION = 'sanjie-flow-20261129-table-v2'
 
 # 表格 02 第 9 行：次数上限（按等级/转生），单位是每日可获三界令枚数。
@@ -167,7 +170,7 @@ FIGHTS = {
 '4133': dict(  # 第一刀客屠吐克：召 7 名战场亡灵；BOSS 用睡法（走正常施法，可抵抗，不再强制锁死玩家）
     roster=[U('屠吐克', 2092, spells=('睡法', '人法', '物理'))],
     events=[
-        dict(round=1, op='summon', at='end', unit='屠吐克', units=[SOLDIER() for _ in range(7)],
+        dict(round=1, op='summon', at='start', unit='屠吐克', units=[SOLDIER() for _ in range(7)],
              notice='屠吐克刀锋一挥，七名战场亡灵自沙中爬起！'),
         dict(from_round=3, interval=1, op='self_growth', unit='屠吐克', hp=-500, attack=100,
              notice='屠吐克越战越勇，气血虽减，刀势更猛！'),
@@ -341,6 +344,35 @@ FIGHTS = {
                  roster=[U('恶人虎', 2037, immune_until_minions_le=2, enrage_hp=50)]
                         + [U('金甲妖兵', 2582) for _ in range(4)])]),
 }
+
+# ---------------------------------------------------------------------------
+# 本地覆盖层：内容工作台把「某场战斗的阵容」写进 JSON，不改这里的源码常量。
+# 只覆盖 roster / events / phases / deaths 四项；其余机制（summon、rule 等）
+# 仍用上面 FIGHTS 的默认值。文件不存在时行为与以前完全一致。
+# ---------------------------------------------------------------------------
+OVERRIDE_FILE = Path(__file__).with_name('native946_sanjie_fight_overrides.json')
+OVERRIDE_KEYS = ('roster', 'events', 'phases', 'deaths')
+
+
+def _apply_overrides():
+    if not OVERRIDE_FILE.exists():
+        return
+    try:
+        data = json.loads(OVERRIDE_FILE.read_text('utf8'))
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    for npc_id, patch in data.items():
+        if not isinstance(patch, dict):
+            continue
+        rule = FIGHTS.setdefault(str(npc_id), {})
+        for key in OVERRIDE_KEYS:
+            if key in patch:
+                rule[key] = patch[key]
+
+
+_apply_overrides()
 
 
 def fight_rule(npc_id):

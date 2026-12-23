@@ -164,15 +164,22 @@ class BattleActions:
         battle=self.battle
         if self.solo_input_expired():return None
         orders=battle.setdefault('orders',{})
-        if actor_id in orders and not replace:return None
+        if actor_id in orders and not replace:
+            # 同一轮重复提交：由调用方以 replace=True 覆盖旧指令；这里仍按
+            # 原样丢弃，避免把“第二下技能”吞成一次面板开关。
+            return None
         from native946_combat_control import blocked,can_select_order
-        from native946_role_battle import solo_fighters
+        from native946_role_battle import LIULI_LAMP,solo_fighters
         actor=solo_fighters(self)[actor_id]
         if not can_select_order(actor,battle['round']):
             raise ValueError('该战斗单位当前不能行动。')
-        from native946_artifact_combat import ignores_human_control
-        if blocked(actor,battle['round']) and order['kind']!='defend' and not ignores_human_control(actor,order.get('skill_id')):
-            raise ValueError('该单位正处于人法控制状态，当前只能防御。')
+        if blocked(actor,battle['round']) and order['kind']!='defend':
+            from native946_role_artifacts import battle_refinements,refine_cast_while_controlled
+            from native946_artifact_combat import ignores_human_control
+            artifact_cast=(order.get('skill_id')==LIULI_LAMP
+                           and refine_cast_while_controlled(battle_refinements(actor,LIULI_LAMP)))
+            if not artifact_cast and not ignores_human_control(actor,order.get('skill_id')):
+                raise ValueError('该单位正处于人法控制状态，当前只能防御。')
         # Native input UI opens after the previous draw. A valid next-round
         # order can resynchronize a client that omitted its old confirmation.
         if getattr(self, '_background_round', None) != (battle['id'], battle['round']):
@@ -188,6 +195,14 @@ class BattleActions:
             from native946_role_battle import solo_required
             required=solo_required(self)
             waiting=next((fid for fid in required if fid not in orders),None)
+            if waiting is not None and pet and waiting==pet['id'] and order.get('skill_id'):
+                # 人物改选法术时，946 客户端不会为守护再弹一次输入面板，
+                # 服务端一直等就停在“法术已选、放不出去”。这里给守护补一条
+                # 本轮默认普攻，人物的法术立刻进入结算。
+                from native946_gameplay import ENEMY_ID, NORMAL_ATTACK
+                orders[pet['id']]=dict(kind='attack',skill=NORMAL_ATTACK,target=ENEMY_ID,defend=False)
+                battle['orders']=orders
+                waiting=next((fid for fid in required if fid not in orders),None)
             if waiting is not None:
                 acknowledgments=self.end_input(actor_id)
                 remaining=self.begin_input(waiting,new_round=False)

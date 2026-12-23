@@ -1481,35 +1481,11 @@
       "original_name": "烽火连城",
       "locations": [
         {
-          "scene": 2388,
-          "npc": 6876,
-          "name": "孔雀明王",
-          "x": 23,
-          "y": 57,
-          "reachable": false
-        },
-        {
-          "scene": 2395,
+          "scene": 2001,
           "npc": 7248,
           "name": "孔雀明王",
-          "x": 53,
-          "y": 30,
-          "reachable": true
-        },
-        {
-          "scene": 2408,
-          "npc": 6934,
-          "name": "孔雀明王",
-          "x": 303,
-          "y": 118,
-          "reachable": true
-        },
-        {
-          "scene": 2408,
-          "npc": 6952,
-          "name": "孔雀明王",
-          "x": 151,
-          "y": 223,
+          "x": 580,
+          "y": 65,
           "reachable": true
         }
       ],
@@ -2065,11 +2041,11 @@
       "original_name": "拯救牛魔王",
       "locations": [
         {
-          "scene": 2256,
+          "scene": 2001,
           "npc": 6017,
           "name": "禺狨王",
-          "x": 165,
-          "y": 12,
+          "x": 616,
+          "y": 27,
           "reachable": true
         }
       ],
@@ -2807,7 +2783,16 @@
       "count": "多人",
       "id": 70,
       "original_name": "天竺突围战",
-      "locations": [],
+      "locations": [
+        {
+          "scene": 2001,
+          "npc": 7316,
+          "name": "毗沙雪薇",
+          "x": 614,
+          "y": 23,
+          "reachable": true
+        }
+      ],
       "native_conditions": [],
       "implementation": "missing_server_flow",
       "reference_kind": null,

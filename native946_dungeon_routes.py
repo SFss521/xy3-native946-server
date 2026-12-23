@@ -6,20 +6,44 @@ from secrets import randbelow, token_hex
 from time import time
 
 from native946_codec import packet, text_notice
-from native946_dungeon_route_plan import ROUTES
+from native946_dungeon_route_plan import ROUTES, castable
 from native946_dungeons import ENTRANCES, RECORDS, _puzzle
 from native946_map import load_map
 from native946_wilderness import WildBattle
 from native946_world import INSTANCE_SCENES as SCENES
 
 
-GUIDE = {25: 980025, 26: 980026}
+GUIDE = {25: 980025, 26: 980026, 1: 980101, 2: 980102, 3: 980103, 4: 980104,
+         5: 980105, 6: 980106, 7: 980107, 8: 980108, 9: 980109,
+         10: 980110, 11: 980111, 12: 980112, 13: 980113, 14: 980114, 28: 980128,
+         15: 980115, 16: 980116, 17: 980117, 18: 980118, 19: 980119,
+         20: 980120, 21: 980121, 22: 980122, 23: 980123, 24: 980124, 27: 980127}
+GUIDE_BY_NPC = {nid: key for key, nid in GUIDE.items()}
 
 # 阵容定义在 native946_dungeon_route_plan（纯数据，工作台「任务管理」也读它），
 # 工作台改完写 native946_dungeon_route_overrides.json，热更后这里拿到新值。
-ENTRY_KEYS = {(ENTRANCES[key][0]['scene'], ENTRANCES[key][0]['npc']): key for key in ROUTES}
-SCENE_KEYS = {wave[0]: key for key, route in ROUTES.items() for wave in route['waves']}
+# 李启明同时是 1/6/8 三个秘境的入口，因此入口按 NPC 收集多个副本。
+ENTRY_KEYS = {}
+for _key in ROUTES:
+    _entry = ENTRANCES[_key][0]
+    ENTRY_KEYS.setdefault((_entry['scene'], _entry['npc']), []).append(_key)
+SCENE_KEYS = {}
+for _key, _route in ROUTES.items():
+    for _wave in _route['waves']:
+        SCENE_KEYS.setdefault(_wave[0], []).append(_key)
 HK = timezone(timedelta(hours=8))
+ABANDON_WAIT = 600
+
+
+def route_waves(key, run):
+    waves = ROUTES[key]['waves']
+    # Before seven encounters, the server issued token_hex(16) instance IDs.
+    # Keep the old three-win goal until daily expiry, including unclaimed wins.
+    if key == 26 and run:
+        instance = run['instance_id']
+        if len(instance) == 32 and all(ch in '0123456789abcdef' for ch in instance):
+            return waves[:3]
+    return waves
 
 
 def route_waves(key, run):
@@ -43,11 +67,24 @@ def read_run(db, cid, key):
 
 def stage_guide(game):
     scene = game.character['map_id']
-    if scene not in SCENE_KEYS:
+    keys = SCENE_KEYS.get(scene)
+    if not keys:
         return ()
-    x,y = SCENES[scene]['guide']
-    return (packet(1589,['oci_npc'],[dict(id=GUIDE[SCENE_KEYS[scene]],name='副本执事',title='本机战斗流程',
-                type=2052,class_type=1,x=x*20,y=y*20,dir=4,layer=1,member_click=1)]),)
+    cid = game.progression.cid
+    replies = []
+    with game.progression.transaction(write=False) as db:
+        for key in keys:
+            run = read_run(db, cid, key)
+            if not run or run['state'] != 'entered':
+                continue
+            waves = route_waves(key, run)
+            if run['stage'] >= len(waves) or waves[run['stage']][0] != scene:
+                continue
+            x, y = SCENES[scene]['guide']
+            replies.append(packet(1589, ['oci_npc'], [dict(
+                id=GUIDE[key], name='副本执事', title='本机战斗流程', type=2052,
+                class_type=1, x=x*20, y=y*20, dir=4, layer=1, member_click=1)]))
+    return tuple(replies)
 
 
 class DungeonRoute:
@@ -64,13 +101,13 @@ class DungeonRoute:
 
         current = self.g.character
         scene = current['map_id']
-        if ENTRY_KEYS.get((scene,nid)) == key:
+        if key in ENTRY_KEYS.get((scene,nid), ()):
             npc = world().npc(scene,nid)
             if npc is None:
                 raise ValueError('副本入口暂时不可用。')
             x,y = npc['x']//20,npc['y']//20
             inside = False
-        elif SCENE_KEYS.get(scene) == key and GUIDE[key] == nid:
+        elif GUIDE.get(key) == nid and key in SCENE_KEYS.get(scene, ()):
             x,y = SCENES[scene]['guide']
             inside = True
         else:
@@ -80,24 +117,26 @@ class DungeonRoute:
         return inside
 
     def look(self, nid):
-        key = SCENE_KEYS.get(self.g.character['map_id'])
-        if key is not None and GUIDE[key] == nid:
+        key = GUIDE_BY_NPC.get(nid)
+        if key is not None and key in SCENE_KEYS.get(self.g.character['map_id'], ()):
             return self.show(key,nid)
 
     def resume(self, nid):
-        key = ENTRY_KEYS.get((self.g.character['map_id'],nid))
-        if key is not None:
+        for key in ENTRY_KEYS.get((self.g.character['map_id'],nid), ()):
             with self.p.transaction(write=False) as db:
                 run = read_run(db,self.p.cid,key)
             if run and run['state'] == 'entered':
                 return self.show(key,nid)
 
     def attach_entry(self, nid, reply):
-        key = ENTRY_KEYS.get((self.g.character['map_id'], nid))
-        if key is None:
+        keys = ENTRY_KEYS.get((self.g.character['map_id'], nid))
+        if not keys:
             return reply
-        return self.g.append_npc_menu_option(nid, reply, RECORDS[key]['Name']+'（本机战斗流程）',
-                                             dict(kind='dungeon_route', op='show', key=key))
+        for key in keys:
+            reply = self.g.append_npc_menu_option(
+                nid, reply, RECORDS[key]['Name']+'（本机战斗流程）',
+                dict(kind='dungeon_route', op='show', key=key))
+        return reply
 
     def puzzle(self, db, run):
         if run['dungeon_id']==26 and run['stage']==1:
@@ -136,7 +175,8 @@ class DungeonRoute:
         title = RECORDS[key]['Name'] + '（本机战斗与奖励规则）'
         args = dict(key=key)
         if inside:
-            choices = [('离开副本',dict(op='leave', **args))]
+            choices = [('离开副本',dict(op='leave', **args)),
+                       ('放弃副本任务（10分钟内不能再次领取）',dict(op='abandon', **args))]
         else:
             choices = []
         if not run:
@@ -147,6 +187,9 @@ class DungeonRoute:
                 title += '#r当前没有有效进度，请返回领取人。'
         elif run['state']=='completed':
             title += f"#r今日已领取经验{design['experience']}、现金{design['gold']}。"
+            if design.get('rewards'):
+                title += '#r通关道具：' + '、'.join(
+                    f'{kind}×{amount}' for kind, amount in design['rewards'].items())
             if key==26:
                 title += '#r本服通关加奖每日一次。单人得1枚百年金丹，也可通关后在天宫猪八戒处组队，由队长发起，全队最高点得2枚、其余各得1枚。'
                 choices.append(('天蓬问情通关掷点',dict(op='roll',**args)))
@@ -203,20 +246,39 @@ class DungeonRoute:
                 raise ValueError('请先进入副本。')
             return self.g.defer_packets(lambda:self.start(nid,action))
 
+        abandoned = False
         with self.p.transaction() as db:
-            if op=='accept' and not inside:
+            if op=='abandon' and inside:
+                run = read_run(db,self.p.cid,key)
+                if not run or run['state']!='entered':
+                    raise ValueError('当前没有可放弃的副本进度。')
+                db.execute("UPDATE native_dungeon_runs SET state='abandoned',reset_at=? "
+                           "WHERE instance_id=? AND character_id=?",
+                           (int(time())+ABANDON_WAIT,run['instance_id'],self.p.cid))
+                abandoned = True
+            elif op=='accept' and not inside:
                 if read_run(db,self.p.cid,key):
                     raise ValueError('本副本已有可用进度或已结算。')
+                wait = db.execute("SELECT MAX(reset_at) FROM native_dungeon_runs WHERE character_id=? "
+                                  "AND dungeon_id=? AND state='abandoned'", (self.p.cid,key)).fetchone()
+                if wait and wait[0] and wait[0] > time():
+                    raise ValueError('放弃副本任务后需要等待10分钟才能再次领取。')
                 hero = self.p._snapshot(db)
-                if hero['level'] < design['level'] or not hero[design['cultivation']]:
+                if hero['level'] < design['level'] or (design.get('cultivation') and not hero[design['cultivation']]):
                     raise ValueError('领取需要达到'+design['grade']+'。')
                 if self.g.party_service.team(self.p.cid,db) is not None:
                     raise ValueError('本机流程为单人副本，请先退出队伍。')
                 now = datetime.now(HK)
-                tomorrow = (now+timedelta(days=1)).replace(hour=0,minute=0,second=0,microsecond=0)
+                if design.get('weekend') and now.isoweekday() not in (6,7):
+                    raise ValueError('生肖问剑只在每周六0:05至周日23:55开放。')
+                if design.get('weekly'):
+                    reset = (now+timedelta(days=7-now.weekday())).replace(
+                        hour=0,minute=0,second=0,microsecond=0)
+                else:
+                    reset = (now+timedelta(days=1)).replace(hour=0,minute=0,second=0,microsecond=0)
                 instance = 'tp7-'+token_hex(14) if key==26 else token_hex(16)
                 db.execute("INSERT INTO native_dungeon_runs VALUES(?,?,?,?,'entered',?)",
-                           (instance,self.p.cid,key,now.date().isoformat(),int(tomorrow.timestamp())))
+                           (instance,self.p.cid,key,now.date().isoformat(),int(reset.timestamp())))
                 db.execute('INSERT INTO native_dungeon_route_progress VALUES(?,?,0)',(instance,self.p.cid))
             else:
                 run = self.require_run(db,action)
@@ -240,9 +302,21 @@ class DungeonRoute:
                     raise ValueError('当前阶段不能领取通关奖励。')
                 self.g.characters.settle_battle(self.g.character['owner'],self.p.cid,'dungeon:'+run['instance_id'],
                     True,experience=design['experience'],gold=design['gold'],advance_quest=False)
+                if design.get('rewards'):
+                    from native946_temp_inventory import award
+                    # 910xxx 是原版虚拟奖励（仙器/琼浆玉液等），没有固定道具编号，
+                    # 本机先跳过；其余道具原版只给条目未给数量，按每件 1 个发放。
+                    drops={int(kind):max(1,int(amount)) for kind,amount in design['rewards'].items()
+                           if int(kind)<900000}
+                    if drops:
+                        award(db,self.p,'dungeon-items:'+run['instance_id'],drops)
                 db.execute("UPDATE native_dungeon_runs SET state='completed' WHERE instance_id=? AND character_id=?",
                            (run['instance_id'], self.p.cid))
         self.p._cached_snapshot = None
+        if abandoned:
+            entry = ENTRANCES[key][0]
+            arrival = load_map(entry['scene']).nearest_walkable(entry['x'],entry['y'])
+            return self.transfer(entry['scene'],arrival)
         return self.g.defer_packets(lambda:(self.show(key,nid),*self.g.sync_progression()))
 
     def transfer(self, scene, arrival):
@@ -289,16 +363,21 @@ class DungeonRouteBattle(WildBattle):
             attack = max(1,hero['hpmax']//(32 if index==0 else 48))
             stats = dict(hpmax=max(15,hero['attack']*blows),attack=attack,defense=0,mpmax=160,
                          initiative=max(1,hero['initiative']*2//3),bell_reward=credit)
-            if skills and index==0:
-                # 原版这 19 只怪带的是 4 位数法术（妖蛊缠身、为虎作伥、力大无穷、
-                # 回春术…），本机战斗没有对应的控制/召唤/治疗链，直接放会卡回合。
-                # 造型、名字、原版技能列表仍保留在 waves 里供图鉴和工作台查看，
-                # 战斗内主怪统一用五雷轰顶（63），小怪普通攻击。
-                stats.update(skills={63:1},enemy_spell_percent=60,
-                             enemy_spell_interval=interval or 2,local_spell_damage=attack*2)
+            usable = castable(skills)
+            if usable:
+                # 工作台配了什么就放什么，但先过一遍 profiles 表：原版 4 位法术
+                # （妖蛊缠身、为虎作伥、回春术…）本机没有控制/召唤/治疗链，
+                # 放出来会卡回合，所以只留真能释放的编号。
+                # 主怪 60% 概率、小怪 25%，都按场次的法术间隔走。
+                # 小怪放得少、伤害也低：一队小怪每回合都放技能会把单刷的人打死
+                stats.update(skills={sid:1 for sid in usable},
+                             enemy_spell_percent=60 if index==0 else 15,
+                             enemy_spell_interval=interval or 2,
+                             local_spell_damage=attack)
             elif index==0 and interval:
-                stats.update(skills={63:1},enemy_spell_percent=100,enemy_spell_interval=interval,
-                             local_spell_damage=attack*2)
+                # 没配技能但这场设了法术间隔：主怪放五雷轰顶（53）
+                stats.update(skills={53:1},enemy_spell_percent=100,
+                             enemy_spell_interval=interval,local_spell_damage=attack*2)
             for _ in range(count):     # 工作台可以把同一条阵容填成多只
                 templates.append(dict(type=shape,name=name,guardian_type=0,
                                       combat_stats=dict(stats)))

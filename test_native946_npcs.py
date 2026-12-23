@@ -163,7 +163,9 @@ class NpcGameplayTests(unittest.TestCase):
                 row = npcs[nid]
                 self.assertEqual((row['x'], row['y']), position)
                 self.assertEqual((row['dir'], row['class_type'], row['title_style']), (1, 1, 7))
-        self.assertEqual((npcs[4198]['dir'], npcs[4198]['title_style']), (4, 0))
+        # 场景 NPC 不再用 title_style=0（客户端会退回浅蓝称谓），
+        # 全部下发 TITLE_7（场景npc称谓 F08B8B），名字仍是黄色。
+        self.assertEqual((npcs[4198]['dir'], npcs[4198]['title_style']), (4, 7))
 
     def test_npc_facing_reload_refreshes_only_changed_npcs_in_place(self):
         self.approach(2001,4102)

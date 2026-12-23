@@ -1,7 +1,14 @@
 """Bounded data-only reader for native serialize() table payloads."""
 import re
 
-def table(text, *, limit=24000, nodes=512, max_depth=6):
+def table(text, *, limit=24000, nodes=512, floats=False, max_depth=6):
+    """Parse a `serialize()` table literal.
+
+    `floats` is off by default: client submissions only ever carry integers,
+    so the stricter form keeps rejecting anything that is not a plain integer.
+    Server-side readers that round-trip a payload we wrote ourselves pass
+    `floats=True`, because panel archives carry values like `Grow=1.5`.
+    """
     if not isinstance(text,str) or len(text.encode('gb18030'))>limit:raise ValueError('提交的数据过长。')
     at=0;used=0
     def skip():
@@ -54,8 +61,10 @@ def table(text, *, limit=24000, nodes=512, max_depth=6):
                 out[key]=value(depth+1);skip()
                 if at<len(text) and text[at] in ',;':at+=1
                 elif at>=len(text) or text[at]!='}':raise ValueError('数据分隔符无效。')
-        m=re.match(r'-?\d{1,12}(?![\w.])',text[at:])
-        if m:at+=len(m.group());return int(m.group())
+        m=re.match(r'-?\d{1,12}(?:\.\d+)?(?![\w.])' if floats else r'-?\d{1,12}(?![\w.])',text[at:])
+        if m:
+            at+=len(m.group())
+            return float(m.group()) if '.' in m.group() else int(m.group())
         for word,v in (('true',True),('false',False),('nil',None)):
             if text.startswith(word,at) and (at+len(word)==len(text) or not (text[at+len(word)].isalnum() or text[at+len(word)]=='_')):
                 at+=len(word);return v

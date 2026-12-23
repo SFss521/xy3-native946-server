@@ -129,6 +129,19 @@ class NativeGameLogin:
             game.source_port=self.source_port
             game.outbound_wake=getattr(self,'native_wake',None)
             self.current_character=character;self.gameplay=game
+            # 旧内丹物品（6052）的历次发放没写 legacy_neidan_items.kind：登录时按尚未
+            # 使用的种类补齐，否则客户端只显示「内丹」，右键报「数值尚未接通」。
+            from native946_neidan_legacy import ensure_kinds as bind_legacy_neidan
+            from native946_equipment import release_role_mismatches
+            with game.progression.transaction() as db:
+                bind_legacy_neidan(db, cid)
+                released_equipment = release_role_mismatches(db, game.progression)
+            if released_equipment:
+                from native946_codec import text_notice
+                released_notice = (text_notice('装备页中有%d件装备不符合当前角色穿戴条件，已移回背包。'
+                                               % released_equipment),)
+            else:
+                released_notice = ()
             from native946_player_market import finish_session as market_session
             market_notices=market_session(self.characters.database,cid,login=True)
             game.party_service.refresh_run_speeds(game)
@@ -141,13 +154,15 @@ class NativeGameLogin:
             renew_membership(game)
             from native946_gathering import login as complete_gathering
             gathering_notices=complete_gathering(game)
-            result=(*self.world_packets(character),*gathering_notices)
+            result=(*self.world_packets(character),*released_notice,*gathering_notices)
             result=(*result,*game.party_service.reconnect_packets(game))
             from native946_friends import Friends, presence_changed
             from native946_mail import initial_packets as mail_packets
             from native946_give import saved_settings
+            from native946_friend_chat import pending_packets as friend_chat_pending
             from native946_panel_settings import saved_packets as panel_settings
-            result=(*result,*Friends(game).initial_packets(),*mail_packets(game),*saved_settings(game),*panel_settings(game),*market_notices)
+            result=(*result,*Friends(game).initial_packets(),*friend_chat_pending(game),
+                    *mail_packets(game),*saved_settings(game),*panel_settings(game),*market_notices)
             from native946_guild_war_teams import pending_invites
             with game.progression.transaction(write=False) as db:
                 result=(*result,*pending_invites(db,game.progression.cid,int(time())))

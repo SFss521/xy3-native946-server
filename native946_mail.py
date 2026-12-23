@@ -8,7 +8,9 @@ from native946_storage import transaction
 
 from native946_reward_mail import REQUESTS as REWARD_REQUESTS
 
-REQUESTS = frozenset(range(926, 931)) | {111,1518,1519,1520} | REWARD_REQUESTS
+# s_private_chat(111) 属于好友私聊（native946_friend_chat），不在此处认领：
+# 邮件模块若抢先处理 111，会绕过离线消息落库与 ItemLinks 透传。
+REQUESTS = frozenset(range(926, 931)) | {1518,1519,1520} | REWARD_REQUESTS
 NORMAL_MESSAGE = 1
 AUTOMATIC_MESSAGE = 7
 
@@ -27,7 +29,11 @@ def schema(db):
         kind INTEGER NOT NULL,
         content TEXT NOT NULL,
         sent INTEGER NOT NULL,
+        itemlink TEXT NOT NULL DEFAULT '',
         CHECK(sender <> receiver))''')
+    columns = {row[1] for row in db.execute('PRAGMA table_info(native_player_mail)')}
+    if 'itemlink' not in columns:
+        db.execute("ALTER TABLE native_player_mail ADD COLUMN itemlink TEXT NOT NULL DEFAULT ''")
     db.execute('''CREATE TABLE IF NOT EXISTS native_postbox_read (
         mail_id INTEGER PRIMARY KEY REFERENCES native_player_mail(id) ON DELETE CASCADE)''')
     db.execute('CREATE INDEX IF NOT EXISTS native_player_mail_recipient ON native_player_mail(receiver,kind,sender,id)')
@@ -64,6 +70,34 @@ def message_text(raw):
     if not text or len(raw) > 1024 or any(not c.isprintable() and c != '\n' for c in text):
         raise ValueError('请填写有效的留言内容。')
     return text
+
+
+def ensure_itemlink(db):
+    """旧库升级：运行中的存档可能还没跑过新版 schema()。"""
+    columns = {row[1] for row in db.execute('PRAGMA table_info(native_player_mail)')}
+    if columns and 'itemlink' not in columns:
+        db.execute("ALTER TABLE native_player_mail ADD COLUMN itemlink TEXT NOT NULL DEFAULT ''")
+
+
+def link_text(raw):
+    """留言附带的物品/守护链接表（与私聊同一格式，如 `{['1']='i145',}`）。
+
+    客户端 s_mail_send 第 4 个字段是原样的 item_links 字符串：正文里是
+    `[链接1:名称]` 占位符，链接表记录占位符到 `i<物品id>` / `s<守护id>` 的
+    对应关系。之前服务端一律拒绝非空链接（“请先移除留言里的物品链接。”），
+    导致好友离线时无法发送装备/道具/守护。这里只做格式与长度校验并原样保存，
+    收信方 c_mail_read 会把它放回 mail.itemlink，聊天框据此渲染可点击链接。
+    """
+    raw = raw.encode('gb18030') if isinstance(raw, str) else bytes(raw or b'')
+    if raw in (b'', b'{}'):
+        return ''
+    if not (len(raw) <= 2048 and raw.startswith(b'{') and raw.endswith(b'}')
+            and all(byte >= 32 and byte != 127 for byte in raw)):
+        raise ValueError('留言物品链接格式无效。')
+    try:
+        return raw.decode('gb18030')
+    except UnicodeDecodeError:
+        raise ValueError('留言物品链接编码不正确。')
 
 
 def blocked(db, receiver, sender):
@@ -186,14 +220,13 @@ class Mail:
         reader.finish()
         if kind != NORMAL_MESSAGE:
             raise ValueError('玩家只能发送普通留言。')
-        if links not in (b'', b'{}'):
-            raise ValueError('请先移除留言里的物品链接。')
-        return self.send(text, targets, group)
+        return self.send(text, targets, group, link_text(links))
 
-    def send(self, text, targets, group):
+    def send(self, text, targets, group, links=''):
         now = int(time())
         delivered = []
         with transaction(self.service.database, write=True) as db:
+            ensure_itemlink(db)
             if group is not None:
                 targets = [row[0] for row in db.execute('SELECT target_id FROM native_contacts WHERE character_id=? AND group_id=?',
                                                         (self.cid, group))]
@@ -203,8 +236,8 @@ class Mail:
                 auto, deny = preferences(db, cid)
                 if blocked(db, cid, self.cid) or (group is not None and deny):
                     continue
-                db.execute('INSERT INTO native_player_mail(sender,receiver,kind,content,sent) VALUES(?,?,?,?,?)',
-                           (self.cid, cid, NORMAL_MESSAGE, text, now))
+                db.execute('INSERT INTO native_player_mail(sender,receiver,kind,content,sent,itemlink) VALUES(?,?,?,?,?,?)',
+                           (self.cid, cid, NORMAL_MESSAGE, text, now, links))
                 delivered.append((cid, self.cid, NORMAL_MESSAGE))
                 if auto and group is None and not blocked(db, self.cid, cid):
                     db.execute('INSERT INTO native_player_mail(sender,receiver,kind,content,sent) VALUES(?,?,?,?,?)',
@@ -221,6 +254,7 @@ class Mail:
 
     def read(self, kind, sender):
         with transaction(self.service.database, write=True) as db:
+            ensure_itemlink(db)
             where = 'm.receiver=?'
             parameters = [self.cid]
             if kind != -1:
@@ -237,7 +271,8 @@ class Mail:
         replies = []
         for row in reversed(rows):
             key = row['kind'], row['sender']
-            data = {'from': row['sender'], 'type': row['kind'], 'content': row['content'], 'name': row['name'], 'date': row['sent']}
+            data = {'from': row['sender'], 'type': row['kind'], 'content': row['content'], 'name': row['name'],
+                    'date': row['sent'], 'itemlink': row['itemlink'] or ''}
             replies.append(packet(925, ['number', 'mail'], [int(key in pending), data]))
             pending.add(key)
         return (*reversed(replies), packet(3563, [], []))

@@ -119,8 +119,24 @@ class Fashion:
         return (*self.sync(),packet(4012,['number'],[grade]))
 
     def _grant(self,db,rows):
+        """发放奖励并返回被改动的物品 id。
+
+        只用这几个 id 去同步背包：整包 item_packets 会一次性下发上百条
+        c_item_update，客户端逐条刷新异宝图鉴时每条约 75ms（2026-12-21
+        点「领取奖励」实测整包要十来秒），只发变化的格子就不会卡。
+        """
         from native946_cosmetics import Cosmetics
+        kinds={kind for kind,*_ in rows}
+        before={}
+        for kind in kinds:
+            before[kind]={r['id']:r['amount'] for r in db.execute(
+                'SELECT id,amount FROM inventory WHERE character_id=? AND type=?',(self.p.cid,kind))}
         for kind,amount,*_ in rows:Cosmetics(self.g)._add(db,kind,amount)
+        touched=set()
+        for kind in kinds:
+            for r in db.execute('SELECT id,amount FROM inventory WHERE character_id=? AND type=?',(self.p.cid,kind)):
+                if before[kind].get(r['id'])!=r['amount']:touched.add(int(r['id']))
+        return touched
 
     def unlock(self):
         with self.p.transaction() as db:
@@ -129,10 +145,10 @@ class Fashion:
             rule=RULES['GradeConfig'][target-1]
             if total<rule['FashionScore']:raise ValueError('华丽度不足，下一段位需要%d分。'%rule['FashionScore'])
             db.execute('INSERT INTO native_fashion_claims VALUES(?,?,?,?)',(self.p.cid,'grade',target,int(time())))
-            self._grant(db,rule['ItemList'])
+            touched=self._grant(db,rule['ItemList'])
             from native946_hero_titles import sync_fashion_titles
             sync_fashion_titles(db,self.p.cid)
-        return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.panel(),text_notice('已解锁华丽度段位：'+rule['TitleName']+'，永久称谓和奖励已保存。')))
+        return self.g.defer_packets(lambda:(*self.p.item_packets(item_ids=touched),*self.panel(),text_notice('已解锁华丽度段位：'+rule['TitleName']+'，永久称谓和奖励已保存。')))
 
     def collect(self,index):
         if not 1<=index<=len(RULES['CollectConfig']):raise ValueError('图鉴奖励档位无效。')
@@ -142,8 +158,8 @@ class Fashion:
             if ('collect',index) in claims:raise ValueError('此档图鉴奖励已经领取。')
             if len(used)<rule['CollectCount']:raise ValueError('异宝图鉴收集数量不足。')
             db.execute('INSERT INTO native_fashion_claims VALUES(?,?,?,?)',(self.p.cid,'collect',index,int(time())))
-            self._grant(db,[rule['Item']])
-        return self.g.defer_packets(lambda:(*self.p.item_packets(),self.collection(),text_notice('图鉴收集奖励已发放。')))
+            touched=self._grant(db,[rule['Item']])
+        return self.g.defer_packets(lambda:(*self.p.item_packets(item_ids=touched),self.collection(),text_notice('图鉴收集奖励已发放。')))
 
     def sunmoon_panel(self):
         with self.p.transaction(write=False) as db:total,_,_,_=self.state(db)

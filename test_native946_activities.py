@@ -421,7 +421,9 @@ class ActivityDispatchTests(unittest.TestCase):
         self.assertIn('当前仍在队伍',check())
         before=self.p.snapshot()
         guardians=self.g.summons.snapshot()
-        expected=packet(3983,['number','string','string'],[0,'{}','{}'])
+        # c_summon_mijing_open_score_shop 的线上号是 3983；面板 update_data 的
+        # 形参是 (month_data, total_data, score)，商品表由面板自己读 BaseConfig。
+        expected=packet(3983,['string','string','number'],['{}','{}',0])
         self.f.send(1034,8010)
         self.assertIn(expected,packets(self.choose_action('mijing_shop',8010)))
         self.assertIn(expected,packets(self.f.send(3989)))
@@ -432,7 +434,10 @@ class ActivityDispatchTests(unittest.TestCase):
         self.assertEqual(self.g.summons.snapshot(),guardians)
         self.assertIsNone(self.g.battle)
         self.g.character['x']+=30
-        self.assertNotIn(expected,packets(self.f.send(3989)))
+        # 客户端已取消 NPC 对话的距离限制：走远后仍能打开商店预览，且只读。
+        self.assertIn(expected,packets(self.f.send(3989)))
+        self.assertEqual(self.g.summons.snapshot(),guardians)
+        self.assertIsNone(self.g.battle)
 
     def test_native_baoxiang_reward_preview_and_claims_do_not_change_owned_state(self):
         self.hub.root()

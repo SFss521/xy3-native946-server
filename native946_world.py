@@ -28,6 +28,59 @@ SANJIE_TRANSPORT_NPC = (2001, 4198)
 EVENT_ROTATION_START = date(2011, 6, 25)
 EVENT_TIMEZONE = timezone(timedelta(hours=8))
 NPC_VISIBILITY_VERSION = 1
+# 本机规则：传送菜单不再显示“（仅限人族/妖族/仙族/巫族）”这类限制后缀，
+# 也不再按种族、性别过滤师门传送线路；所有角色都可以正常传送。
+RESTRICTION_SUFFIX = re.compile(r'[（(]\s*仅限[^）)]*[）)]')
+
+
+def clean_native_label(value):
+    text = re.sub(r'#c[0-9a-fA-F]{6}|#[A-Za-z]', '', value or '').strip()
+    return RESTRICTION_SUFFIX.sub('', text).strip()
+
+
+# Deliberate local edits (an NPC head icon, a client-side label) change the
+# whole-file digest without invalidating the town data extracted from it, so
+# keep the pinned source hashes intact and record extra digests here instead.
+ARCHIVE_PATCH_FILE = ROOT / 'native946_archive_patches.json'
+
+
+def local_archive_patches():
+    """Extra accepted digests, as ``{'client-946/...': {sha256, ...}}``."""
+    if not ARCHIVE_PATCH_FILE.exists():
+        return {}
+    try:
+        raw = json.loads(ARCHIVE_PATCH_FILE.read_text('utf8'))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    accepted = {}
+    for name, values in raw.items():
+        if str(name).startswith('_'):
+            continue
+        if isinstance(values, str):
+            values = (values,)
+        if not isinstance(values, (list, tuple, set, frozenset)):
+            continue
+        accepted[str(name).replace('\\', '/')] = frozenset(
+            str(value).strip().lower() for value in values if value)
+    return accepted
+
+# 946 NPCs have almost no native dir in the captured data. The native default
+# is 4. Per-NPC facings come from the standalone Java server's npctable dump
+# (native946_npc_facing.json), matched by scene + name + exact pixel coords.
+DEFAULT_NPC_DIRECTION = 4
+_FACING_FILE = ROOT / 'native946_npc_facing.json'
+try:
+    _FACING_DATA = json.loads(_FACING_FILE.read_text('utf8'))['directions']
+except (OSError, ValueError, KeyError):
+    _FACING_DATA = {}
+# scene -> {npc_id: dir}. Only rows with a known facing; unknown rows fall back
+# to the native default and are never included, which avoids a full-scene refacing.
+NPC_FACINGS = {}
+for _key, _dir in _FACING_DATA.items():
+    _scene, _npc = (int(part) for part in _key.split(':'))
+    NPC_FACINGS.setdefault(_scene, {})[_npc] = _dir
 
 # 946 info/info_map_night_effect.lua keys are terrain resources.
 NIGHT_MAPS = {2001: 2327, 2002: 2371, 2003: 2372, 2007: 2379, 2443: 2444, 2457: 2450}
@@ -86,10 +139,16 @@ class World:
             terrain: next(iter(maps)) for terrain, maps in backgrounds.items() if len(maps) == 1
         }
         self.npcs={int(sid):{n['npc_id']:n for n in rows} for sid,rows in data['npcs'].items()}
-        self.npc_directions = {
-            sid: {nid: row['dir'] for nid, row in rows.items() if 'dir' in row}
-            for sid, rows in self.npcs.items()
-        }
+        # 活动日历入口 NPC：只有拿到 946 原生坐标的才补进场景，缺坐标的活动不生成替身。
+        # 领取人名字/造型在模块 import 时从 JSON 读入；热更重建 world 前先刷新该模块，
+        # 否则运行中的进程继续使用启动时的旧领取人数据。
+        import native946_activity_entrances
+        from importlib import reload as reload_module
+        reload_module(native946_activity_entrances)
+        from native946_activity_entrances import extra_npcs
+        for npc in extra_npcs():
+            self.npcs.setdefault(npc['scene_id'], {}).setdefault(npc['npc_id'], npc)
+        self._directions={}
         self.portals=defaultdict(list);self.transports=defaultdict(list);self.buckets=defaultdict(list)
         from native946_community import GATE,CITY,GUIDE,ARRIVAL
         data['portals'].append({'id':'housing_exit','from':housing_scene,'source':list(GATE),'half_extent':1,'to':CITY,'arrival':[18,87]})
@@ -153,6 +212,21 @@ class World:
 
     def npc(self,sid,nid):return self.npcs.get(sid,{}).get(nid)
 
+    def directions(self,sid):
+        """Facing overrides for this scene: native dir plus the standalone table.
+
+        Only entries with a known facing are returned; a full map would make
+        every NPC refire on the first sync after a reload.
+        """
+        rows=self._directions.get(sid)
+        if rows is None:
+            # The standalone-server table is authoritative; native rows are a
+            # fallback for NPCs the table does not cover.
+            rows={nid: row['dir'] for nid,row in self.npcs.get(sid,{}).items() if 'dir' in row}
+            rows.update(NPC_FACINGS.get(sid, {}))
+            self._directions[sid]=rows
+        return rows
+
     def closed_event_npcs(self, sid):
         if sid not in _EVENT_NPC_WINDOWS:
             return frozenset()
@@ -163,6 +237,27 @@ class World:
     def event_npc_is_open(self, sid, nid):
         return nid not in _EVENT_NPC_WINDOWS.get(sid, ()) or nid not in self.closed_event_npcs(sid)
 
+    # 客户端按 class_type 给场景 NPC 上色：1 = 普通 NPC（名牌黄、称谓偏绿），
+    # 2 = 任务/服务 NPC（名牌绿、称谓蓝白）。原生表没有 class_type 列，
+    # 以前这里写死 1，所有 NPC 都被画成普通样式。npc_type 2/3 是传送与活动
+    # 服务 NPC；只剩 npc_type=1 的活动使者（如「补偿使者」）需要按称谓补。
+    SERVICE_TITLE_WORDS = ('传送', '车夫', '使者', '试炼', '任务', '掌柜', '商人',
+                           '医师', '铁匠', '教头', '管理', '总管', '指引')
+
+    def npc_class_type(self, row):
+        # class_type 在 946 客户端里会同时切换名牌字体：2 会让名字变绿。
+        # 真服里这些 NPC 的名字仍是黄色，只有称谓另配色，所以这里一律用 1，
+        # 名字统一回黄色；称谓颜色由 title_style 控制。
+        return 1
+
+    def npc_title_style(self, row):
+        # title_style 0 没有对应称谓色，客户端会退回 TITLE_0（浅蓝 9ACFFA），
+        # 画出来就是“上蓝下黄”。946 字体表里常规场景 NPC 的称谓色是 TITLE_7
+        # （F08B8B，粉），和真服里“称谓一行、名字一行”的分色一致，所以没有
+        # 单独指定称谓的 NPC 一律按 TITLE_7 下发。
+        style=int(row.get('title_style') or 0)
+        return style if style>0 else 7
+
     def npc_packet(self,sid,nid,*,appearance=None):
         key=(sid,nid)
         if appearance is not None or key not in self._npc_packets:
@@ -170,12 +265,15 @@ class World:
             row=self.npcs[sid][nid]
             # The 946 NPC renderer uses is_flying to enter the flight layer and attach the cloud.
             value={'id':nid,'name':row.get('name',''),'title':row.get('title',''),'type':row['shape'],
-                   'class_type':1,'x':row['x'],'y':row['y'],'dir':row.get('dir',4),'layer':1,
-                   'title_style':row.get('title_style',0),
+                   'class_type':self.npc_class_type(row),'x':row['x'],'y':row['y'],'dir':self.directions(sid).get(nid,DEFAULT_NPC_DIRECTION),'layer':1,
+                   'title_style':self.npc_title_style(row),
                    'member_click':int(bool(row.get('name')) or bool(self.transports[(sid,nid)])),
                    'is_flying':row.get('is_aviate',0),
                    'weapon_idx':row.get('weapon_index',0),'weapon_color':row.get('weapon_color',0),
-                   'color1':row.get('color1',0),'color2':row.get('color2',0),'color3':row.get('color3',0)}
+                   'color1':row.get('color1',0),'color2':row.get('color2',0),'color3':row.get('color3',0),
+                   # The 946 NPC renderer draws the manual head icon from oci_npc.player_ani;
+                   # native946_world_data.head_ani holds the matching 0..N icon number.
+                   'player_ani':max(0,int(row.get('head_ani',-1)))}
             if appearance is not None:
                 value.update(name=appearance['name'],type=appearance['shape'])
                 return packet(1589,['oci_npc'],[value])
@@ -213,10 +311,15 @@ class World:
         raise ValueError('当前位置没有可用的传送阵。')
 
     @staticmethod
+    def clean_native_label(value):
+        """Strip native colour codes and every “（仅限XXX）” restriction tag."""
+        return clean_native_label(value)
+
+    @staticmethod
     def eligible(route,character):
-        rules=route.get('eligibility',())
-        return not rules or (character is not None and any(
-            rule['race'] in (0,character['race']) and rule['sex']==character['sex'] for rule in rules))
+        # 用户本机规则：取消所有传送线路的种族/性别门槛。原生 eligibility
+        # 数据仍保留，便于追溯来源，但不再影响可用线路与传送请求。
+        return True
 
     def available_transports(self,sid,nid,character):
         return sorted((row for row in self.transports.get((sid,nid),()) if self.eligible(row,character)),
@@ -225,10 +328,9 @@ class World:
     def transport_label(self,route):
         """Use native destination aliases (e.g. 西市 inside 长安), not coordinates."""
         if 'label' in route:
-            return route['label']
+            return self.clean_native_label(route['label'])
         npc=self.npc(route['from'],route['npc_id']) or {}
-        labels=[re.sub(r'#c[0-9a-fA-F]{6}|#[A-Za-z]','',s).strip()
-                for s in npc.get('desc','').split('#r')[1:]]
+        labels=[self.clean_native_label(s) for s in npc.get('desc','').split('#r')[1:]]
         rows=self.transports.get((route['from'],route['npc_id']),())
         if labels and max((r['trans_index'] for r in rows),default=0)==len(labels):
             index=route['trans_index']-1
@@ -241,9 +343,6 @@ class World:
         if not self.event_npc_is_open(sid,nid):raise ValueError('这个活动 NPC 当前未开放。')
         row=next((r for r in self.transports[(sid,nid)] if r['trans_index']==index),None)
         if row is None:raise ValueError('这条传送线路不可用。')
-        near_npc=max(abs(npc['x']//20-actor_position[0]),abs(npc['y']//20-actor_position[1]))<=12
-        near_route=max(abs(row['source'][k]-actor_position[k]) for k in (0,1))<=NPC_ROUTE_APPROACH_CELLS
-        if not near_npc and not near_route:raise ValueError('请走近传送人再交谈。')
         if not self.eligible(row,character):raise ValueError('你的种族或性别不能使用这条师门传送线路。')
         return row
 
@@ -267,7 +366,8 @@ class World:
                 path=ROOT/Path(source)
                 with path.open('rb') as stream:
                     digest=hashlib.file_digest(stream,'sha256').hexdigest()
-                if digest!=expected and digest not in verified_patches.get((source,expected),()):
+                if (digest!=expected and digest not in verified_patches.get((source,expected),())
+                        and digest not in local_archive_patches().get(source,())):
                     raise ValueError(f'客户端文件 {source} 已改变，需要重新生成城镇数据。')
             self._source_verified=True
         for sid in self.scenes:

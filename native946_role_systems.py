@@ -216,8 +216,8 @@ def use(game,iid,target=None):
             require(s['exp']<=99999999-20000,'凝气经验已满。');consume(db,cid,iid);s['exp']+=20000;save(db,cid,'goldbody',s)
             result=[notice('获得20000凝气经验。')]
         elif kind==46222:
-            from native946_role_growth import JING_RESET_UNAVAILABLE
-            raise ValueError(JING_RESET_UNAVAILABLE)
+            # 道境无边本身不直接重悟：重悟要选属性还是抗性，统一在人物化境面板里点。
+            raise ValueError('请在人物化境面板点「重悟」，消耗1个道境无边重排化境属性或抗性。')
         elif kind in (47932,47933):
             from native946_role_arts import lingyou_quick
             result=lingyou_quick(game,db)

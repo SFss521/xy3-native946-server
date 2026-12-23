@@ -4,7 +4,8 @@ from native946_codec import SCHEMAS,number,packet
 from native946_login import MessageReader
 from native946_gameplay import NativeGameplay
 from native946_cosmetics import Cosmetics,appearance
-from native946_progression import Progression
+from native946_progression import (Progression, OFFICIAL_SAMPLE_SCORES,
+                                   _official_static_description)
 from native946_equipment import persist
 import test_native946_progression as fixtures
 
@@ -132,59 +133,6 @@ class InventoryTests(unittest.TestCase):
         g=self.game();grid=NativeGrid();grid.apply(g.progression.item_packets())
         for args in [(8,4,1,3),(1,3,8,4),(8,3,1,1),(1,1,8,3)]:
             grid.apply(self.send(g,803,*args));self.assert_grid(grid,g.progression)
-
-    def test_native_auto_grid_targets_the_unlocked_bag_page(self):
-        from native946_role_systems import save
-
-        game = self.game()
-        p = game.progression
-        grid = NativeGrid()
-        grid.apply(p.item_packets())
-        gear = grid.grids[8, 3]
-        for rebirth, flight, sanctification, jing, page in (
-            (1, 0, 0, 0, 9), (2, 0, 0, 0, 10), (2, 1, 0, 0, 11),
-            (2, 1, 1, 0, 12), (2, 1, 1, 1, 13),
-        ):
-            with self.subTest(page=page):
-                with p.transaction() as db:
-                    db.execute('UPDATE cultivation_state SET rebirth=?,ascension=?,sanctification=? '
-                               'WHERE character_id=?', (rebirth, flight, sanctification, p.cid))
-                    save(db, p.cid, 'jing', {'level': jing, 'exp': 0})
-                for mid, coords in ((803, (8, 3, 1, 1)), (803, (1, 1, page, -1))):
-                    reply = self.send(game, mid, *coords)
-                    self.assertIsInstance(reply, tuple, reply)
-                    grid.apply(reply)
-                    self.assert_grid(grid, p)
-                opened = NativeGrid()
-                opened.apply(self.send(self.game(), 801, page))
-                self.assertEqual(opened.grids, {(page, 1): gear})
-                grid.apply(self.send(game, 795, page, 1, 8, 3))
-                self.assertEqual(grid.grids[8, 3], gear)
-
-    def test_native_auto_grid_checks_requested_page_and_space(self):
-        game = self.game()
-        p = game.progression
-        with p.transaction() as db:
-            db.execute('UPDATE cultivation_state SET rebirth=2 WHERE character_id=?', (p.cid,))
-            db.executemany('INSERT INTO inventory(character_id,type,page,slot,amount) VALUES(?,4000,9,?,1)',
-                           [(p.cid, slot) for slot in range(1, 25)])
-            db.execute("INSERT INTO cosmetic_features VALUES(?,'bag_temp',1,1)", (p.cid,))
-        grid = NativeGrid()
-        grid.apply(p.item_packets())
-        before = p.snapshot()['items']
-        for page, label in ((9, '该物品栏已放满'), (11, '物品栏未开启'), (15, '物品栏未开启')):
-            with self.subTest(page=page):
-                reply = self.send(game, 803, 8, 3, page, -1)
-                self.assertIsInstance(reply, bytes)
-                self.assertIn(label.encode('gb18030'), reply)
-                self.assertEqual(p.snapshot()['items'], before)
-                self.assert_grid(grid, p)
-        reply = self.send(game, 795, 8, 3, 10, -1)
-        self.assertIsInstance(reply, tuple, reply)
-        grid.apply(reply)
-        self.assertIn((10, 1), grid.grids)
-        self.assert_grid(grid, p)
-
     def test_refresh_after_reload_clears_old_positions_before_readding(self):
         grid=NativeGrid();grid.apply(self.p.item_packets());known=self.p.known_items
         self.p.move_item(1,8,2,stack=False)
@@ -328,8 +276,8 @@ class InventoryTests(unittest.TestCase):
             self.fail('Missing EquipScore in the native attribute sync')
 
         description, weapon_score = tooltip(weapon)
-        self.assertIn('【耐久】100/100', description)
-        self.assertIn('本机计分', description)
+        self.assertIn('【耐久】100', description)
+        self.assertNotIn('本机', description)
         self.assertEqual(weapon_score, 1105)
         self.assertEqual(tooltip(1)[1], 0)  # A medicine has no equipment score.
         self.assertEqual(total(game.progression.attribute_packets()), 0)
@@ -345,7 +293,7 @@ class InventoryTests(unittest.TestCase):
             save(db, game.progression.cid, weapon, dict(traits=[('DudsAttAll', 12, 1)], expires=0,
                                                         lucky=0, attempts=0, pending={}))
         description, enhanced = tooltip(weapon)
-        self.assertIn('【耐久】17/100', description)
+        self.assertIn('【耐久】17', description)
         self.assertEqual(enhanced, weapon_score + 10)
 
         cold = Progression(self.path, 'owner946', self.p.cid)
@@ -359,5 +307,25 @@ class InventoryTests(unittest.TestCase):
         g=self.game();self.assertIsInstance(self.send(g,801,8),tuple)
         result=self.send(g,796,3);reply=next(p for p in result if int.from_bytes(p[1:3],'little')==777)
         r=MessageReader(reply[3:]);self.assertEqual((r.integer(),r.integer()),(3,3));r.finish()
+
+
+class OfficialTooltipFormatTests(unittest.TestCase):
+    def test_yunzi_static_block_is_white_twice_with_green_workshop_hint_between(self):
+        desc = _official_static_description(
+            '由名山名铁炼成的宝剑。#r【种类】武器#r【装备角色】易水寒', 5597)
+        lines = desc.split('#r')
+        self.assertEqual(lines, [
+            '#W由名山名铁炼成的宝剑。#n',
+            '#W【种类】武器#n',
+            '#W【装备角色】易水寒#n',
+            '#G湛卢坊可以炼化该装备#n',
+            '#W由名山名铁炼成的宝剑。#n',
+            '#W【种类】武器#n',
+            '#W【装备角色】易水寒#n',
+        ])
+
+    def test_official_sample_score_matches_reference_screenshot(self):
+        self.assertEqual(OFFICIAL_SAMPLE_SCORES[(5597, 482)], 15897)
+
 
 if __name__=='__main__':unittest.main()

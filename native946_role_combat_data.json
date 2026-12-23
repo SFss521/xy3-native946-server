@@ -16259,6 +16259,15 @@
       "ico": 0,
       "level": -1,
       "des": ""
+    },
+    "4281": {
+      "name": "幌金绳",
+      "des": "太上老君的法宝，可让多个对手动弹不得，只能束手待毙。",
+      "war_des": "太上老君的法宝，可让多个对手动弹不得，只能束手待毙。",
+      "intro": "太上老君的法宝，可让多个对手动弹不得，只能束手待毙。",
+      "ico": 4281,
+      "level": -1,
+      "skill_item_type": 0
     }
   },
   "profiles": {
@@ -18262,6 +18271,230 @@
       "level": 1,
       "mana": 12,
       "desc": "以自身创造一个魔影，魔影会跟随召唤者行动，进行物理攻击、释放门派技能；该魔影生命值为本体的#G%0.2f％#n（可通过魔影韧性加强）,行动效率为本体的#G%0.2f％#n（可通过魔影神力加强）。技能使用后需#Y3#n回合后可再次使用。"
+    },
+    "4276": {
+      "name": "冥炎撼森罗",
+      "family": "fire",
+      "race": 0,
+      "group": true,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4276,
+      "icon": 211,
+      "level": 1,
+      "mana": 20,
+      "target_count": 3,
+      "desc": "九幽阴风，可在伤害之余削弱对混乱、封印、昏睡和毒术的抵抗。"
+    },
+    "4278": {
+      "name": "两仪生死",
+      "family": "shock",
+      "race": 0,
+      "group": false,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4278,
+      "icon": 201,
+      "level": 1,
+      "mana": 26,
+      "desc": "使气血和法力同时受损，并有可能使敌人陷入混乱，甚至一击致死。"
+    },
+    "4284": {
+      "name": "情是何物",
+      "family": "wind",
+      "race": 0,
+      "group": true,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4284,
+      "icon": 87,
+      "level": 1,
+      "mana": 18,
+      "target_count": 3,
+      "desc": "情花仙子善用风法，进击时让敌人陷入情网，丧失攻击的能力。"
+    },
+    "4269": {
+      "name": "南海真离火",
+      "family": "fire",
+      "race": 0,
+      "group": true,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4269,
+      "icon": 214,
+      "level": 1,
+      "mana": 20,
+      "target_count": 3,
+      "desc": "普陀仙家慈航之火，连续三次灼烧敌人，净化邪祟。"
+    },
+    "4270": {
+      "name": "佛心幻浮屠",
+      "family": "fire",
+      "race": 0,
+      "group": false,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4270,
+      "icon": 473,
+      "level": 1,
+      "mana": 24,
+      "target_count": 1,
+      "desc": "以佛家真火重创敌人，并有机会封印经脉，让敌人无法施展法术。"
+    },
+    "4272": {
+      "name": "两仪化三灾",
+      "family": "wind",
+      "race": 0,
+      "group": true,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4272,
+      "icon": 331,
+      "level": 1,
+      "mana": 20,
+      "target_count": 3,
+      "desc": "风、雷仙法双重攻击，化解三灾，净化俗世的邪念。"
+    },
+    "4274": {
+      "name": "雷霆天罚",
+      "family": "thunder",
+      "race": 0,
+      "group": false,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4274,
+      "icon": 221,
+      "level": 1,
+      "mana": 26,
+      "target_count": 1,
+      "desc": "无上雷霆法术，在带来重创同时，有机会使敌人无法回复气血。"
+    },
+    "4281": {
+      "name": "幌金绳",
+      "family": "physical",
+      "race": 0,
+      "group": true,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4281,
+      "icon": 4281,
+      "level": 1,
+      "mana": 22,
+      "target_count": 3,
+      "desc": "太上老君的法宝，可让多个对手动弹不得，只能束手待毙。"
+    },
+    "4282": {
+      "name": "炼魔剑气",
+      "family": "physical",
+      "race": 0,
+      "group": false,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4282,
+      "icon": 315,
+      "level": 1,
+      "mana": 24,
+      "target_count": 1,
+      "desc": "以剑气带来强力物理伤害的同时，使敌人陷入混乱。"
+    },
+    "4286": {
+      "name": "乱花迷人眼",
+      "family": "wind",
+      "race": 0,
+      "group": true,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4286,
+      "icon": 7,
+      "level": 1,
+      "mana": 18,
+      "target_count": 3,
+      "desc": "风生水起，伤敌之余，更能迷惑敌人心智。"
+    },
+    "4288": {
+      "name": "七情断肠",
+      "family": "shock",
+      "race": 0,
+      "group": false,
+      "tier": 6,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 4288,
+      "icon": 476,
+      "level": 1,
+      "mana": 30,
+      "target_count": 1,
+      "desc": "天雷、仙风、烈火夹击之下，敌人重创之后无力恢复气血。"
+    },
+    "446": {
+      "name": "普渡慈航",
+      "family": "heal",
+      "race": 0,
+      "group": true,
+      "tier": 5,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 446,
+      "icon": 446,
+      "level": 1,
+      "mana": 24,
+      "target_count": 3,
+      "desc": "普度众生，为队友回复气血。"
+    },
+    "143": {
+      "name": "无相玄珠",
+      "family": "guard_buff",
+      "race": 0,
+      "group": true,
+      "tier": 5,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 143,
+      "icon": 143,
+      "level": 1,
+      "mana": 22,
+      "target_count": 3,
+      "desc": "进入无相状态，持续为己方单位恢复气血。"
+    },
+    "146": {
+      "name": "蚩尤幡",
+      "family": "physical",
+      "race": 0,
+      "group": true,
+      "tier": 5,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 146,
+      "icon": 146,
+      "level": 1,
+      "mana": 26,
+      "target_count": 3,
+      "desc": "按敌方最大气血造成伤害并附加无法复活状态。"
+    },
+    "449": {
+      "name": "返命归元",
+      "family": "heal",
+      "race": 0,
+      "group": false,
+      "tier": 5,
+      "source": "school",
+      "anger": 0,
+      "cast_id": 449,
+      "icon": 449,
+      "level": 1,
+      "mana": 24,
+      "target_count": 1,
+      "desc": "为队友回复气血并复活阵亡队友。"
     }
   },
   "talents": {
@@ -19379,27 +19612,87 @@
       "damage_multiplier_per_mille": 1400,
       "damage_multiplier_source": "local:approved_947_tianjie_levels_19_20_damage_samples",
       "samples": [
-        {"level": 1, "damage": 160, "mana": 60},
-        {"level": 13, "damage": 381, "mana": 125},
-        {"level": 72, "damage": 1384, "mana": 420}
+        {
+          "level": 1,
+          "damage": 160,
+          "mana": 60
+        },
+        {
+          "level": 13,
+          "damage": 381,
+          "mana": 125
+        },
+        {
+          "level": 72,
+          "damage": 1384,
+          "mana": 420
+        }
       ]
     },
     "school_mana_samples": {
-      "6100": {"base": 73, "source": "local_baseline:947_panel_practice_1500"},
-      "6101": {"base": 86, "source": "local_baseline:947_panel_practice_2002_2003"},
-      "6102": {"base": 125, "interval": 68, "source": "local_fit:shared_tier3_base_and_947_samples_4009_4044"},
-      "6103": {"base": 220, "source": "local_baseline:947_panel_practice_1000"},
-      "6104": {"base": 375, "interval": 30, "source": "local_fit:947_panels_practice_0_and_3500"},
-      "6107": {"base": 60, "source": "local_baseline:947_panel_practice_0"},
-      "6108": {"base": 70, "source": "local_baseline:947_panel_practice_0"},
-      "6109": {"base": 125, "source": "local_baseline:947_panel_practice_0"},
-      "6110": {"base": 230, "interval": 50, "source": "local_fit:947_panels_practice_0_109_228_422"},
-      "6111": {"base": 435, "source": "local_baseline:947_panel_practice_987"},
-      "6128": {"base": 60, "source": "local_baseline:947_panel_practice_0"},
-      "6129": {"base": 70, "source": "local_baseline:947_panel_practice_0"},
-      "6130": {"base": 125, "source": "local_baseline:947_panel_practice_0"},
-      "6131": {"base": 230, "source": "local_baseline:947_panel_practice_0"},
-      "6132": {"base": 400, "source": "local_baseline:947_panel_practice_0"}
+      "6100": {
+        "base": 73,
+        "source": "local_baseline:947_panel_practice_1500"
+      },
+      "6101": {
+        "base": 86,
+        "source": "local_baseline:947_panel_practice_2002_2003"
+      },
+      "6102": {
+        "base": 125,
+        "interval": 68,
+        "source": "local_fit:shared_tier3_base_and_947_samples_4009_4044"
+      },
+      "6103": {
+        "base": 220,
+        "source": "local_baseline:947_panel_practice_1000"
+      },
+      "6104": {
+        "base": 375,
+        "interval": 30,
+        "source": "local_fit:947_panels_practice_0_and_3500"
+      },
+      "6107": {
+        "base": 60,
+        "source": "local_baseline:947_panel_practice_0"
+      },
+      "6108": {
+        "base": 70,
+        "source": "local_baseline:947_panel_practice_0"
+      },
+      "6109": {
+        "base": 125,
+        "source": "local_baseline:947_panel_practice_0"
+      },
+      "6110": {
+        "base": 230,
+        "interval": 50,
+        "source": "local_fit:947_panels_practice_0_109_228_422"
+      },
+      "6111": {
+        "base": 435,
+        "source": "local_baseline:947_panel_practice_987"
+      },
+      "6128": {
+        "base": 60,
+        "source": "local_baseline:947_panel_practice_0"
+      },
+      "6129": {
+        "base": 70,
+        "source": "local_baseline:947_panel_practice_0"
+      },
+      "6130": {
+        "base": 125,
+        "source": "local_baseline:947_panel_practice_0"
+      },
+      "6131": {
+        "base": 230,
+        "source": "local_baseline:947_panel_practice_0"
+      },
+      "6132": {
+        "base": 400,
+        "source": "local_baseline:947_panel_practice_0"
+      }
     },
     "disclosure": "技能名称、触发时机和效果类型来自946原生说明；未提供公式的概率、倍率和消耗使用以下本机平衡规则，不代表官服数值。",
     "talent_rate_per_grade": 10,

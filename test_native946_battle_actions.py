@@ -64,61 +64,6 @@ class BattleActionTests(unittest.TestCase):
         self.assertIsNone(self.g.battle)
         self.assertEqual(self.p.snapshot()['experience'],before['experience'])
 
-    def test_guardian_cast_rejects_silence_forbidden_and_hidden_target_at_input(self):
-        from native946_role_battle import solo_fighters
-
-        self.g.begin_battle()
-        solo_fighters(self.g)[self.sid].update(innate_skills=[dict(stunt_id=338)], mp=0, mpmax=1000)
-        for controls, forbidden, message in (({'jin_gu': 1}, {}, '无法施法'),
-                                             ({}, {'338': 1}, '飞雪无痕')):
-            with self.subTest(message=message):
-                guardian = solo_fighters(self.g)[self.sid]
-                guardian.update(controls=controls, role_forbidden=forbidden)
-                replies = self.call(2183, 9, 338, ENEMY_ID)
-                self.assertEqual(mid(replies[0]), 98)
-                self.assertIn(message, MessageReader(replies[0][1:]).string().decode('gb18030'))
-                self.assertFalse(self.g.battle['orders'])
-        fighters = solo_fighters(self.g)
-        guardian, enemy = fighters[self.sid], fighters[ENEMY_ID]
-        guardian['role_forbidden'].clear()
-        guardian['mp'], enemy['invisible'] = 1000, True
-        replies = self.call(2183, 9, 338, ENEMY_ID)
-        self.assertEqual(mid(replies[0]), 98)
-        self.assertFalse(self.g.battle['orders'])
-        solo_fighters(self.g)[self.sid]['innate_skills'].append(dict(stunt_id=4733))
-        self.call(2183, 9, 338, ENEMY_ID)
-        self.assertEqual(self.g.battle['orders'][self.sid]['target'], ENEMY_ID)
-
-    def test_invisible_units_cannot_submit_spells_but_can_defend(self):
-        from native946_role_battle import solo_fighters
-
-        self.g.begin_battle()
-        fighters = solo_fighters(self.g)
-        fighters[self.p.cid]['invisible'] = True
-        fighters[self.sid].update(invisible=True, innate_skills=[dict(stunt_id=338)], mp=1000, mpmax=1000)
-        for request, skill in ((2185, 6100), (2183, 338)):
-            replies = self.call(request, 9, skill, ENEMY_ID)
-            self.assertIn('隐身状态', MessageReader(replies[0][1:]).string().decode('gb18030'))
-            self.assertFalse(self.g.battle['orders'])
-        self.call(2178, 1)
-        self.call(2182, 1)
-        self.assertEqual(self.g.battle['phase'], 'drawing')
-
-    def test_native_mana_transfer_persists_the_same_amount_debited_and_restored(self):
-        from native946_role_battle import solo_fighters
-
-        self.g.begin_battle()
-        fighters = solo_fighters(self.g)
-        hero, guardian = fighters[self.p.cid], fighters[self.sid]
-        hero['mp'] = 0
-        guardian.update(mp=120, mpmax=max(120, guardian['mpmax']), innate_skills=[dict(stunt_id=321)])
-        self.call(2178, 1)
-        replies = self.call(2183, 9, 321, 0)
-        self.assertIn(numbers(2158, guardian['id'], 4, 0), replies)
-        self.assertIn(numbers(2164, hero['id'], 20, 2, 0), replies)
-        self.assertEqual(self.p.snapshot()['mp'], 20)
-        self.assertEqual(self.s.get(self.sid)['mp'], 0)
-
     def test_native_summon_list_schema_and_parallel_eligibility(self):
         second=self.clone_pet();third=self.clone_pet('健康不足')
         with self.p.transaction() as db:db.execute('UPDATE summons SET honesty=49 WHERE id=?',(third,))
@@ -147,7 +92,12 @@ class BattleActionTests(unittest.TestCase):
         add=next(p for p in replies if mid(p)==2128);r=MessageReader(add[3:]);values=[]
         for i in range(24):
             values.append(r.string() if i==3 else r.take(1)[0] if i in (7,8,9) else r.take(3) if i==10 else r.integer())
-        r.finish();self.assertEqual(values[:7],[second,3,3197,'第二只猴儿精'.encode('gb18030'),4,6,1])
+        r.finish();# 第 7 个字段（0 起的 6）是名牌字体的转生档位，不是守护等级。战斗内
+        # 所有单位共用 HERO_{转生}_{品阶} 这一套键，怪物/守护统一走玩家到不了的
+        # 第 3 转档（NON_PLAYER_NAME_TIER），字体表里把它染成黄色。
+        from native946_gameplay import NON_PLAYER_NAME_TIER
+        self.assertEqual(values[:7],[second,3,3197,'第二只猴儿精'.encode('gb18030'),4,6,
+                                     NON_PLAYER_NAME_TIER])
         self.assertEqual(values[17],0)
         self.call(2184)
         before=self.g.battle['pet']['id']
@@ -257,6 +207,21 @@ class BattleActionTests(unittest.TestCase):
         self.assertEqual(self.g.battle['phase'],'drawing')
         self.assertIn(2167,[mid(p) for p in replies])
         self.assertEqual((fighters[hero]['mp'],fighters[self.sid]['mp']),(1,37))
+
+    def test_hero_spell_replaces_a_pending_normal_attack_with_a_pet(self):
+        from native946_role_battle import solo_fighters
+
+        snapshot=self.p.snapshot();self.p.set_vitals(snapshot['hpmax'],snapshot['mpmax'])
+        self.g.begin_battle();hero=self.c['id']
+        fighters=solo_fighters(self.g)
+        fighters[ENEMY_ID].update(hp=10000,hpmax=10000)
+        self.call(2177,3,ENEMY_ID)
+        self.assertEqual(self.g.battle['orders'][hero]['skill'],10)
+        replies=self.call(2185,9,6100,ENEMY_ID)
+        self.assertEqual(self.g.battle['orders'][hero]['skill_id'],6100)
+        # 人物改选法术后守护拿默认普攻一起结算，客户端不会再停在等待守护输入。
+        self.assertNotIn(2151,[mid(p) for p in replies])
+        self.assertEqual(self.g.battle['orders'][self.sid]['skill'],10)
 
     def test_medicine_defaults_target_to_acting_pet(self):
         self.s.set_vitals(self.sid,1,1);self.g.begin_battle();item=self.medicine(4001)

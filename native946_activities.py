@@ -28,10 +28,13 @@ CALLBACK=900100
 PAGE_SIZE=7
 MIJING_SHOP_EXCHANGE=3988
 MIJING_SHOP_OPEN=3989
+MIJING_SHOP_PANEL=3983  # c_summon_mijing_open_score_shop（线上号取注册表 +0x28，不是 +0x24 的 4843）
 OPEN_BOSS_RECORDS=2412
-REQUESTS={1448,1987,1988,1989,OPEN_BOSS_RECORDS,3705,3707,3742,MIJING_SHOP_EXCHANGE,MIJING_SHOP_OPEN}
+REQUESTS={1448,1987,1988,1989,OPEN_BOSS_RECORDS,3705,3707,3742,4452,4453,4454,4455,MIJING_SHOP_EXCHANGE,MIJING_SHOP_OPEN}
 LOTUS_ACTIVITY=11
 VISITOR_ACTIVITY=74
+LIANGYI_ACTIVITY=71
+TOWER_ACTIVITY=78
 FIELD_TRIAL_ACTIVITIES={
     4:'请至少3人组队到长安（627,31）找罗炎领取神器试炼，前往狮驼岭完成十场守卫试炼。',
     VISITOR_ACTIVITY:'至少3人组队，110级起找长安苍穹月领取。按任务指引逐关对话或战斗，最后找化身苍穹月领奖。',
@@ -40,6 +43,9 @@ RECORDS[LOTUS_ACTIVITY]=dict(RECORDS[LOTUS_ACTIVITY],implementation='npc_quest:l
 DEMON_CHALLENGE=82
 SUMMON_MIJING=98
 REINCARNATION_TOWER=111
+# 这三条在服务端已有完整玩法，只是原版日历没有 reference_kind，
+# 早先被当成「待接通」。放行后活动目录不再加后缀。
+NATIVE_READY=(LIANGYI_ACTIVITY,TOWER_ACTIVITY,REINCARNATION_TOWER,99,92,93,108)
 ACTIVITY_TIMEZONE=timezone(timedelta(hours=8))
 DEMON_BOSSES=RULES['demon_bosses']
 DEMON_RECORD_IDS={str(row['record_id']):row['record_id'] for row in DEMON_BOSSES}
@@ -59,6 +65,12 @@ for _row in RECORDS.values():
         NPC_RECORDS.setdefault(_key,[]).append(_row['id'])
         if _npc['npc'] in _entry_ids:
             NPC_ENTRY_RECORDS.setdefault(_key,[]).append(_row['id'])
+
+
+def activity_ready(row):
+    """这条活动在服务端是否已有可玩流程（决定目录是否标「待接通」）。"""
+    return bool(row['reference_kind']) or row['name']=='任务链' \
+        or row['id'] in (73,81,*FIELD_TRIAL_ACTIVITIES,*NATIVE_READY)
 
 
 def notice(text):return text_notice(text)
@@ -160,19 +172,20 @@ def rule_pages(row):
                 text+=('#r' if text else '')+paragraph
             if text:pages.append(text)
     if name=='宝象国降妖':
-        pages.append('原版资料差异：任务提示表仅列周一；本活动专用说明列周一、周四20:00-22:00。两处原文均保留，当前尚未开放活动领取。')
+        pages.append('原版资料差异：任务提示表仅列周一；本活动专用说明列周一、周四20:00-22:00。两处原文均保留，实际以专用说明的周一、周四为准。')
         for first in (0,5):
             lines=[]
             for stage in special['StageRewardConfig'][first:first+5]:
                 rewards=[RULES['item_metadata'].get(str(v[0]),{}).get('name',str(v[0]))+'×'+str(v[1]) for v in stage['Reward']]
                 lines.append(str(stage['RoundRequire'])+'轮：'+'、'.join(rewards))
-            pages.append('原版固定阶段奖励：#r'+'#r'.join(lines)+'#r完成有效活动轮次后才可领取；完整活动流程尚未接通。')
+            pages.append('原版固定阶段奖励：#r'+'#r'.join(lines)+'#r完成对应轮次后找宝象国国师「查看奖励」领取，每档每次活动一次。')
     if name=='九重幻境':
         lines=[]
         for stage in special['ScoreConfig']:
             rewards=[RULES['item_metadata'].get(str(v[0]),{}).get('name',str(v[0]))+'×'+str(v[1]) for v in stage['Reward']]
             lines.append(str(stage['Score'])+'积分：'+'、'.join(rewards))
-        pages.append('原版积分奖励：#r'+'#r'.join(lines)+'#r完整活动流程尚未接通，当前没有可领取的有效活动积分。')
+        pages.append('原版积分奖励：#r'+'#r'.join(lines)+'#r击败每层首领累计积分，活动当日23:55前找涂山宁宁「领取积分奖励」；'
+                     '排行奖励在活动结束后按累计积分结算。')
     if name=='轮回炼狱':
         pages.append(f"每日开放时段：{base['BeginTime'].strip()}–{base['EndTime'].strip()}。"
                      f"#r每层{base['LevelMonsterCount']}关，通关一层后可选择是否增加负面词条。")
@@ -276,16 +289,35 @@ class Activities:
             return True,self.mijing_score_shop()
         if mid==3705:
             index=reader.integer();reader.finish()
-            if not 1<=index<=len(RULES['special']['宝象国降妖']['StageRewardConfig']):
-                raise ValueError('阶段奖励编号无效。')
-            return True,notice('尚未完成宝象国降妖有效轮次，不能领取阶段奖励。完整活动流程尚未接通。')
+            from native946_baoxiang import claim_stage
+            return True,claim_stage(self.g,index)
         reader.finish()
         if mid==OPEN_BOSS_RECORDS:
             # 946 c_open_taskrank opens the original panel and populates its victory badges.
             return True,packet(2410,[('array','number')],[sorted(demon_victories(self.p))])
         if mid==1448:return True,self.today()
-        if mid==3742:return True,self.baoxiang_rewards()
-        if mid==3707:return True,notice('尚无宝象国降妖有效排名，不能领取排名奖励。完整活动流程尚未接通。')
+        if mid==3742:
+            from native946_baoxiang import rewards_panel
+            return True,rewards_panel(self.g)
+        if mid==3707:
+            from native946_baoxiang import claim_rank
+            return True,claim_rank(self.g)
+        if mid==4454:
+            reader.finish()
+            from native946_jiuchong import score_panel
+            return True,score_panel(self.g)
+        if mid==4453:
+            index=reader.integer();reader.finish()
+            from native946_jiuchong import claim_score
+            return True,claim_score(self.g,index)
+        if mid==4455:
+            page=reader.integer();reader.finish()
+            from native946_jiuchong import ranks_panel
+            return True,ranks_panel(self.g,page)
+        if mid==4452:
+            reader.finish()
+            from native946_jiuchong import claim_rank
+            return True,claim_rank(self.g)
         if mid==1987:
             # Weekly rotation is already drawn by the original client. This
             # server has no additional dated festival event to announce.
@@ -356,9 +388,8 @@ class Activities:
             ids=set(NPC_RECORDS.get((self.g.character['map_id'],nid),()))
             rows=[r for r in RECORDS.values() if r['id'] in ids]
         elif section=='supported':
-            added=(LOTUS_ACTIVITY,*FIELD_TRIAL_ACTIVITIES)
-            rows=[r for r in RECORDS.values() if r['id'] not in added and
-                  (r['reference_kind'] or r['name']=='任务链' or r['id'] in (73,81))]
+            added=(LOTUS_ACTIVITY,*FIELD_TRIAL_ACTIVITIES,*NATIVE_READY)
+            rows=[r for r in RECORDS.values() if r['id'] not in added and activity_ready(r)]
             rows.extend(RECORDS[rid] for rid in added)
         elif section=='daily':rows=[r for r in RECORDS.values() if r['weekday']==10]
         elif section=='weekly':rows=[r for r in RECORDS.values() if r['weekday']!=10]
@@ -366,7 +397,7 @@ class Activities:
         else:raise ValueError('活动目录分类无效。')
         if type(page) is not int or not 0<=page<max(1,(len(rows)+PAGE_SIZE-1)//PAGE_SIZE):
             raise ValueError('活动目录页码无效。')
-        choices=[(r['name']+('' if r['reference_kind'] or r['name']=='任务链' or r['id'] in (73,81,*FIELD_TRIAL_ACTIVITIES) else '（待接通）'),dict(op='detail',id=r['id']))
+        choices=[(r['name']+('' if activity_ready(r) else '（待接通）'),dict(op='detail',id=r['id']))
                  for r in rows[page*PAGE_SIZE:(page+1)*PAGE_SIZE]]
         if page:choices.append(('上一页',dict(op='list',section=section,page=page-1)))
         if (page+1)*PAGE_SIZE<len(rows):choices.append(('下一页',dict(op='list',section=section,page=page+1)))
@@ -407,6 +438,18 @@ class Activities:
             text+='#r普通藏宝图（6020）已接入。50级可到长安第一楼找陈小知领强盗任务，获得宝图后右键查看地点。'
         elif rid==81:
             text+='#r每整点刷新星宿，保留15分钟。可前往傲来国1级地劣星，或查阅各地图其他星宿。编队参考阿飞，属性及奖池为本机规则。'
+        elif rid==LIANGYI_ACTIVITY:
+            text=row['name']+'#r单人，80级起，到长安（509,266）找清玄童子进入。'
+            text+='#r每天 8 次高额经验奖励，每周首次通关各关另有巨额经验。'
+            text+='#r共 13 关，阵容与首通进度可在「内容工作台 → 两仪幻境」页改。'
+        elif rid==TOWER_ACTIVITY:
+            text=row['name']+'#r打开守护属性面板，点「万妖塔」进入挑战。'
+            text+='#r每日 60 次高额人物奖励，守护经验不设上限。'
+            text+='#r关卡、词条与积分宝箱在「内容工作台 → 万妖塔 · 轮回炼狱」页可改。'
+        elif rid==REINCARNATION_TOWER:
+            text=row['name']+'#r五人组队，飞升 140 级起，到魔西天（33,113）找魔影进入。'
+            text+='#r每月 1 日 0:05 至当月最后一日 23:00 开放；每层 5 关，通关一层可选择增加负面词条。'
+            text+='#r积分宝箱每赛季每档一次，排行前 50 名可在魔影处领奖。'
         elif rid==39:
             text+='#r#r可由守洞老猴进入水帘洞，和各层传送人对话往返灵泉洞、云霄径及翠石峰。四层均可通过暗雷胜利提升师门法术熟练度，组队胜利可获得额外经验。'
         elif rid in FIELD_TRIAL_ACTIVITIES:
@@ -422,6 +465,8 @@ class Activities:
                  if catalog.event_npc_is_open(n['scene'], n['npc'])]
         if targets and not choices:
             text += '#r当前活动 NPC 未开放。'
+        if rid==TOWER_ACTIVITY:
+            text += '#r入口在守护属性面板，不在地图上，不需要寻路。'
         if current_dungeon is not None:
             choices.append(('副本专用说明与奖励展示',dict(op='dungeon_detail',dungeon=current_dungeon['Index'])))
         if rid==73:choices.append(('前往陈小知处领取普通藏宝图任务',dict(op='treasure_giver')))
@@ -539,11 +584,18 @@ class Activities:
     def mijing_score_shop(self):
         if self.g.battle:
             raise ValueError('请先结束当前战斗。')
-        # 3983 forwards score and the two unpacked purchase tables to the native
-        # mall. The client supplies names, costs and order from ScoreShopConfig.
+        # c_summon_mijing_open_score_shop(3983) 的客户端处理（58405905 proto[9]）：
+        #   local a=unserialize(p1); local b=unserialize(p2)
+        #   PANEL_MGR:get_panel('dlg_summon_mijing_mall'):update_data(a,b,p3); show()
+        # 面板脚本 2794296105 proto[1] 的形参是
+        #   update_data(self, month_data, total_data, score)
+        # 商品清单由面板自己从 BaseConfig.ScoreShopConfig 读，不走这个包，
+        # 所以 p1/p2 只放「本月已兑 / 累计已兑」两张表，积分放 p3。
+        # 兑换尚未接通（服务端没有 910064 积分账本），两张表如实给空。
         return (self.g.close_npc_dialogue(),
-                packet(3983,['number','string','string'],[0,'{}','{}']),
-                notice('玄天幻境积分商店预览。挑战积分与兑换待接通。'))
+                packet(MIJING_SHOP_PANEL,['string','string','number'],
+                       ['{}','{}',0]),
+                )
 
     def rules(self,rid,page=0,nid=CALLBACK,guide=False):
         row=RECORDS.get(rid)

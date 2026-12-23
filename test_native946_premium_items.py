@@ -375,18 +375,20 @@ class PremiumItemTests(unittest.TestCase):
             pet = battle.current_pet(cid)
             pet['mp'] = pet['mpmax'] - 19
         replies = (self.send(self.a, 2178, 2), self.service.drain(self.b))
-        for game, previous, used, reply in zip((self.a, self.b), before, (False, True), replies):
+        # 储备优先：战斗结束先用储备食品补满战损，治疗只补剩余缺口。
+        # 两人储备都足以覆盖战损，所以都被扣减，且都不产生治疗费用。
+        for game, previous, reply in zip((self.a, self.b), before, replies):
             self.assertIsNone(game.battle)
             self.assert_full(game)
             self.assertIn(2146, [mid(p) for p in reply])
-            expected = packet(685, ['buff_info'] * 2, [{'Hp': 20000 - 17 * used, 'Mp': 0},
-                                                       {'Hp': 0, 'Mp': 20000 - 19 * used}])
+            expected = packet(685, ['buff_info'] * 2, [{'Hp': 20000 - 17, 'Mp': 0},
+                                                       {'Hp': 0, 'Mp': 20000 - 19}])
             self.assertIn(expected, reply)
             self.send(game, 2184)
             self.assertIn(expected, game.sync_progression())
             after = game.progression.snapshot()
             self.assertEqual(after['experience'], previous['experience'])
-            self.assertEqual(after['gold'], previous['gold'] - (0 if used else 3))
+            self.assertEqual(after['gold'], previous['gold'])
 
     def test_auto_medical_insufficient_funds_does_not_roll_back_battle(self):
         self.use(self.a, 70491)

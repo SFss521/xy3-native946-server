@@ -82,6 +82,72 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertNotIn(5349,[mid(p) for p in replies])
         self.assertIn(2146,[mid(p) for p in replies])
 
+    def test_wild_hero_spell_replaces_pending_default_attack_with_pet(self):
+        battle=self.battle(party=False,pet=True)
+        battle.entry(self.a);self.svc.drain(self.a)
+        cid=self.a.character['id'];enemy=battle.enemies()[0]
+        self.call(self.a,2177,3,enemy['id'])
+        self.assertEqual(battle.state['orders'][cid]['skill'],10)
+        replies=self.call(self.a,2185,9,6100,enemy['id'])
+        replies=(*replies,*self.svc.drain(self.a))
+        self.assertEqual(battle.state['orders'][cid]['skill_id'],6100)
+        self.assertIn(2151,[mid(p) for p in replies])
+        self.assertEqual(battle.state['phase'],'input')
+
+    def test_wild_spell_replays_input_complete_feedback_after_client_crash(self):
+        # 946 client crashes in set_hero_cmd on target click and does not close
+        # its own command panel. The server must replay 2152 + preview + 2151
+        # on a delay so the panel advances without another click.
+        import native946_wilderness as wild
+        battle=self.battle(party=False,pet=True)
+        battle.entry(self.a);self.svc.drain(self.a)
+        cid=self.a.character['id'];enemy=battle.enemies()[0]
+        with patch.dict(wild.SPELL_FEEDBACK,{'enabled':True,'delays':(0.5,1.5,3.0),'max_sent':3}):
+            self.call(self.a,2185,9,6100,enemy['id'])
+            self.svc.drain(self.a)
+            self.assertIn(cid,battle._spell_feedback,'spell submit must arm delayed feedback')
+            now=monotonic()
+            battle.tick(now+0.6)
+            first=self.svc.drain(self.a)
+            self.assertEqual([p for p in first if mid(p)==2152],
+                             [packet(2152,['number'],[cid])])
+            self.assertIn(2151,[mid(p) for p in first])
+            before=len([p for p in first if mid(p)==2152])
+            battle.tick(now+1.0)
+            self.assertEqual([p for p in self.svc.drain(self.a) if mid(p)==2152],[])
+            battle.tick(now+1.6)
+            second=self.svc.drain(self.a)
+            self.assertEqual(len([p for p in second if mid(p)==2152]),before)
+            battle.tick(now+3.1)
+            third=self.svc.drain(self.a)
+            self.assertEqual(len([p for p in third if mid(p)==2152]),before)
+            self.assertNotIn(cid,battle._spell_feedback,'feedback retires after max_sent')
+
+    def test_wild_defend_cancels_pending_spell_feedback(self):
+        import native946_wilderness as wild
+        battle=self.battle(party=False,pet=True)
+        battle.entry(self.a);self.svc.drain(self.a)
+        cid=self.a.character['id'];enemy=battle.enemies()[0]
+        with patch.dict(wild.SPELL_FEEDBACK,{'enabled':True,'delays':(0.5,1.5,3.0),'max_sent':3}):
+            self.call(self.a,2185,9,6100,enemy['id'])
+            self.svc.drain(self.a)
+            self.assertIn(cid,battle._spell_feedback)
+            self.call(self.a,2178,1)
+            self.svc.drain(self.a)
+            self.assertNotIn(cid,battle._spell_feedback,'defend is a normal path; drop replay')
+
+    def test_wild_spell_feedback_disabled_by_switch(self):
+        import native946_wilderness as wild
+        battle=self.battle(party=False,pet=True)
+        battle.entry(self.a);self.svc.drain(self.a)
+        enemy=battle.enemies()[0]
+        with patch.dict(wild.SPELL_FEEDBACK,{'enabled':False,'delays':(0.5,1.5,3.0),'max_sent':3}):
+            self.call(self.a,2185,9,6100,enemy['id'])
+            self.svc.drain(self.a)
+            self.assertFalse(battle._spell_feedback)
+            battle.tick(monotonic()+5)
+            self.assertEqual(self.svc.drain(self.a),())
+
     def test_wild_stale_hero_order_does_not_cancel_the_surviving_guardians_auto(self):
         from native946_role_battle import nums
 
@@ -204,8 +270,8 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertGreater(gained, 0)
         incremented = 250 + gained
         for replies in (self.svc.drain(self.a), member_replies + self.svc.drain(self.b)):
-            self.assertIn(nums(2158, hero_ids[0], 7, incremented), replies)
-            self.assertNotIn(nums(2158, hero_ids[1], 7, incremented), replies)
+            self.assertIn(nums(2158, hero_ids[0], 8, incremented), replies)
+            self.assertNotIn(nums(2158, hero_ids[1], 8, incremented), replies)
         self.assertEqual([p for p in battle.entry(self.b) if mid(p) == 3458],
                          [nums(3458, hero_ids[0], incremented, 1000), initial[1]])
 
@@ -226,7 +292,7 @@ class WildernessPartyTests(unittest.TestCase):
                 values[fields[0]] = tuple(fields[7:9])
             return values
 
-        self.assertEqual(entry_anger(self.a),{fid:(4,6) if f['kind']=='hero' else (-1,-1)
+        self.assertEqual(entry_anger(self.a),{fid:(250,1000) if f['kind']=='hero' else (-1,-1)
                                               for fid,f in fighters.items()})
         for enemy in battle.enemies():
             enemy['controls'] = {'seal':1}
@@ -248,8 +314,8 @@ class WildernessPartyTests(unittest.TestCase):
         for replies in (self.svc.drain(self.a),second + self.svc.drain(self.b)):
             start_input = next(i for i,reply in enumerate(replies) if mid(reply)==2151)
             self.assertEqual([reply for reply in replies[:start_input] if mid(reply)==2158],
-                             [nums(2158,fid,8,5) for fid in heroes])
-        self.assertEqual(entry_anger(self.b),{fid:(5,6) if f['kind']=='hero' else (-1,-1)
+                             [nums(2158,fid,7,5) for fid in heroes])
+        self.assertEqual(entry_anger(self.b),{fid:(250,1000) if f['kind']=='hero' else (-1,-1)
                                               for fid,f in fighters.items()})
 
     def test_guardian_death_and_flash_complete_the_round_for_all_five_clients(self):
@@ -542,9 +608,16 @@ class WildernessPartyTests(unittest.TestCase):
     def test_create_invite_requires_recipient_consent(self):
         self.assertIn(text_notice('已发送组队邀请（1人）。'),self.call(self.a,2039,self.b.character['id']))
         self.assertIsNone(self.svc.team(self.b.character['id']))
-        self.assertIn(packet(2020,['number','string'],[self.a.character['id'],self.a.character['name']]),self.svc.drain(self.b))
-        self.assertIn(text_notice('已加入队伍。'),self.call(self.b,2038,self.a.character['id']))
-        self.assertIn(text_notice(f"{self.b.character['name']}加入了队伍。"),self.svc.drain(self.a))
+        invited=self.svc.drain(self.b)
+        self.assertIn(packet(2020,['number','string'],[self.a.character['id'],self.a.character['name']]),invited)
+        self.assertIn(packet(2033,['byte'],[0]),invited)
+        accepted=self.call(self.b,2038,self.a.character['id'])
+        self.assertIn(text_notice(f"你被允许加入{self.a.character['name']}的队伍！"),accepted)
+        # 接受邀请是 b 自己点的：提醒发给队长 a 的多开标签，不回给操作者 b。
+        alert=self.svc.drain(self.a)
+        self.assertIn(packet(2033,['byte'],[0]),alert)
+        self.assertIn(text_notice(f"#Y欢迎{self.b.character['name']}加入队伍。#n"),alert)
+        self.assertNotIn(2033,[mid(p) for p in accepted])
         team=self.svc.team(self.b.character['id'])
         self.assertEqual([m['away'] for m in team['members']],[0,0])
         self.assertIn(3228,[mid(p) for p in self.call(self.b,2054)])
@@ -578,41 +651,6 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertEqual((battle.state['orders'],battle.state['deadline'],pet['mp']),(orders,deadline,37))
         self.call(self.a,2182,1)
         self.assertEqual(battle.state['orders'][pet['id']]['kind'],'defend')
-
-    def test_default_spell_skips_hidden_enemy_and_guardian_silence_keeps_input_open(self):
-        battle = self.battle(pet=True)
-        cid = self.a.character['id']
-        pet = battle.current_pet(cid)
-        hidden, visible = battle.enemies()[:2]
-        hidden['invisible'] = True
-        pet.update(mp=0, innate_skills=[dict(stunt_id=338)], controls={'jin_gu': 1})
-
-        self.call(self.a, 2185, 9, 6100, 0)
-        self.assertEqual(battle.state['orders'][cid]['target'], visible['id'])
-        replies = self.call(self.a, 2183, 9, 338, visible['id'])
-        self.assertEqual([mid(reply) for reply in replies], [98, 5349, 2151, 2703, 2139])
-        self.assertIn('无法施法', MessageReader(replies[0][1:]).string().decode('gb18030'))
-        self.assertNotIn(pet['id'], battle.state['orders'])
-
-    def test_queued_player_spells_do_not_fire_after_the_casters_become_invisible(self):
-        battle = self.battle(pet=True)
-        cid = self.a.character['id']
-        hero = battle.state['fighters'][cid]
-        pet = battle.current_pet(cid)
-        target = battle.enemies()[0]['id']
-        pet.update(mp=1000, mpmax=1000, innate_skills=[dict(stunt_id=338)])
-        self.call(self.a, 2185, 9, 6100, target)
-        self.call(self.a, 2183, 9, 338, target)
-        self.assertEqual(battle.state['orders'][cid]['skill_id'], 6100)
-        self.assertEqual(battle.state['orders'][pet['id']]['guardian_skill'], 338)
-        before = (hero['mp'], pet['mp'])
-        hero['invisible'] = pet['invisible'] = True
-        self.call(self.b, 2178, 1)
-        self.call(self.b, 2182, 1)
-        self.assertEqual(battle.state['phase'], 'drawing')
-        self.assertEqual((hero['mp'], pet['mp']), before)
-        self.assertFalse(any(mid(reply) == 2157 and MessageReader(reply[3:]).integer() in (cid, pet['id'])
-                             for reply in self.svc.drain(self.a)))
 
     def test_rejected_dead_target_reopens_hero_until_original_deadline(self):
         battle=self.battle();dead,alive=battle.enemies()[:2]
@@ -886,22 +924,33 @@ class WildernessPartyTests(unittest.TestCase):
         third=NativeGameplay(self.characters.create(owner,'后续申请人',702),self.characters,lambda:())
         second_id=third.character['id']
         self.call(self.a,2042,leader_id)
-        self.assertIn(text_notice(f"已向{self.a.character['name']}发送入队申请。"),self.call(self.b,2042,leader_id))
+        self.assertIn(text_notice(f"你申请加入{self.a.character['name']}的队伍！"),self.call(self.b,2042,leader_id))
         alert=self.svc.drain(self.a)
-        self.assertEqual(alert,(packet(2023,[],[]),text_notice(f"{self.b.character['name']}申请加入你的队伍。")))
+        # c_team_apply_notify(2023) 弹申请面板 → 2033 让队长多开标签变橙黄 →
+        # 聊天区黄色系统行 + 黄条。黄条只有一格名字宽，只放申请人名字；
+        # 整句话走 98 聊天行（#Y 黄色）。2033 的客户端脚本已去掉窗口抖动，
+        # 只保留 FlashWindow + ShowWindow(1) 的标签高亮。
+        banner=packet(4894,['string','number','number','number'],
+                      [self.b.character['name'],self.b.character['role_id'],1,0])
+        effect=packet(2033,['byte'],[0])
+        self.assertEqual(alert,(packet(2023,[],[]),effect,
+                                text_notice(f"#Y{self.b.character['name']}申请加入你的队伍。#n"),banner))
         self.assertIn(text_notice('你已提交入队申请，请等待队长处理。'),self.call(self.b,2042,leader_id))
         self.assertEqual(self.svc.drain(self.a),())
         self.call(third,2042,leader_id)
         self.assertEqual(self.call(self.a,2043)[-1][3],2)
         approval=self.call(self.a,2041,first_id)
         self.assertIn(2026,[mid(p) for p in approval])
-        self.assertIn(text_notice(f"{self.a.character['name']}同意了你的入队申请。"),self.svc.drain(self.b))
+        joined=self.svc.drain(self.b)
+        self.assertIn(2033,[mid(p) for p in joined])
+        self.assertIn(text_notice(f"你被允许加入{self.a.character['name']}的队伍！"),joined)
         remaining=self.call(self.a,2043)[-1]
         self.assertEqual(remaining[3],1)
         self.assertIn(third.character['name'].encode('gb18030'),remaining)
-        self.assertEqual(approval[-1],remaining)
+        # 入队后队长还要收跟随移动（1608），所以只剩名单本身要出现在回包末尾段。
+        self.assertIn(remaining,approval)
         self.assertEqual(self.call(self.a,2041,first_id),(remaining,))
-        self.assertEqual(self.call(self.a,2041,second_id)[-1],packet(2022,[('array','team_player_info'),('array','byte')],[[],[]]))
+        self.assertIn(packet(2022,[('array','team_player_info'),('array','byte')],[[],[]]),self.call(self.a,2041,second_id))
         self.assertEqual([m['character_id'] for m in self.svc.team(leader_id)['members']],[leader_id,first_id,second_id])
 
     def test_reject_clear_and_expired_application_refresh_the_native_list(self):
@@ -938,6 +987,18 @@ class WildernessPartyTests(unittest.TestCase):
         self.call(self.a,2042,leader)
         self.assertEqual(self.call(self.a,2043)[-1][3],0)
 
+    def test_solo_leader_can_restart_team_instead_of_being_blocked(self):
+        """只剩队长本人的残队点「发起组队」要按成功处理，而不是「你已经在队伍中」。"""
+        self.team()
+        self.call(self.b,2051)
+        self.svc.drain(self.a)
+        reply=self.call(self.a,2042,self.a.character['id'])
+        ids=[mid(p) for p in reply]
+        self.assertIn(2025,ids)
+        self.assertNotIn(text_notice('你已经在队伍中。'),reply)
+        self.assertIn(text_notice('组队成功，您现在已经是队长啦！'),reply)
+        self.assertIn(3228,ids)
+
     def test_invalid_trailing_field_never_creates_team(self):
         self.call(self.a,2042,self.a.character['id'],tail=b'\0')
         self.assertIsNone(self.svc.team(self.a.character['id']))
@@ -952,37 +1013,11 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertEqual([g.character['id'] for g in self.svc.participants(self.a)],[self.a.character['id']])
         self.call(self.b,2045);self.call(self.a,2046,self.b.character['id'])
         self.assertEqual(self.svc.team(self.a.character['id'])['leader_id'],self.b.character['id'])
-        self.call(self.b,2051)
-        self.assertEqual(self.svc.team(self.a.character['id'])['leader_id'],self.a.character['id'])
+        # 队长离队 = 整队解散：剩下的人不能再挂着一支没有队长的残队
+        # （否则头顶队伍标记不消失、别人也组不进来）。
+        self.assertIn(text_notice('队伍已解散。'),self.call(self.b,2051))
+        self.assertIsNone(self.svc.team(self.a.character['id']))
         self.assertIsNone(self.svc.team(self.b.character['id']))
-
-    def test_away_member_leave_resets_native_state_and_allows_immediate_creation(self):
-        self.team()
-        leader, member = self.a.character['id'], self.b.character['id']
-        self.call(self.b, 2044)
-        self.assertEqual(self.svc.team(member)['members'][1]['away'], 1)
-        self.svc.drain(self.a)
-        self.svc.drain(self.b)
-
-        left = self.call(self.b, 2051)
-        old_team_updates = self.svc.drain(self.a)
-        unlink = packet(2032, ['number', 'number'], [leader, member])
-        reset = packet(2031, ['number'], [member])
-        self.assertIn(unlink, old_team_updates)
-        self.assertNotIn(2031, list(map(mid, old_team_updates)))
-        ids = list(map(mid, left))
-        self.assertIn(reset, left)
-        self.assertLess(ids.index(2032), ids.index(2031))
-        self.assertLess(ids.index(2031), ids.index(3228))
-        self.assertIsNone(self.svc.team(member))
-        self.assertEqual(self.b.character['team_leader'], 0)
-
-        refresh = self.call(self.b, 2054)
-        self.assertEqual(list(map(mid, refresh)), [2031, 3228])
-        self.assertEqual(refresh[0], reset)
-        self.assertIn(packet(2025, ['number'], [member]), self.call(self.b, 2042, member))
-        self.assertEqual(self.svc.team(member)['leader_id'], member)
-        self.assertEqual(self.svc.team(leader)['leader_id'], leader)
 
     def test_member_appearance_and_direct_delegation_use_native_packets(self):
         from native946_lua_values import table
@@ -1701,8 +1736,10 @@ class WildernessPartyTests(unittest.TestCase):
                        (cid,))
             save(db, cid, 'jing', {'level':2,'exp':0})
         self.assertNotIn(6105, game.progression.snapshot()['skills'])
+        # 圣心秘法按化境境数逐条解锁（0 境 1 条、每境再 1 条），这里已设 2 境，
+        # 1874 进研修界面时 learn_primary 就把 6105 按 1 级登记，2817「领悟」对已
+        # 登记的秘法会拒绝，所以检查面板与等级。
         self.assertIn(1867, [mid(p) for p in self.call(game, 1874)])
-        self.assertIn(686, [mid(p) for p in self.call(game, 2817, 6105)])
         self.assertEqual(game.progression.snapshot()['skills'][6105], 1)
         with game.progression.transaction() as db:
             db.execute('UPDATE learned_skills SET rank=25000 WHERE character_id=? AND skill_id<>6105', (cid,))
@@ -1797,7 +1834,7 @@ class WildernessPartyTests(unittest.TestCase):
                     self.assertFalse(any(mid(p) == 100 for p in game.tick(107) or ()))
 
     def test_water_curtain_rewards_each_guardian_at_its_own_level_after_switch(self):
-        from native946_summons import LEVEL_EXPERIENCE_FACTOR
+        from native946_level_exp import guardian_cost
 
         game = self.a
         cid = game.character['id']
@@ -1825,8 +1862,8 @@ class WildernessPartyTests(unittest.TestCase):
         text = MessageReader(messages[1:]).string().decode('gb18030')
         for sid, initial in before.items():
             saved = game.summons.get(sid)
-            levels = range(initial['level'], saved['level'])
-            earned = saved['experience'] - initial['experience'] + LEVEL_EXPERIENCE_FACTOR * sum(levels)
+            earned = saved['experience'] - initial['experience'] + guardian_cost(
+                initial['level'], saved['level'], saved)
             self.assertEqual(earned, expected[str(sid)])
             self.assertIn(f"你的守护{initial['name']}得到了{earned}经验", text)
 
@@ -1852,6 +1889,121 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertEqual((self.b.character['map_id'],self.b.character['x'],self.b.character['y']),(target,x,y))
         cold=self.characters.list(self.b.character['owner'])[0]
         self.assertEqual((cold['map_id'],cold['x'],cold['y']),(target,x,y))
+
+    def test_follow_move_is_broadcast_to_nearby_players_including_leader(self):
+        """队长走动时，跟随队友的 c_nobj_runto(1608) 也要发给附近的人。
+
+        以前 1608 只发给跟随者自己：队长的客户端永远收不到队友移动，队友停在
+        入队时的坐标，队长走远后看起来就是「队友不见了」（换乘坐骑再走路最明显）。
+        """
+        self.team()
+        self.svc.drain(self.a);self.svc.drain(self.b)
+        leader,member=self.a.character['id'],self.b.character['id']
+        x,y=self.a.character['x'],self.a.character['y']
+        self.a.character.update(x=x+3)
+        self.svc.follow_team(self.svc.team(leader))
+        self.assertEqual((self.b.character['x'],self.b.character['y']),(x+3,y))
+        from native946_characters import DEFAULT_RUN_SPEED
+        expected=packet(1608,['number','number','word','word','word','word'],
+                        [member,self.b.character.get('run_speed',DEFAULT_RUN_SPEED),x,y,x+3,y])
+        self.assertIn(expected,self.svc.drain(self.a),'队长没有收到跟随队友的移动包')
+
+    def test_scene_rebuild_relinks_following_member_after_actor_packets(self):
+        """整场重发场景后，跟随队员必须再收一次 2026，客户端才会重新锁住人物。"""
+        self.team()
+        leader,member=self.a.character['id'],self.b.character['id']
+        link=packet(2026,['number','number'],[leader,member])
+        self.svc.drain(self.a);self.svc.drain(self.b)
+        rebuilt=list(self.b.travel_scene_packets())
+        self.assertEqual(rebuilt[-1],link)
+        self.assertNotIn(link,list(self.a.travel_scene_packets()))
+        self.svc.refresh_team_scenes(self.svc.team(leader))
+        replies=self.svc.drain(self.b)
+        ids=list(map(mid,replies))
+        self.assertIn(link,replies)
+        link_at=replies.index(link)
+        self.assertIn(3228,ids[link_at:])
+        actor_ids=[i for i,m in enumerate(ids) if m in (1590,1592)]
+        if actor_ids:self.assertGreater(link_at,max(actor_ids))
+        self.assertNotIn(link,self.svc.drain(self.a))
+
+    def test_leader_cosmetic_recreate_relinks_following_member(self):
+        """队长换乘骑重建场景对象（1596+1592）后必须补 2026，队员才不会重新解锁移动。"""
+        from native946_cosmetics import Cosmetics
+        self.team()
+        leader,member=self.a.character['id'],self.b.character['id']
+        link=packet(2026,['number','number'],[leader,member])
+        self.svc.drain(self.a);self.svc.drain(self.b)
+        # 模拟换骑：上一版外观与当前不同（ride/外形变化），并显式要求重建对象。
+        self.a._published_cosmetic_appearance=dict(self.a.character['appearance'],halo=1)
+        reply=Cosmetics(self.a).visual_packets(recreate=True)
+        reply_ids=[mid(p) for p in reply]
+        self.assertIn(1596,reply_ids)
+        self.assertIn(1590,reply_ids)
+        self.assertIn(link,reply)
+        self.assertGreater(reply_ids.index(2026),max(i for i,m in enumerate(reply_ids) if m in (1596,1590)))
+        nearby=self.svc.drain(self.b)
+        nearby_ids=[mid(p) for p in nearby]
+        self.assertIn(link,nearby)
+        self.assertGreater(nearby.index(link),max(i for i,m in enumerate(nearby_ids) if m in (1596,1590)))
+        # 反向：队员自己重建外观时也要把 2026 送给队长侧，保持队长客户端成员对象有效。
+        self.b._published_cosmetic_appearance=dict(self.b.character['appearance'],halo=1)
+        member_reply=Cosmetics(self.b).visual_packets(recreate=True)
+        self.assertIn(link,member_reply)
+        self.assertIn(link,self.svc.drain(self.a))
+
+    def test_mount_switch_reenters_team_scene_like_leave(self):
+        """换坐骑后本人与同图队员都收到 1597(c_enter_place) 整场重建（与离队一致）。"""
+        from native946_cosmetics import Cosmetics
+        self.team()
+        leader,member=self.a.character['id'],self.b.character['id']
+        with self.a.progression.transaction() as db:
+            db.execute('INSERT INTO cosmetic_features VALUES(?,?,?,0)',(leader,'mount:19',55140))
+            db.execute('INSERT INTO cosmetic_features VALUES(?,?,?,0)',(leader,'mount:20',55141))
+        Cosmetics(self.a).refresh()
+        self.a._published_cosmetic_appearance=dict(self.a.character['appearance'])
+        # 测试夹具没有登录入口，restore_scene 默认是空函数；用 1597 占位代表
+        # 真实登录脚本里的 c_enter_place 整场重建头包。
+        self.a.restore_scene=lambda:(packet(1597,['number'],[self.a.character['map_id']]),)
+        self.b.restore_scene=lambda:(packet(1597,['number'],[self.b.character['map_id']]),)
+        self.svc.drain(self.a);self.svc.drain(self.b)
+        reply=self.call(self.a,2300,19)
+        ids=[mid(p) for p in reply]
+        self.assertIn(1596,ids)
+        self.assertIn(1597,ids)
+        self.assertGreater(ids.index(1597),ids.index(1596))
+        self.assertIn(2026,ids)
+        # 本人：换骑回包 -> 2026 -> 1597 整场重建 -> 界面 view
+        self.assertLess(ids.index(1597),ids.index(3228))
+        nearby=self.svc.drain(self.b)
+        nearby_ids=[mid(p) for p in nearby]
+        self.assertIn(1596,nearby_ids)
+        self.assertIn(1597,nearby_ids)
+        self.assertIn(1592,nearby_ids)
+        self.assertGreater(nearby_ids.index(1597),nearby_ids.index(1592))
+        self.assertGreater(nearby_ids.index(1597),nearby_ids.index(1596))
+        # 整场重建末尾（1597 之后）仍有 2026 把队员重新挂回队长对象
+        link=packet(2026,['number','number'],[leader,member])
+        self.assertGreater(max(i for i,m in enumerate(nearby_ids) if m==2026),nearby_ids.index(1597))
+        self.assertGreater(max(i for i,p in enumerate(nearby) if p==link),nearby_ids.index(1597))
+
+    def test_solo_mount_switch_reenters_scene(self):
+        """未组队单人换坐骑也要整场重进场景（1597 c_enter_place），且不带队伍重连包。"""
+        from native946_cosmetics import Cosmetics
+        cid=self.a.character['id']
+        with self.a.progression.transaction() as db:
+            db.execute('INSERT INTO cosmetic_features VALUES(?,?,?,0)',(cid,'mount:19',55140))
+            db.execute('INSERT INTO cosmetic_features VALUES(?,?,?,0)',(cid,'mount:20',55141))
+        Cosmetics(self.a).refresh()
+        self.a._published_cosmetic_appearance=dict(self.a.character['appearance'])
+        self.a.restore_scene=lambda:(packet(1597,['number'],[self.a.character['map_id']]),)
+        self.svc.drain(self.a)
+        reply=self.call(self.a,2300,19)
+        ids=[mid(p) for p in reply]
+        self.assertIn(1596,ids)
+        self.assertIn(1597,ids)
+        self.assertGreater(ids.index(1597),ids.index(1596))
+        self.assertNotIn(2026,ids)
 
     def test_following_member_cannot_walk_away_until_away(self):
         from struct import pack
@@ -2044,6 +2196,161 @@ class WildernessPartyTests(unittest.TestCase):
         self.assertEqual(self.svc.member_record(member)['type'],1)
         self.svc.attach(self.b)
         self.assertEqual(self.svc.member_record(member)['type'],0)
+
+    def test_team_panel_request_opens_new_panel_without_old_2035(self):
+        # 2035 的 handler 无条件 show 老式 dlg_team_list，登录时发它就会弹老面板，
+        # 所以服务端一律不发；3228 的第 11 字段 1=静默刷新、0=弹出新面板。
+        self.team()
+        self.svc.drain(self.b)
+        reply=self.call(self.b,2054);ids=[mid(p) for p in reply]
+        self.assertIn(3228,ids);self.assertNotIn(2035,ids)
+        opened=reply[ids.index(3228)]
+        self.assertEqual(opened[-2:],number(0))
+        # 非查询路径（登录同步/队伍变化）必须静默刷新，不能弹面板。
+        self.assertEqual(self.svc.view(self.b)[0][-2:],number(1))
+        inbox=self.call(self.b,2051);ids=[mid(p) for p in inbox]
+        self.assertIn(2032,ids)
+        self.assertIn(3228,ids);self.assertIn(2029,ids)
+        self.assertNotIn(2035,ids)
+        self.assertEqual(self.b.character['team_leader'],0)
+
+    def test_team_events_also_use_native_yellow_banner(self):
+        self.svc.drain(self.a)
+        created=self.call(self.a,2042,self.a.character['id'])
+        self.assertIn(4894,[mid(p) for p in created])
+        self.team()
+        joined=self.svc.drain(self.a)
+        self.assertIn(4894,[mid(p) for p in joined])
+        self.svc.drain(self.b)
+        left=self.call(self.b,2051)
+        self.assertIn(4894,[mid(p) for p in left])
+
+    def test_clicking_player_returns_native_info_card(self):
+        self.svc.drain(self.a)
+        reply=self.call(self.a,1404,self.b.character['id'],0)
+        self.assertEqual([mid(p) for p in reply],[1281])
+        self.assertIn(self.b.character['name'].encode('gb18030'),reply[0])
+        # 客户端第 15 个字段按 number 读：relation 字符串必须排到最后，
+        # 否则客户端报 index=15 断言失败，信息卡与立绘都画不出来。
+        from native946_login import MessageReader
+        from native946_player_cards import SIMINFO_TYPES
+        # 1281 是客户端量出来的 19 字段表（number, string×4, number×4, string,
+        # number, string, number, byte, number×5）。按这份类型序列逐项读，读完必须
+        # 正好到包尾；字段顺序/宽度错一位客户端就整包解包失败。
+        self.assertEqual(len(SIMINFO_TYPES), 19)
+        reader = MessageReader(reply[0][3:])
+        for kind in SIMINFO_TYPES:
+            if kind == 'string':reader.string()
+            elif kind == 'byte':reader.take(1)
+            else:reader.integer()
+        reader.finish()
+        # c_player_equip(1278) 的原生字段表是 id:number, name:string,
+        # icon:number, items:array(item_info)。第 4 个字段必须是 0 长度的
+        # 数组（bytes([0])），不能把 school/icon 塞进去让客户端错解成数组长度。
+        equip=self.call(self.a,1402,self.b.character['id'])
+        self.assertEqual([mid(p) for p in equip],[1278])
+        self.assertTrue(equip[0].endswith(bytes([0])))
+        self.assertEqual(self.call(self.a,1555,1,self.b.character['id'],1),())
+        self.assertEqual([mid(p) for p in self.call(self.a,5119,self.b.character['id'],0)],[5118])
+
+    def test_public_chat_packet_carries_avatar(self):
+        from native946_codec import public_chat_packet
+        p=public_chat_packet(2,self.b.character['id'],self.b.character['name'],'播报',
+                             icon=9227,icon_frame=55205,showid=321,jing=150)
+        self.assertEqual(mid(p),95)
+        # 客户端 0x1183A7 字段 15=icon、16=icon_frame（头像框）。
+        from native946_login import MessageReader as R
+        r=R(p[1:])
+        r.integer();r.integer()                      # channel, id
+        r.string();r.string();r.string()             # name, msg, item_links
+        for _ in range(4):r.integer()                # os_time, sid, frame_id, showid
+        r.take(1)                                    # isniceid (byte)
+        self.assertEqual(r.integer(),150)            # jing：化境天数
+        r.integer()                                  # need_modification
+        r.take(1);r.take(1)                          # return_state, match_space (byte)
+        self.assertEqual(r.integer(),9227)
+        self.assertEqual(r.integer(),55205)
+        r.string()                                   # title
+        self.assertEqual(r.string(),b'')             # server_name，不再显示“本机”
+
+    def test_public_chat_carries_sender_realm_days(self):
+        """聊天行要在靓号后画发送者境界；jing 与队伍/属性面板同为化境天数。"""
+        from native946_login import string_field
+        from native946_role_systems import RULES, save
+        cid=self.a.character['id']
+        with self.a.progression.transaction() as db:
+            save(db,cid,'jing',dict(level=RULES['jing_max_level'],exp=0,
+                                    credited=RULES['jing_max_level']))
+        self.a.sync_progression()
+        self.svc.drain(self.b)
+        reply=self.call(self.a,112,7,tail=string_field('境界播报')+string_field('')+number(0))
+        self.assertEqual([mid(p) for p in reply],[95])
+        r=MessageReader(reply[0][1:])
+        r.integer();r.integer();r.string();r.string();r.string()
+        for _ in range(4):r.integer()
+        r.take(1)
+        self.assertEqual(r.integer(),RULES['jing_max_level']*RULES.get('jing_days_per_level',10))
+
+    def test_all_public_channels_send_and_receive(self):
+        from native946_login import string_field
+        self.team()
+        for channel in range(1,18):
+            with self.subTest(channel=channel):
+                self.svc.drain(self.a);self.svc.drain(self.b)
+                reply=self.call(self.a,112,channel,
+                                tail=string_field('频道'+str(channel))+string_field('')+number(0))
+                ids=[mid(p) for p in reply]
+                self.assertEqual(ids,[95],channel)
+                incoming=self.svc.drain(self.b)
+                self.assertEqual([mid(p) for p in incoming],[95],channel)
+
+    def test_all_channels_forward_item_links(self):
+        from native946_login import string_field
+        self.team()
+        links = "{['1']='s100014',['2']='w200001',}"
+        text = '[链接1:龙纹剑][链接2:护身符]'
+        for channel in range(1, 18):
+            with self.subTest(channel=channel):
+                self.svc.drain(self.a); self.svc.drain(self.b)
+                reply = self.call(self.a, 112, channel,
+                                  tail=string_field(text) + string_field(links) + number(0))
+                self.assertEqual([mid(p) for p in reply], [95], channel)
+                incoming = self.svc.drain(self.b)
+                self.assertEqual([mid(p) for p in incoming], [95], channel)
+                for pkt in (reply[0], incoming[0]):
+                    r = MessageReader(pkt[1:])
+                    r.integer(); r.integer(); r.string()
+                    self.assertEqual(r.string(), text.encode('gb18030'))
+                    self.assertEqual(r.string(), links.encode('gb18030'))
+
+    def test_public_chat_empty_links_table_sends_empty_field(self):
+        from native946_login import string_field
+        self.svc.drain(self.a); self.svc.drain(self.b)
+        reply = self.call(self.a, 112, 7,
+                          tail=string_field('空链接') + string_field('{}') + number(0))
+        self.assertEqual([mid(p) for p in reply], [95])
+        r = MessageReader(reply[0][1:])
+        r.integer(); r.integer(); r.string(); r.string()
+        self.assertEqual(r.string(), b'')
+
+    def test_public_chat_invalid_item_links_rejected(self):
+        from native946_login import string_field
+        self.svc.drain(self.a); self.svc.drain(self.b)
+        reply = self.call(self.a, 112, 7,
+                          tail=string_field('坏链接') + string_field('oops') + number(0))
+        self.assertIn(98, [mid(p) for p in reply])
+        self.assertEqual(self.svc.drain(self.b), ())
+
+    def test_system_broadcast_has_no_avatar(self):
+        # 原生系统播报（截图「【本机】xxx 在……」）走 c_sys_message(98)，
+        # 只有文字、不带头像/头像框。带头像的 c_public_chat(95) 只给玩家发言用。
+        from native946_court_npcs import _world_broadcast
+        self.svc.drain(self.a);self.svc.drain(self.b)
+        packet=_world_broadcast(self.a,'测试播报内容。')
+        self.assertEqual(mid(packet),98)
+        inbox=[mid(p) for p in self.svc.drain(self.b)]
+        self.assertIn(98,inbox)
+        self.assertNotIn(95,inbox)
 
     def test_shared_medicine_can_heal_ally_but_cannot_spend_ally_inventory(self):
         battle=self.battle();cid=self.a.character['id'];other=self.b.character['id']

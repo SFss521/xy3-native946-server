@@ -139,11 +139,13 @@ class CultivationTests(unittest.TestCase):
         self.open(MENG_PO)
         self.assertFalse(any(isinstance(a, dict) and a.get('kind') == 'cultivation'
                              for a in self.game.dialog_actions))
-        for location, level, chapter, stage, halo, new_level, resistance in (
-            (MENG_PO, 100, '912101', (1, 0, 0), 0, 30, 30),
-            (MENG_PO, 120, '912201', (2, 0, 0), 0, 45, 46),
-            (LAO_JUN, 140, '111321', (2, 1, 0), 100, 120, 65),
-            (YU_RONG_WANG, 165, '222400', (2, 1, 1), 101, 165, 45),
+        # stage 是库里存的（转生, 飞升, 封圣），wire 是下发的档位：
+        # feng 按 0 普通 / 1 飞升 / 2 封圣 折算，所以飞升一步是 (2,1,1)、封圣一步是 (2,1,2)。
+        for location, level, chapter, stage, wire, halo, new_level, resistance in (
+            (MENG_PO, 100, '912101', (1, 0, 0), (1, 0, 0), 0, 30, 30),
+            (MENG_PO, 120, '912201', (2, 0, 0), (2, 0, 0), 0, 45, 46),
+            (LAO_JUN, 140, '111321', (2, 1, 0), (2, 1, 1), 100, 120, 65),
+            (YU_RONG_WANG, 165, '222400', (2, 1, 1), (2, 1, 2), 101, 165, 45),
         ):
             with self.subTest(chapter=chapter):
                 self.level(level)
@@ -169,11 +171,11 @@ class CultivationTests(unittest.TestCase):
                 self.assertEqual(reply[spawn - 1], packet(1604, ['number'], [self.cid]))
                 self.assertEqual(reply[spawn + 1], packet(1585, ['number', 'number'], [self.cid, self.cid]))
                 actor = find_actor(reply, self.cid)
-                self.assertEqual((actor['rei'], actor['fly'], actor['feng'], actor['halo']), (*stage, halo))
+                self.assertEqual((actor['rei'], actor['fly'], actor['feng'], actor['halo']), (*wire, halo))
                 received = self.game.party_service.drain(viewer)
                 self.assertEqual(received[0], packet(1604, ['number'], [self.cid]))
                 peer = find_actor(received, self.cid)
-                self.assertEqual((peer['rei'], peer['fly'], peer['feng'], peer['halo']), (*stage, halo))
+                self.assertEqual((peer['rei'], peer['fly'], peer['feng'], peer['halo']), (*wire, halo))
                 after = self.progress.snapshot()
                 self.assertEqual(self.stage(), stage)
                 self.assertEqual((after['level'], after['points']), (new_level, new_level * 4 + 80))
@@ -192,14 +194,14 @@ class CultivationTests(unittest.TestCase):
         login.username = 'npc_owner'
         self.addCleanup(lambda: LEASES.release_port(self.fixture.path,544))
         restored = find_actor(login.enter_world(self.cid), self.cid)
-        self.assertEqual((restored['rei'], restored['fly'], restored['feng'], restored['halo']), (2, 1, 1, 101))
+        self.assertEqual((restored['rei'], restored['fly'], restored['feng'], restored['halo']), (2, 1, 2, 101))
         self.assertEqual(find_actor(service.drain(viewer), self.cid), restored)
         reader = MessageReader(login.account_packets()[1][3:])
         rows = [read_record(reader, 'player_info') for _ in range(reader.take(1)[0])]
-        self.assertEqual((rows[0]['rei'], rows[0]['fly'], rows[0]['feng']), (2, 1, 1))
+        self.assertEqual((rows[0]['rei'], rows[0]['fly'], rows[0]['feng']), (2, 1, 2))
         rider = dict(login.current_character, appearance=dict(login.current_character['appearance'], mount_shape=2018))
         mounted = find_actor(scene_actor_packet(rider), self.cid, 'oci_rider')
-        self.assertEqual((mounted['rei'], mounted['fly'], mounted['feng'], mounted['rhalo']), (2, 1, 1, 101))
+        self.assertEqual((mounted['rei'], mounted['fly'], mounted['feng'], mounted['rhalo']), (2, 1, 2, 101))
         for value in login.gameplay.begin_battle():
             if not value.startswith(message_id(2147)):
                 continue
@@ -220,13 +222,15 @@ class CultivationTests(unittest.TestCase):
 
     def test_jing_upgrade_refreshes_scene_and_team_without_losing_speed(self):
         from native946_fashion_shop import FashionShop
+        from native946_level_exp import jing_step_cost
         from native946_mall_uses import MallUses
         from native946_premium_items import PILL_RUN_SPEED, SPEED_KEY
         from native946_role_systems import RULES, save
         from native946_storage import StorageBusy
 
         self.level(184)
-        cost = RULES['jing_upgrade_exp'] * 2
+        # 化境按天推进：老存档 level=1 折成 1境10天，升到 2境1天消耗第 11 天的经验。
+        cost = jing_step_cost(10)
         with self.progress.transaction() as db:
             db.execute('UPDATE cultivation_state SET rebirth=2,ascension=1,sanctification=1 '
                        'WHERE character_id=?', (self.cid,))
@@ -274,52 +278,239 @@ class CultivationTests(unittest.TestCase):
         reader.string()
         team = {row['id']: row for row in (read_record(reader, 'team_player_info')
                                           for _ in range(reader.take(1)[0]))}
-        self.assertEqual(team[self.cid]['jing'], 2)
+        # 场景里的 1604 用「境数」（上面 actor['jing']==2，客户端拿它选光效），
+        # 队伍面板 3228 用的是「化境天数」：客户端 get_jing_str 按天数折成「X境Y天」。
+        # 1境10天升一天后是 2境1天 = 11 天，与人物属性面板（2548 也发天数）一致。
+        self.assertEqual(team[self.cid]['jing'], 11)
         self.assertEqual(self.progress.snapshot()['experience'], 0)
         failed = self.fixture.login.receive(message_id(2551))
         self.assertTrue(failed.startswith(message_id(98)))
         self.assertEqual(service.drain(viewer), ())
         self.assertEqual(service.drain(distant), ())
 
-    def test_jing_panel_fields_and_unverified_actions_preserve_saved_points_and_items(self):
-        from native946_role_systems import RULES,give,save
+    def test_team_panel_carries_huajing_days_for_a_fifteen_level_character(self):
+        """队伍面板 3228 的 Jing 必须发「天数」，15 境 = 150 天 = 拾伍境拾天。
+
+        发境数（15）会被客户端 get_jing_str 当成 15 天，折成「壹境伍天」，
+        队伍界面和人物属性面板就一个「壹境伍天」一个「拾伍境拾天」对不上。
+        """
+        from native946_role_systems import RULES, save
 
         self.level(185)
         with self.progress.transaction() as db:
-            save(db,self.cid,'jing',dict(level=RULES['jing_max_level'],exp=0))
-            db.execute('UPDATE characters SET experience=1000000 WHERE id=?',(self.cid,))
+            db.execute('UPDATE cultivation_state SET rebirth=2,ascension=1,sanctification=1 '
+                       'WHERE character_id=?', (self.cid,))
+            save(db, self.cid, 'jing', dict(level=RULES['jing_max_level'], exp=0,
+                                            credited=RULES['jing_max_level']))
+        self.game.sync_progression()
+        row = self.fixture.characters.create('npc_owner', '队伍观测', 702)
+        viewer = NativeGameplay(row, self.fixture.characters, lambda: ())
+        service = self.game.party_service
+        self.fixture.login.receive(packet(2039, ['number'], [row['id']]))
+        viewer.receive(2038, MessageReader(number(self.cid)))
+        service.drain(self.game)
+        reply = viewer.receive(2054, MessageReader(b''))
+        panel = next(value for value in (reply if isinstance(reply, tuple) else (reply,))
+                     if value and value.startswith(message_id(3228)))
+        reader = MessageReader(panel[3:])
+        reader.integer()
+        reader.string()
+        team = {item['id']: item for item in (read_record(reader, 'team_player_info')
+                                             for _ in range(reader.take(1)[0]))}
+        days = RULES['jing_max_level'] * RULES.get('jing_days_per_level', 10)
+        self.assertEqual(team[self.cid]['jing'], days)
+        # 客户端 get_jing_str 把 150 天折成「拾伍境拾天」，与属性面板一致；
+        # 改回发境数（15）就会被折成「壹境伍天」。
+        self.assertEqual(days, 150)
+
+    def test_jing_panel_shows_stage_unlock_hints(self):
+        """2548 的 JingDesc/NextGradeDesc 两行绿字按境界里程碑递进。
+
+        实机截图：贰境陆天当前显示「圣心秘法可研修至12级」、下一境显示
+        「天机秘法可研修至220级」；叁境当前显示天机 220、下一境显示
+        「人物修炼开启化境（第四境）」。之前这两位写的是上限说明和空串。
+        """
+        from native946_role_systems import save
+
+        self.level(185)
+        for stage, current, following in (
+            (2, '圣心秘法可研修至12级', '天机秘法可研修至220级'),
+            (3, '天机秘法可研修至220级', '人物修炼开启化境（第四境）'),
+        ):
+            with self.progress.transaction() as db:
+                save(db, self.cid, 'jing', dict(level=stage, exp=0, credited=stage))
+            reply = self.fixture.login.receive(message_id(2549))
+            reader = MessageReader(next(p for p in packets(reply)
+                                        if p.startswith(message_id(2548)))[3:])
+            self.assertEqual(reader.integer(), stage * 10)
+            self.assertEqual(reader.string().decode('gb18030'), current)
+            self.assertEqual(reader.integer(), stage * 10 + 1)
+            self.assertEqual(reader.string().decode('gb18030'), following)
+
+    def test_jing_cap_matches_official_fifteen_levels(self):
+        from native946_level_exp import jing_step_cost
+        from native946_role_systems import RULES, save, state
+
+        self.level(185)
+        self.assertEqual((RULES['jing_max_level'], RULES['jing_point_per_level'],
+                          RULES['jing_resist_per_level']), (15, 100, 30))
+        with self.progress.transaction() as db:
+            db.execute('UPDATE cultivation_state SET rebirth=2,ascension=1,sanctification=1 '
+                       'WHERE character_id=?', (self.cid,))
+            db.execute('UPDATE characters SET experience=? WHERE id=?',
+                       (jing_step_cost(140), self.cid))
+            save(db, self.cid, 'jing', dict(level=14, exp=0, credited=14))
+        reply = self.fixture.login.receive(message_id(2551))
+        panel = next(value for value in packets(reply) if value.startswith(message_id(2548)))
+        reader = MessageReader(panel[3:])
+        # 14境10天升一天是 15境1天 = 141 天，境数到 15 即封顶。
+        self.assertEqual(reader.integer(), 141)
+        with self.progress.transaction() as db:
+            jing = state(db, self.cid, 'jing')
+            self.assertEqual((jing['level'], jing['days']), (15, 141))
+            # 化境改成按天发点：每天 8~10 点人物属性、1~3 点抗性，记在 attrs/resists 上。
+            self.assertEqual(jing['awarded'], 141)
+            total = sum(jing['attrs'].values())
+            self.assertGreaterEqual(total, 141 * 8)
+            self.assertLessEqual(total, 141 * 10)
+            earned = db.execute('SELECT earned_points FROM cultivation_state '
+                                'WHERE character_id=?', (self.cid,)).fetchone()[0]
+            # 化境抗性点都记成已获得点数，修炼面板的可分配抗性不会出现负数。
+            self.assertGreaterEqual(earned, sum(jing['resists'].values()))
+            db.execute('UPDATE characters SET experience=? WHERE id=?',
+                       (jing_step_cost(149), self.cid))
+            save(db, self.cid, 'jing', dict(level=15, days=150, exp=0, credited=15))
+        capped = self.fixture.login.receive(message_id(2551))
+        self.assertIn('化境已达最高境（15境10天）'.encode('gb18030'), capped)
+
+    def test_jing_legacy_save_tops_up_attribute_points(self):
+        # 老存档只记了境数、没有记账标记：进面板时按 8~10 点/天把化境属性补到四维，
+        # 同时把旧口径放在待分配池里的 100 点/境 收回来，避免同一份奖励发两遍。
+        from native946_role_systems import RULES, save, state
+
+        self.level(185)
+        with self.progress.transaction() as db:
+            db.execute('UPDATE cultivation_state SET earned_points=0, rebirth=2, ascension=1, '
+                       'sanctification=1 WHERE character_id=?', (self.cid,))
+            db.execute('DELETE FROM resistance_points WHERE character_id=?', (self.cid,))
+            db.execute('UPDATE progression SET points=? WHERE character_id=?',
+                       (5 * RULES['jing_point_per_level'], self.cid))
+            save(db, self.cid, 'jing', dict(level=5, exp=0, credited=5))
+        self.fixture.login.receive(message_id(2549))
+        with self.progress.transaction(write=False) as db:
+            jing = state(db, self.cid, 'jing')
+            pool = db.execute('SELECT points FROM progression WHERE character_id=?',
+                              (self.cid,)).fetchone()[0]
+        self.assertEqual(jing['awarded'], 50)
+        total = sum(jing['attrs'].values())
+        self.assertGreaterEqual(total, 50 * 8)
+        self.assertLessEqual(total, 50 * 10)
+        self.assertEqual(pool, 0, '旧口径的化境池点已按新口径重发，不再留在待分配池')
+
+    def test_jing_panel_fields_and_unverified_actions_preserve_saved_points_and_items(self):
+        from native946_role_systems import RULES, give, save
+
+        self.level(185)
+        with self.progress.transaction() as db:
+            save(db, self.cid, 'jing', dict(level=RULES['jing_max_level'], exp=0,
+                                            credited=RULES['jing_max_level']))
+            db.execute('UPDATE characters SET experience=1000000 WHERE id=?', (self.cid,))
             db.execute('UPDATE progression SET cor=201,mag=202,strength=203,speed=204 WHERE character_id=?',
                        (self.cid,))
             db.executemany('INSERT INTO resistance_points VALUES(?,?,?)',
-                           ((self.cid,'FaintPoint',2),(self.cid,'DefPoint',3)))
-            give(db,self.progress,46222)
-        before=self.progress.snapshot()
-        item=next(row['id'] for row in before['items'] if row['type']==46222)
-        reply=self.fixture.login.receive(message_id(2549))
-        reader=MessageReader(next(p for p in packets(reply) if p.startswith(message_id(2548)))[3:])
-        self.assertEqual(reader.integer(),RULES['jing_max_level'])
+                           ((self.cid, 'FaintPoint', 2), (self.cid, 'DefPoint', 3)))
+            give(db, self.progress, 46222)
+        before = self.progress.snapshot()
+        item = next(row['id'] for row in before['items'] if row['type'] == 46222)
+        reply = self.fixture.login.receive(message_id(2549))
+        reader = MessageReader(next(p for p in packets(reply) if p.startswith(message_id(2548)))[3:])
+        self.assertEqual(reader.integer(), RULES['jing_max_level'] * RULES.get('jing_days_per_level', 10))
         reader.string()
-        self.assertEqual(reader.integer(),0)
+        self.assertEqual(reader.integer(), 0)
         reader.string()
         reader.integer()
-        self.assertEqual(reader.integer(),0)
-        reader.string()
+        self.assertGreater(reader.integer(), 0)  # 已封顶也照实机发下一天的经验需求
+        attr_total = reader.string().decode('ascii')
         def pairs(count):
-            return {reader.string().decode('gb18030'):reader.integer() for _ in range(count)}
-        self.assertEqual(pairs(4),dict(Cor=201,Mag=202,Str=203,Spe=204))
-        reader.string()
-        resists=pairs(10)
-        self.assertEqual(resists['FaintPoint'],2)
-        self.assertEqual(resists['AbsorbPoint'],0)
-        self.assertNotIn('DefPoint',resists)
+            return {reader.string().decode('gb18030'): reader.integer() for _ in range(count)}
+        attrs = pairs(4)
+        resist_total = reader.string().decode('ascii')
+        resists = pairs(10)
         reader.finish()
-        for request in (packet(2550,['number'],[1]), packet(2550,['number'],[2]),
-                        message_id(2799),packet(807,['number','number'],[0,item])):
-            reply=self.fixture.login.receive(request)
-            msg_id=message_id(98)
-            notice=next(p for p in packets(reply) if p.startswith(msg_id))
-            self.assertIn('暂未开放',MessageReader(notice[len(msg_id):]).string().decode('gb18030'))
-            self.assertEqual(self.progress.snapshot(),before)
+        # 面板打开时会把老存档的化境点数补到四维上，之后两个入口都不该再动存档。
+        before = self.progress.snapshot()
+        # 总点数写成「已获得/上限」，前半=各行之和；上限=天数×每天最多发点数。
+        days = RULES['jing_max_level'] * RULES.get('jing_days_per_level', 10)
+        self.assertEqual(attr_total, '%d/%d' % (sum(attrs.values()), days * 10))
+        self.assertEqual(resist_total.split('/')[0], str(sum(resists.values())))
+        # 抗性行只发化境自己的十项，别处（DefPoint）不进面板。
+        self.assertEqual(resists['FaintPoint'], 2)
+        self.assertEqual(resists['AbsorbPoint'], 0)
+        self.assertNotIn('DefPoint', resists)
+        # 兑换入口仍未开放；直接使用道境无边只提示去面板重悟，两者都不动存档。
+        for request, expected in ((message_id(2799), '暂未开放'),
+                                  (packet(807, ['number', 'number'], [0, item]), '重悟')):
+            reply = self.fixture.login.receive(request)
+            msg_id = message_id(98)
+            notice = next(p for p in packets(reply) if p.startswith(msg_id))
+            self.assertIn(expected,
+                          MessageReader(notice[len(msg_id):]).string().decode('gb18030'))
+            self.assertEqual(self.progress.snapshot(), before)
+
+    def test_jing_reset_consumes_item_and_rerolls_only_huajing_points(self):
+        """2550：消耗1个道境无边重排化境属性/抗性，封圣 185 级前加的点不被重置。"""
+        from native946_role_systems import give, save, state
+
+        pre = dict(cor=1000, mag=900, strength=1100, speed=800)
+        attrs = dict(Cor=120, Mag=110, Str=130, Spe=90)
+        self.level(185)
+        with self.progress.transaction() as db:
+            save(db, self.cid, 'jing', dict(days=50, level=5, awarded=50, attrs=attrs,
+                                            resists={'FirePoint': 20, 'WaterPoint': 15}))
+            db.execute('UPDATE progression SET cor=?,mag=?,strength=?,speed=? WHERE character_id=?',
+                       (pre['cor'] + attrs['Cor'], pre['mag'] + attrs['Mag'],
+                        pre['strength'] + attrs['Str'], pre['speed'] + attrs['Spe'], self.cid))
+            db.executemany('INSERT INTO resistance_points VALUES(?,?,?)',
+                           ((self.cid, 'FirePoint', 20), (self.cid, 'WaterPoint', 15)))
+        # 没有道具时一点不扣、一件不少，只提示要消耗道境无边。
+        denied = self.fixture.login.receive(packet(2550, ['number'], [1]))
+        self.assertIn('道境无边'.encode('gb18030'), b''.join(packets(denied)))
+        with self.progress.transaction(write=False) as db:
+            row = db.execute('SELECT cor,mag,strength,speed FROM progression WHERE character_id=?',
+                             (self.cid,)).fetchone()
+        self.assertEqual(list(row), [pre['cor'] + attrs['Cor'], pre['mag'] + attrs['Mag'],
+                                     pre['strength'] + attrs['Str'], pre['speed'] + attrs['Spe']])
+        with self.progress.transaction() as db:
+            give(db, self.progress, 46222)
+        reply = self.fixture.login.receive(packet(2550, ['number'], [1]))
+        self.assertTrue(any(value.startswith(message_id(2548)) for value in packets(reply)))
+        with self.progress.transaction(write=False) as db:
+            jing = state(db, self.cid, 'jing')
+            row = db.execute('SELECT cor,mag,strength,speed FROM progression WHERE character_id=?',
+                             (self.cid,)).fetchone()
+        # 化境点数总数不变，封圣前加的点一分不少。
+        self.assertEqual(sum(jing['attrs'].values()), sum(attrs.values()))
+        self.assertEqual([int(row[key]) - pre[key] for key in ('cor', 'mag', 'strength', 'speed')],
+                         [jing['attrs'][key] for key in ('Cor', 'Mag', 'Str', 'Spe')])
+        for key in ('cor', 'mag', 'strength', 'speed'):
+            self.assertGreaterEqual(int(row[key]), pre[key])
+        with self.progress.transaction(write=False) as db:
+            left = db.execute('SELECT coalesce(sum(amount),0) FROM inventory '
+                              'WHERE character_id=? AND type=46222', (self.cid,)).fetchone()[0]
+        self.assertEqual(left, 0)
+        # 抗性重悟同样消耗一个道具，总数不变。
+        with self.progress.transaction() as db:
+            give(db, self.progress, 46222)
+            db.executemany('INSERT INTO resistance_points VALUES(?,?,?)',
+                           ((self.cid, 'SealPoint', 9),))
+        reply = self.fixture.login.receive(packet(2550, ['number'], [2]))
+        self.assertTrue(any(value.startswith(message_id(2548)) for value in packets(reply)))
+        with self.progress.transaction(write=False) as db:
+            jing = state(db, self.cid, 'jing')
+            total = db.execute('SELECT coalesce(sum(value),0) FROM resistance_points '
+                               'WHERE character_id=?', (self.cid,)).fetchone()[0]
+        self.assertEqual(sum(jing['resists'].values()), 35)
+        self.assertEqual(total, 35 + 9, '别的玩法落在抗性上的点不受重悟影响')
 
     def test_attach_exposes_saved_stage_before_first_self_scene(self):
         with self.progress.transaction() as db:
@@ -355,6 +546,69 @@ class CultivationTests(unittest.TestCase):
             db.execute('DELETE FROM inventory WHERE character_id=? AND type=55011', (self.cid,))
         Cosmetics(self.game).refresh()
         self.assertEqual(self.game.character['appearance']['halo'], 100)
+
+    def fighters(self, replies, mid_id):
+        """按 FIGHTER_TYPES 解码 24 字段的战斗单位包。"""
+        ident = message_id(mid_id)
+        out = []
+        for reply in packets(replies):
+            if not reply.startswith(ident):
+                continue
+            reader = MessageReader(reply[len(ident):])
+            values = []
+            for field in FIGHTER_TYPES:
+                if field == 'string':
+                    values.append(reader.string().decode('gb18030'))
+                elif field == 'byte':
+                    values.append(reader.take(1)[0])
+                elif isinstance(field, tuple):
+                    values.append([reader.take(1)[0] for _ in range(field[2])])
+                else:
+                    values.append(reader.integer())
+            reader.finish()
+            out.append(values)
+        return out
+
+    def test_battle_fighter_sends_stage_rank_and_monsters_fall_back_to_yellow(self):
+        # 客户端把第 7 个字段当转生档位、第 15~17 个字段当飞升/封圣/极境品阶，
+        # 一起拼 HERO_{档}_{品阶} 取名牌颜色。非玩家单位（怪物/守护）固定走
+        # NON_PLAYER_NAME_TIER（=3，HERO_3_0 在字体表里染黄），品阶保持 0，
+        # 避免跟玩家同档位一起变色。
+        self.level(185)
+        with self.progress.transaction() as db:
+            db.execute('UPDATE cultivation_state SET rebirth=2,ascension=1,sanctification=1 '
+                       'WHERE character_id=?', (self.cid,))
+        Cosmetics(self.game).refresh()
+        try:
+            entry = self.game.begin_battle()
+            fighters = self.fighters(entry, 2147)
+            hero = next(f for f in fighters if f[0] == self.cid)
+            self.assertEqual((hero[6], hero[14], hero[15]), (2, 1, 2))
+            self.assertEqual(hero[3], self.game.character['name'])
+            from native946_gameplay import NON_PLAYER_NAME_TIER
+            for enemy in (f for f in fighters if f[1] != 1):
+                self.assertEqual((enemy[6], enemy[14], enemy[15], enemy[16]),
+                                 (NON_PLAYER_NAME_TIER, 0, 0, 0))
+        finally:
+            self.game.finish_battle(False)
+
+    def test_sanctification_aura_yields_to_worn_halo(self):
+        # 封圣光环（101，player_effect/封圣.tcp）只是没有穿戴光环时的默认外观。
+        # 玩家换上的光环变必须能顶掉它，否则封圣角色换了光环看不到变化；
+        # 徽章由 rei/feng 品阶决定，与光环槽位无关。
+        self.level(185)
+        with self.progress.transaction() as db:
+            db.execute('UPDATE cultivation_state SET rebirth=2,ascension=1,sanctification=1 '
+                       'WHERE character_id=?', (self.cid,))
+            db.execute('INSERT INTO inventory(character_id,type,page,slot,amount) '
+                       'VALUES(?,55011,29,2,1)', (self.cid,))
+        Cosmetics(self.game).refresh()
+        visual = self.game.character['appearance']
+        self.assertEqual((visual['feng'], visual['halo']), (2, 2))
+        with self.progress.transaction() as db:
+            db.execute('DELETE FROM inventory WHERE character_id=? AND type=55011', (self.cid,))
+        Cosmetics(self.game).refresh()
+        self.assertEqual(self.game.character['appearance']['halo'], 101)
 
 
 if __name__ == '__main__':

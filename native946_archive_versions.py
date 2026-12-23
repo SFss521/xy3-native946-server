@@ -1,5 +1,8 @@
 """Verified 946 archive hashes shared by the service and local client staging."""
 
+from native946_battle_ui import GUARDED_SCRIPT_SHA256
+
+
 ORIGINAL_SHA256 = 'ed2238b4833ecdbb67c72298aef94ea118c3c79e7d8d7629125a686c96cd1b51'
 COLOR_PATCHED_SHA256 = '4ac2e5cb35dd25794d00b541bf92535d17a0fc53f0bd1e413bea558040792d81'
 DEFENCE_PATCHED_SHA256 = '8642968268d1962ff9e8ae63865e0f55718ffc78625bb997be5fca18317b1a69'
@@ -152,4 +155,4 @@ VERIFIED_SCRIPT_PATCHES = frozenset((COLOR_PATCHED_SHA256, DEFENCE_PATCHED_SHA25
                                      *GUARDIAN_REVEAL_PATCHES.values(), *GUARDIAN_LAYER_PATCHES.values(),
                                      *GUARDIAN_FOCUS_PATCHES.values(), *LOGIN_AD_MONITOR_PATCHES.values(),
                                      *MALL_DYE_TAB_PATCHES.values(), *BATTLE_INPUT_CLOCK_PATCHES.values(),
-                                     *SKILL6_PANEL_PATCHES.values(), *NOTICE_LAYOUT_PATCHES.values()))
+                                      *SKILL6_PANEL_PATCHES.values(), *NOTICE_LAYOUT_PATCHES.values(), GUARDED_SCRIPT_SHA256))

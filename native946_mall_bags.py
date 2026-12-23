@@ -30,7 +30,9 @@ def pages(db,cid,withdraw=False):
         count=1+rebirth
     result=list(range(8,8+min(6,max(1,count))))
     row=db.execute("SELECT expires FROM cosmetic_features WHERE character_id=? AND key='bag_temp'",(cid,)).fetchone()
-    if row and (withdraw or not row[0] or row[0]>time()):result.append(15)
+    # 15 是临时物品栏。摘星袋过期后不能再往里放，但格子里的东西必须还能取出来，
+    # 所以 withdraw 一律包含 15，否则旧存档里的物品会彻底卡死在这一页。
+    if withdraw or (row and (not row[0] or row[0]>time())):result.append(15)
     result.extend(range(16,16+_permanent_count(db,cid,'bag_item')))
     return tuple(result)
 
@@ -50,15 +52,7 @@ class Bags:
             values=[(46,status),(47,expiry),(79,_permanent_count(db,self.p.cid,'bag_item'))]
             if guardian_capacity:
                 values.append((85,summon_limit(db,self.p.cid)))
-        self.g.temporary_bag_expires_at = expiry if status == 1 else 0
         return tuple(packet(695,['number']*2,[attr,value]) for attr,value in values)+(packet(694,[],[]),)
-
-    def expire(self):
-        expiry = getattr(self.g, 'temporary_bag_expires_at', 0)
-        if expiry and expiry <= time():
-            return self.sync()
-        return ()
-
     def choose(self,item_id):
         self.g.dialog_actions=[dict(kind='mall_use',op='bag_expand',target=target,item_id=item_id) for target in (1,3)]
         return self.g.menu('请选择永久百纳袋的用途。每种最多扩充三次，确认成功后消耗一个百纳袋。',

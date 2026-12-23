@@ -10,6 +10,7 @@ if getattr(_mounts, 'REFERENCE_WIRE_VERSION', 0) < 7:
     reload(_mounts)
 from native946_mall_mounts import FIXED_DYES, REQUESTS as MOUNT_REQUESTS, WRITES as MOUNT_WRITES
 
+RIDER_SCENE_SWITCH = True  # 与 native946_cosmetics.RIDER_SCENE_SWITCH 保持一致
 DATA=json.loads(Path(__file__).with_name('native946_mall_uses_data.json').read_text('utf8'))
 from native946_premium_items import RULES as PREMIUM_RULES,PENDING as PREMIUM_PENDING
 from native946_child_halos import RULES as CHILD_HALO_RULES
@@ -40,6 +41,60 @@ for _kind, _rule in DATA['pending_rules'].items():
 REQUESTS={112,1496,2286,2289,2296,2300,2302,2312,2314,3309,3310,3474,3475,3476,3683,4475,4476,3969,3971,4041,4042,238,239,240,280,2597,2598,2599}|MOUNT_REQUESTS
 WRITES={112,2286,2289,2300,2312,2314,3309,3310,3474,3475,3476,4475,3971,4042,238,239,2597,2599}|MOUNT_WRITES
 MOUNT_ITEM_TYPES = {int(kind): rule['value'] for kind, rule in DATA['rules'].items() if rule['op'] == 'mount'}
+
+# 946 原生坐骑解锁链（来源：native946_story_data.json 坐骑剧情任务 fit_role + reward）。
+# role_id 末位 4 是后续新增的第四门派主角线（104/114、204/214、304/314），
+# 其一坐直接是汗血宝马；鬼族(race=7) 全系一坐也是汗血宝马。
+# 键为 (race, sex, new_school)，sex: 1 男 2 女。
+NATIVE_MOUNT_CHAINS = {
+    (1, 1, False): (1, 3, 4, 18),     # 人族男：马→五色神牛→飞剑→避水金睛兽
+    (1, 2, False): (1, 2, 4, 18),     # 人族女：马→九色鹿→飞剑→避水金睛兽
+    (1, 1, True): (11, 12, 13, 18),   # 人族新主角：汗血宝马→瑞象→山河社稷图→避水金睛兽
+    (1, 2, True): (11, 12, 13, 18),
+    (2, 1, False): (1, 9, 10, 18),    # 妖族男：马→醒狮→骷髅法船→避水金睛兽
+    (2, 2, False): (1, 8, 10, 18),    # 妖族女：马→白虎→骷髅法船→避水金睛兽
+    (2, 1, True): (11, 16, 17, 18),   # 妖族新主角：汗血宝马→狰狞→轩辕→避水金睛兽
+    (2, 2, True): (11, 16, 17, 18),
+    (3, 1, False): (1, 7, 5, 18),     # 仙族男：马→麒麟→玄武→避水金睛兽
+    (3, 2, False): (1, 6, 5, 18),     # 仙族女：马→仙鹤→玄武→避水金睛兽
+    (3, 1, True): (11, 14, 15, 18),   # 仙族新主角：汗血宝马→鲲→鹏→避水金睛兽
+    (3, 2, True): (11, 14, 15, 18),
+    (7, 1, False): (11, 22, 24, 18),  # 鬼族男：汗血宝马→醉不倒→比翼鸟→避水金睛兽
+    (7, 2, False): (11, 23, 24, 18),  # 鬼族女：汗血宝马→花辇→比翼鸟→避水金睛兽
+}
+
+
+def mount_chain(hero):
+    """返回角色原生剧情坐骑解锁链；未知种族/性别返回空元组。"""
+    if not hero:
+        return ()
+    try:
+        race = int(hero.get('race') or 0)
+        sex = int(hero.get('sex') or 0)
+        role = int(hero.get('role_id') or 0)
+    except (TypeError, ValueError):
+        return ()
+    if race == 7:
+        return NATIVE_MOUNT_CHAINS.get((race, sex, False), ())
+    new_school = role % 10 == 4
+    return (NATIVE_MOUNT_CHAINS.get((race, sex, new_school))
+            or NATIVE_MOUNT_CHAINS.get((race, sex, False), ()))
+
+
+def mount_sort_key(mount, chain=()):
+    """946 原生坐骑解锁顺序：角色自身剧情链（马→1转90→2转90→避水金睛兽）优先，
+    其余按 configs.wdf 的 index 档次 1..9 逐级排列，无档次（付费/活动）排最后，同级按编号。"""
+    row = DATA['mounts'][mount - 1] if 0 < mount <= len(DATA['mounts']) else {}
+    tier = row.get('index')
+    if mount in chain:
+        return (0, chain.index(mount), mount)
+    return (1, tier if tier is not None else 99, mount)
+
+
+def mount_order_key(hero):
+    chain = mount_chain(hero)
+    return lambda mount: mount_sort_key(mount, chain)
+
 
 def schema(db):
     from native946_chat_links import schema as chat_schema
@@ -208,13 +263,10 @@ class MallUses:
             names='、'.join(CATALOG['items'][str(k)]['name']+'×'+str(n) for k,n in rewards.items())
             return self.g.defer_packets(lambda:(*self.p.item_packets(),text_notice('本机等概率福袋：'+names)))
         consume(db,item)
-        expired_ride = False
         if op=='bundle':
             for kind,n in rule['rewards']:cosmetics._add(db,kind,n)
         elif op=='mount':
             from native946_cosmetics import DATA as CATALOG
-            from native946_mall_mounts import clear_expired_ride
-            expired_ride = bool(clear_expired_ride(db, self.p.cid, int(time())))
             self.grant(db,'mount:'+str(rule['value']),item['type'],CATALOG['items'][kind]['days'])
         elif op=='emote':
             key='emote:'+str(rule['value'])+(':'+str(rule['members'][0]) if rule.get('one_by_one') else '')
@@ -238,14 +290,7 @@ class MallUses:
             from native946_shops import change_liuguang
             change_liuguang(db,self.p.cid,rule['value'])
         else:raise ValueError('道具规则无效。')
-        def refresh():
-            visual = cosmetics.visual_packets() if op == 'totem' or expired_ride else ()
-            unmounted = (packet(2267, ['number'], [0]),) if expired_ride else ()
-            return (*self.p.item_packets(), *self.sync(),
-                    *((self.namecard(),) if op=='namecard' else ()),
-                    *((self.f5_info(),) if op=='timed_feature' else ()),
-                    *visual, *unmounted, cosmetics.mall(refresh=True), text_notice('道具使用成功。'))
-        return self.g.defer_packets(refresh)
+        return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.sync(),*((self.namecard(),) if op=='namecard' else ()),*((self.f5_info(),) if op=='timed_feature' else ()),*(cosmetics.visual_packets() if op=='totem' else ()),cosmetics.mall(refresh=True),text_notice('道具使用成功。')))
     def f5_info(self):
         from math import ceil
         with self.p.transaction(write=False) as db:f=features(db,self.p.cid)
@@ -288,8 +333,11 @@ class MallUses:
     def mounts(self,mode=2302):
         from native946_mall_mounts import feature_value, known_skills
         from native946_premium_items import SPEED_KEY
-        with self.p.transaction(write=False) as db:f=features(db,self.p.cid)
-        owned=sorted(int(k.split(':')[1]) for k in f if k.startswith('mount:'))
+        with self.p.transaction(write=False) as db:
+            f=features(db,self.p.cid)
+            hero=db.execute('SELECT role_id,race,sex FROM characters WHERE id=?',(self.p.cid,)).fetchone()
+        key=mount_order_key(dict(hero) if hero else None)
+        owned=sorted((int(k.split(':')[1]) for k in f if k.startswith('mount:')),key=key)
         ride=f.get('ride',{}).get('value',0)
         if ride not in owned:ride=0
         # Native 946 interprets a negative timeout as unowned and zero as permanent.
@@ -306,7 +354,8 @@ class MallUses:
         if mode==2296:return packet(2280,[('array','number'),'number'],[owned,ride])
         remaining = max(0, f.get(SPEED_KEY, {}).get('expires', 0) - int(time()))
         days = (remaining + 86399) // 86400
-        all_mounts = [dict(key=k,value=int(k in owned)) for k in range(1,len(DATA['mounts'])+1)]
+        all_mounts = [dict(key=k,value=int(k in owned))
+                      for k in sorted(range(1,len(DATA['mounts'])+1),key=key)]
         return packet(2265,['number',('array','number'),'number',('array','pay_mount_list'),('array','pair_number'),'number'],[1,owned,ride,records,all_mounts,days])
     def weapon_open(self,nid,mode):
         from native946_cosmetics import Cosmetics
@@ -356,43 +405,54 @@ class MallUses:
             return self.g.defer_packets(self.namecard)
         if mid==112:
             channel=r.integer();message=r.string();links=r.string();r.integer();r.finish()
-            if channel not in (2,3,4):raise ValueError('请选择当前、帮派或队伍频道。')
+            # 客户端 cchat_const 定义 1..17 共 17 个频道（bin_script@0xE2834）。
+            # 私聊(1)由 s_private_chat(111) 单独处理；其余频道本机按同服在线广播，
+            # 当前(2)/队伍(4)/帮派(3) 保持原本的附近/队友/本帮范围。
+            if channel not in range(1,18):raise ValueError('聊天频道无效。')
+            # 客户端 s_public_chat 的 item_links 默认发空表字符串 "{}"（不是空字节串），
+            # 另有 need_modification 数字尾字段。链接表由客户端 process_item_links 生成，
+            # 例如 "{['1']='s100014',}"，与正文里的 [链接1:名称] 占位符配对；
+            # 必须原样透传给 c_public_chat 第 5 字段，客户端才能画出守护/道具/武器链接。
+            if isinstance(links,str):link_raw=links.encode('gb18030')
+            else:link_raw=links
+            if link_raw in (b'',b'{}'):item_links=''
+            else:
+                if not (2<=len(link_raw)<=2048 and link_raw.startswith(b'{') and link_raw.endswith(b'}')
+                        and all(byte>=32 and byte!=127 for byte in link_raw)):
+                    raise ValueError('聊天物品链接格式无效。')
+                item_links=link_raw
             if not 1<=len(message)<=512:raise ValueError('聊天内容为空或过长。')
             text=message.decode('gb18030');service=self.g.party_service;hero=self.g.character
-            if channel==3:
-                from native946_guilds import _membership
-                with self.p.transaction(write=False) as db:
-                    member=_membership(db,self.p.cid)
-                    if not member or db.execute('SELECT 1 FROM native_guild_mutes WHERE character_id=?',(self.p.cid,)).fetchone():
-                        raise ValueError('未加入帮派或正在禁言，无法在帮派频道发言。')
-                    members={row[0] for row in db.execute('SELECT character_id FROM native_guild_members WHERE guild_id=?',(member['guild_id'],))}
-                with service.lock:
-                    targets=[peer for cid,peer in service.games.items() if cid in members]
-            elif channel==4:
+            if channel==4:
                 team=service.team(hero['id'])
                 if not team:raise ValueError('请先加入队伍。')
                 members={m['character_id'] for m in team['members']}
                 with service.lock:targets=[game for cid,game in service.games.items() if cid in members]
-            else:
+            elif channel==2:
                 with service.lock:targets=[game for game in service.games.values() if game.character['map_id']==hero['map_id'] and max(abs(game.character[k]-hero[k]) for k in ('x','y'))<=96]
+            else:
+                # 帮派/联盟/谣言/世界/系统/门派/全部/同服/跨服等频道：同服全员同步。
+                with service.lock:targets=list(service.games.values())
             c.refresh();frame=hero['appearance']['sayframe']
             from native946_mall_portraits import current as current_portrait
+            from native946_fashion_shop import current_frame
             from native946_nice_ids import identity
             with self.p.transaction(write=False) as db:
                 head=current_portrait(db,self.p.cid) or hero['role_id']
+                icon_frame=current_frame(db,self.p.cid)
                 showid=identity(db,self.p.cid)['showid']
-            from native946_chat_links import share,render_emote
-            if links in (b'',b'{}'):text=render_emote(self.g,text,targets)
-            targets=[peer for peer in targets if channel not in getattr(peer,'_chat_muted_channels',())]
-            with self.p.transaction(write=links not in (b'',b'{}')) as db:
-                text,links=share(self.g,db,text,links,{hero['id'],*(peer.progression.cid for peer in targets)})
-            result=packet(95,['number']*2+['string']*3+['number']*4+['byte']+['number']*2+['byte']*2+['number']*2+['string']*2+['number','string'],
-                          [channel,hero['id'],hero['name'],text,links,int(time()),0,frame,showid,int(showid!=hero['id']),0,0,0,0,head,0,'','本机',0,'{}'])
-            def publish():
-                for game in targets:
-                    if game is not self.g:service.enqueue(game,result)
-                return result
-            return self.g.defer_packets(publish)
+                # 客户端 get_jing_emote(jing) 用 700+jing 取境界图；
+                # get_jing_str 把 jing 当天数（150=拾伍境拾天）。
+                from native946_role_growth import jing as realm
+                realm_days=realm(db,self.p.cid)['level']*10
+            from native946_codec import public_chat_packet
+            result=public_chat_packet(channel,hero['id'],hero['name'],text,
+                                      icon=head,frame=frame,showid=showid,
+                                      icon_frame=icon_frame,jing=realm_days,
+                                      links=item_links)
+            for game in targets:
+                if game is not self.g:service.enqueue(game,result)
+            return result
         if mid==1496:r.finish();return self.sync()
         if mid in (2296,2302,3683):r.finish();return self.mounts(mid)
         if mid in (2286,2300,2314,2289,2312):
@@ -400,7 +460,12 @@ class MallUses:
             with self.p.transaction() as db:
                 if index and 'mount:'+str(index) not in features(db,self.p.cid):raise ValueError('尚未拥有该坐骑或已经到期。')
                 db.execute("INSERT INTO cosmetic_features VALUES(?,'ride',?,0) ON CONFLICT(character_id,key) DO UPDATE SET value=excluded.value",(self.p.cid,index))
-            return self.g.defer_packets(lambda:(*c.visual_packets(recreate=True),packet(2267,['number'],[index])))
+            # 只走一条场景更新路径：visual_packets(recreate=True) 会先删掉旧场景对象再发
+            # 1592，切换坐骑时客户端 add_rider 的 assert(not rider[id]) 才不会撞上旧对象；
+            # sync_progression 内部已经带了 visual_packets，之前再单独发一次
+            # scene_actor_packet 会让客户端同一 id 建两次对象：形象不换、移动也卡死。
+            return self.g.defer_packets(lambda:(*c.visual_packets(recreate=True),
+                                                packet(2267,['number'],[index])))
         if mid in (3309,3310):
             equip,value=r.integer(),r.integer();r.finish();s=self.weapon_session(equip,'weapon_color')
             if mid==3309:

@@ -87,7 +87,7 @@ def receive(game,db,mid,a):
     if mid in (4565,4566):
         start=number(a[2],1,100000,'列表起点');end=number(a[3],start,start+49,'列表终点');column,other=('target_id','character_id') if mid==4565 else ('character_id','target_id')
         rows=db.execute('SELECT c.* FROM native_match_follows f JOIN characters c ON c.id=f.'+other+' WHERE f.'+column+'=? ORDER BY c.id LIMIT ? OFFSET ?',(uid,end-start+1,start-1)).fetchall()
-        data=[dict(server_id=host,user_id=r['id'],name=r['name'],ServerId=host,UserId=r['id'],Name=r['name'],ShowIcon=r['role_id'],HostName='本机',Score=sum(v['Score'] for v in totals(db,r['id']).values())) for r in rows]
+        data=[dict(server_id=host,user_id=r['id'],name=r['name'],ServerId=host,UserId=r['id'],Name=r['name'],ShowIcon=r['role_id'],HostName='',Score=sum(v['Score'] for v in totals(db,r['id']).values())) for r in rows]
         return [wire(4558 if mid==4565 else 4559,host,uid,start,start+len(data)-1,text(data))]
     if mid in (4567,4568):
         kind=a[2];require(kind=='' or kind in DATA['match_space']['MatchConfig'],'赛事类型无效。');rows=game_rows(db,cid,uid,kind)

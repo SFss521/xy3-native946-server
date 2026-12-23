@@ -224,8 +224,13 @@ class TaskJournal:
             from native946_cinematics import finish
             return True,self.g.defer_packets(lambda:finish(self.g,script))
         if mid==1980:
+            # 任务面板的「取消任务」：基础训练、NPC 活动和任务链各自有完整放弃
+            # 链路（见 gameplay / task_chain），这里只接管其余只在日志里出现的条目。
+            # 剧情与引导进度保留，只清追踪；试炼连进行中场次一起放弃。
             from native946_login import MessageReader
-            from native946_campaign import BY_QID
+            from native946_field_trials import RELIC_TASK_BASE, RELIC_STAGE_COUNT, VISITOR_TASK_ID
+            from native946_progression import QUEST_ID
+            from native946_task_chain import QID_BASE as CHAIN_QID_BASE
             probe=MessageReader(reader.data[reader.offset:]);qid=probe.integer();probe.finish()
             from native946_palace_errand import QID as PALACE_QID, cancel as cancel_palace
             if qid == PALACE_QID:
@@ -240,9 +245,26 @@ class TaskJournal:
             if qid in (escort_qid,bounty_qid):
                 reader.integer();reader.finish()
                 return True,(cancel_escort if qid==escort_qid else cancel_bounty)(self.g)
-            if qid in BY_QID:
+            field_trial = (qid == VISITOR_TASK_ID
+                           or RELIC_TASK_BASE < qid <= RELIC_TASK_BASE + RELIC_STAGE_COUNT)
+            journal_only = False
+            if not field_trial:
+                details = active_details(self.p.snapshot(),
+                                         practice_trainer=getattr(self.g, 'practice_trainer', False))
+                journal_only = (qid in details and qid != QUEST_ID
+                                and not 930000 <= qid < 970000 and qid < CHAIN_QID_BASE)
+            if field_trial or journal_only:
                 reader.integer();reader.finish()
-                raise ValueError('剧情进度会长期保存；如需隐藏任务，请使用取消追踪。')
+                if field_trial:
+                    from native946_field_trials import abandon as abandon_field_trial
+                    abandon_field_trial(self.g, qid)
+                with self.p.transaction() as db:
+                    db.execute('INSERT INTO native_task_preferences VALUES(?,?,0) '
+                               'ON CONFLICT(character_id,task_id) DO UPDATE SET tracked=0',
+                               (self.p.cid, qid))
+                self.p._cached_snapshot=None
+                return True,self.g.defer_packets(lambda:(*self.p.task_packets(),
+                                                         packet(1966,['number'],[qid])))
         handled, reply = native946_task_recommendations.TaskRecommendations(self.g).receive(mid, reader)
         if handled:
             return True, reply
@@ -509,7 +531,7 @@ class TaskJournal:
             npc = world().npc(c['map_id'], nid)
             if npc is not None:
                 pos = (npc['x'] // 20, npc['y'] // 20)
-        if pos is None or max(abs(pos[0] - c['x']), abs(pos[1] - c['y'])) > 12:
+        if pos is None:
             raise ValueError('请走近刚才交谈的NPC。')
 
     def execute(self, nid, action):

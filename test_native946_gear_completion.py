@@ -61,7 +61,7 @@ class GearCompletionTests(unittest.TestCase):
                 self.assertEqual((other['properties'], other['durability']), ({'速度': 17}, 113))
                 self.assertNotIn('cbg_fairy_type', other['requirements'])
             if key == '17540':
-                self.assertIn('【抗致命】60%'.encode('gb18030'), self.p.item_description(iid))
+                self.assertIn('抗致命+60.0%'.encode('gb18030'), self.p.item_description(iid))
                 _, _, stats = bonuses([dict(id=iid, page=1)], {iid:view})
                 self.assertEqual([stats[k] for k in ('ReFire','ReWind','ReJieti','ReHaoran','EquipHpRegen')],
                                  [300,280,500,500,400])
@@ -146,7 +146,7 @@ class GearCompletionTests(unittest.TestCase):
         tooltip=self.request(806,artifact['id'],0)
         reader=MessageReader(tooltip[3:])
         self.assertEqual(reader.integer(),artifact['id'])
-        self.assertIn('本机计分',reader.string().decode('gb18030'))
+        self.assertNotIn('本机',reader.string().decode('gb18030'))
         self.assertEqual(reader.integer(),0)
         score=reader.integer()
         self.assertGreater(score,0)
@@ -197,6 +197,62 @@ class GearCompletionTests(unittest.TestCase):
         self.assertEqual(stored['cultivation']['EquipReflectChance'],400)
         self.assertEqual(stored['hpmax']-before['hpmax'],12)
 
+    def test_shenbing_ignore_resist_uses_current_official_double_and_reaches_battle(self):
+        from native946_equipment import crown_stats
+        from native946_role_battle import Runtime
+        from test_native946_innate_effects import AlwaysProc, fighter
+
+        # 946 装备大全（configs.wdf 0x00692DE1）的忽视抗X是未同步官服调整的旧值；
+        # 官服 2007-12-05 公告确认「仙族神兵忽视仙法提高100%」，2026-12 CBG
+        # 现行挂售实测为图鉴系数的 2 倍（同一样本其余属性仍与图鉴一致）。
+        for kind, attr, expected in ((7527, '忽视抗风', 600), (7527, '忽视抗水', 600),
+                                     (7536, '忽视抗火', 680), (7536, '忽视抗水', 600),
+                                     (18840, '忽视抗火', 850)):
+            _, _, properties = crown_stats(kind, 5)
+            self.assertEqual(properties[attr], expected, (kind, attr))
+
+        profile = dict(reference_id=7527, grade=5, slot=4, role='武尊神', level=30, rebirth=0,
+                       need={}, durability=500, kind='神兵')
+        iid = self.add(7527, profile=profile)
+        with self.p.transaction() as db:
+            db.execute('UPDATE characters SET role_id=311,race=3,sex=1,level=30 WHERE id=?', (self.p.cid,))
+            db.execute('UPDATE progression SET strength=110 WHERE character_id=?', (self.p.cid,))
+        self.game.character.update(role_id=311, race=3, sex=1)
+        before = self.p.snapshot()
+        self.assertNotIn(888, ids(self.request(807, 0, iid)))
+        stored = self.p.snapshot()['equipment'][iid]
+        self.assertEqual((stored['properties']['忽视抗风'], stored['properties']['忽视抗水']),
+                         (600, 600))
+        equipped = self.p.snapshot()
+        # 面板：装备后忽视抗风/水直接进入角色属性，攻击同时生效。
+        self.assertEqual((equipped['cultivation']['IgWind'], equipped['cultivation']['IgWater']),
+                         (6000, 6000))
+        self.assertEqual(equipped['attack'] - before['attack'], 400)
+        _, _, stats = bonuses([dict(id=iid, page=1)], {iid: stored})
+        self.assertEqual((stats['IgWind'], stats['IgWater']), (6000, 6000))
+
+        # 忽视抗风进入战斗伤害：目标抗风 300，带神兵时这部分抗性被完全忽视。
+        meta = {'family': 'wind', 'cast_id': 1, 'group': False}
+        target = fighter(2, 2)
+        target['cultivation'] = {'ReWind': 300}
+        ignored = fighter(1, 1)
+        ignored['cultivation'] = {'IgWind': stats['IgWind']}
+        plain = fighter(1, 1)
+        with_ignore = Runtime({1: ignored, 2: target}, {}, 1, AlwaysProc(), {}).base_damage(
+            ignored, target, meta)
+        without_ignore = Runtime({1: plain, 2: target}, {}, 1, AlwaysProc(), {}).base_damage(
+            plain, target, meta)
+        self.assertEqual(with_ignore - without_ignore, 300)
+
+    def test_unverified_new_role_shenbing_keeps_an_explicit_gap(self):
+        from native946_equipment import SHENBING_HELP, crown_stats
+
+        # 日南至/翙翙其羽：946 图鉴、infos.wdf 与 CBG 均无神兵属性依据，保持未开放。
+        for kind in range(26025, 26033):
+            self.assertNotIn(str(kind), SHENBING_HELP)
+            with self.assertRaises(KeyError):
+                crown_stats(kind, 5)
+
     def test_fairy_base_uses_native_type_for_new_and_existing_equipment(self):
         import json
         from native946_refinement import save as save_refinement, state as refinement_state
@@ -220,11 +276,11 @@ class GearCompletionTests(unittest.TestCase):
         self.assertEqual(equipment[iid]['requirements']['native_help'], 132012)
         self.assertEqual(equipment[iid]['durability'], 123)
         self.assertEqual(equipment[iid]['properties']['抗水法'], 90)
-        self.assertIn('【物理反震几率】27%'.encode('gb18030'), self.p.item_description(iid))
-        self.assertIn('【加强雷法伤害】340'.encode('gb18030'), self.p.item_description(sword))
+        self.assertIn('物理反震几率+27.0%'.encode('gb18030'), self.p.item_description(iid))
+        self.assertIn('加强雷法伤害+680'.encode('gb18030'), self.p.item_description(sword))
         _, _, stats = bonuses([dict(id=iid,page=1),dict(id=sword,page=1)], equipment)
         self.assertEqual({key: stats[key] for key in ('ReWater','EquipReflectChance','AddThunder','IgThunder','EquipHpRegen')},
-                         {'ReWater':90,'EquipReflectChance':270,'AddThunder':340,'IgThunder':150,'EquipHpRegen':200})
+                         {'ReWater':90,'EquipReflectChance':270,'AddThunder':680,'IgThunder':300,'EquipHpRegen':200})
         _, _, stats = bonuses([dict(id=control_sword, page=1)], equipment)
         self.assertEqual((stats['AddDisorder'], stats['IgDisorder']), (300, 140))
         with self.p.transaction(write=False) as db:
@@ -244,7 +300,7 @@ class GearCompletionTests(unittest.TestCase):
             # An old instance retains its recorded wear requirements and durability.
             db.execute("UPDATE native_equipment SET properties='{}',durability=123 WHERE item_id=?",(helm,))
         self.game.character.update(role_id=204,race=2,sex=2)
-        self.assertIn('【每回合回法】70'.encode('gb18030'),self.p.item_description(weapon))
+        self.assertIn('每回合回法+70'.encode('gb18030'),self.p.item_description(weapon))
         self.request(807,0,weapon)
         snap=self.p.snapshot()
         self.assertEqual(next(i['page'] for i in snap['items'] if i['id']==weapon),snap['equipment_page'])

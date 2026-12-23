@@ -198,7 +198,13 @@ class NpcQuestTests(unittest.TestCase):
             battle=self.start(row,True);self.fight(battle)
             self.assertEqual(battle.state['phase'],'finished')
             for g in self.games:
-                self.assertIsNone(Quests(g).active(kind));self.assertGreater(g.progression.snapshot()['experience'],before[g.character['id']])
+                active=Quests(g).active(kind)
+                if kind=='heaven':
+                    # 天庭除妖领取一次连打四位天王：第一场结束只是轮到第二场。
+                    self.assertIsNotNone(active);self.assertEqual(active['ring'],2)
+                else:
+                    self.assertIsNone(active)
+                self.assertGreater(g.progression.snapshot()['experience'],before[g.character['id']])
             with self.a.progression.transaction() as db:battle.settle(db,True)
         self.assertEqual(self.count('native_npc_quest_rewards'),8)
         # Daily battles must never complete the separate tutorial quest.

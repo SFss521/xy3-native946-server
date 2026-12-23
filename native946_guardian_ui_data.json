@@ -1,37 +1,6 @@
 {
   "client_revision": 946,
   "pending": {
-    "869": {
-      "name": "s_lianqi_guardian_boost",
-      "path": "common/protocol/lianqi/s_lianqi_guardian_boost.pto",
-      "label": "守护炼气",
-      "fields": [
-        [
-          "main_guardian_id",
-          "number"
-        ],
-        [
-          "sub_guardian_id",
-          "number"
-        ]
-      ]
-    },
-    "870": {
-      "name": "s_lianqi_item_forge",
-      "path": "common/protocol/lianqi/s_lianqi_item_forge.pto",
-      "label": "守护炼气",
-      "fields": [
-        [
-          "summon_id",
-          "number"
-        ],
-        [
-          "item_id_list",
-          "number",
-          0
-        ]
-      ]
-    },
     "871": {
       "name": "s_lianqi_summon_merge",
       "path": "common/protocol/lianqi/s_lianqi_summon_merge.pto",

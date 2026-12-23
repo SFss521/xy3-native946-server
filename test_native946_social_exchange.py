@@ -201,14 +201,34 @@ class SocialExchangeTests(unittest.TestCase):
         replies = self.call(self.b, 929, 1, a)
         self.assertEqual([mid(p) for p in replies], [925, 3563])
         r = MessageReader(replies[0][3:])
-        self.assertEqual((r.integer(),r.integer()),(0,1))
-        self.assertEqual(r.string().decode('gb18030'),self.a.character['name'])
-        self.assertEqual(r.integer(),a)
-        self.assertGreater(r.integer(),0)
-        self.assertEqual(r.string(),b'')
-        self.assertEqual(r.string().decode('gb18030'), '这是一条测试留言')
-        self.assertEqual(r.string(),b'')
+        self.assertEqual(r.integer(), 0)          # more
+        # 客户端 mail 记录按 Lua 表 pairs 迭代顺序解包（bin_script@0x26F1D0 的
+        # NEWTABLE 后 SETTABLE 顺序经哈希重排）：type,name,from,date,question,content,itemlink。
+        # 若按定义顺序发，content 的字节会错位到 date 上，客户端 c_mail_read 报
+        # `unpack table error key=date`，整包丢弃、点“友”打不开留言。
+        self.assertEqual(r.integer(), 1)          # type
+        self.assertTrue(r.string())               # name
+        self.assertEqual(r.integer(), a)          # from
+        self.assertLess(r.integer(), 0x10000)     # date
+        self.assertEqual(r.string(), b'')         # question
+        self.assertEqual(r.string().decode('gb18030'), '这是一条测试留言')  # content
+        self.assertEqual(r.string(), b'')         # itemlink
         r.finish()
+        # 客户端 data_format 对记录内每个 number 断言首字节 < 6（<=2 字节）；
+        # date 用 4 字节 Unix 时间戳会让 c_mail_read 整包解包失败，好友栏图标闪却打不开。
+        wire = [('type', 'number'), ('name', 'string'), ('from', 'number'), ('date', 'number'),
+                ('question', 'string'), ('content', 'string'), ('itemlink', 'string')]
+        body = replies[0][3:]
+        pos = body[0] // 2 + 1  # 925 首字段 more(number) 已读过，跳过它
+        for name, field_type in wire:
+            if field_type == 'number':
+                self.assertLess(body[pos], 6, f'mail.{name} 宽度会崩客户端解包')
+                pos += body[pos] // 2 + 1
+            elif body[pos] == 0:
+                pos += int.from_bytes(body[pos + 1:pos + 3], 'little') + 2
+            else:
+                pos += body[pos]
+        self.assertEqual(pos, len(body))
         self.assertEqual([mid(p) for p in self.call(self.b, 929, 1, a)], [3563])
 
     def test_realm_gem_trade_preserves_the_instance_and_rolls_back_when_blocked(self):
@@ -336,6 +356,29 @@ class SocialExchangeTests(unittest.TestCase):
                                 for cid in (a,b)]
                 self.assertEqual(owners, [b,a] if swap else [a,b])
                 self.assertEqual(balances, [75,125] if swap else [100,100])
+
+    def test_offline_mail_accepts_and_returns_item_and_guardian_links(self):
+        a, b = self.a.character['id'], self.b.character['id']
+        self.svc.detach(b)
+        self.svc.drain(self.a)
+        links = "{['1']='i145',['2']='s100014',}"
+        content = '[链接1:青花琼蕊·衣服][链接2:逆·金角银角]'
+        tail = packet(930, [('array', 'number'), 'string', 'number', 'string'],
+                      [[b], content, 1, links])[3:]
+        self.assertEqual(self.call(self.a, 930, tail=tail), (text_notice('留言已发送给1位角色。'),))
+        self.svc.attach(self.b)
+        replies = self.call(self.b, 929, 1, a)
+        self.assertEqual([mid(p) for p in replies], [925, 3563])
+        r = MessageReader(replies[0][3:])
+        self.assertEqual(r.integer(), 0)          # more
+        self.assertEqual(r.integer(), 1)          # type
+        self.assertTrue(r.string())               # name
+        self.assertEqual(r.integer(), a)          # from
+        self.assertLess(r.integer(), 0x10000)     # date
+        self.assertEqual(r.string(), b'')         # question
+        self.assertEqual(r.string().decode('gb18030'), content)
+        self.assertEqual(r.string().decode('gb18030'), links)
+        r.finish()
 
     def test_group_mail_opt_out_and_blocked_sender(self):
         a, b = self.a.character['id'], self.b.character['id']

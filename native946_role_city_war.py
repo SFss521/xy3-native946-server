@@ -59,7 +59,7 @@ def native_buildings(db,target,cid):
     require(target!=cid,'不能进攻自己的城池。');character(db,target);return {b['id']:build_info(b) for b in buildings(db,target)}
 def fight_data(db,cid,target):
     enemies=native_buildings(db,target,cid);require(enemies,'目标没有可攻打的城池。');rows=[k for k in knights(db,cid) if k['Hp']>0 and not k['Mercenary']]
-    require(rows,'请先准备可出战的侠客。');c=character(db,cid);target_info=dict(icon=c['role_id'],id=target,name='本机演武城' if target==NPC_CITY else character(db,target)['name'],level='本机城池',gang='',server='本机')
+    require(rows,'请先准备可出战的侠客。');c=character(db,cid);target_info=dict(icon=c['role_id'],id=target,name='演武城' if target==NPC_CITY else character(db,target)['name'],level='城池',gang='',server='')
     return wire(2929,target,text(enemies),text([wire_knight(k) for k in rows]),100,text(target_info),text({b['id']:build_info(b) for b in buildings(db,cid)}),0)
 def siege_budget(db,cid,target,seconds):
     # Revision 946 sends a final destruction list, not individual placements.

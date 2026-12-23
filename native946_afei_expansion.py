@@ -28,7 +28,11 @@ for event in EVENTS:
     for row in event['roster']:
         stats = dict(row['combat_stats'])
         stats['skills'] = dict.fromkeys(stats['skills'], 1)
-        roster.append(dict(row, combat_stats=stats))
+        unit = dict(row, combat_stats=stats)
+        # 数量：内容工作台给某个单位写的 count 表示这一条派生几个同名怪，
+        # 没写就是 1，保持旧行为。
+        for _ in range(max(1, int(row.get('count') or 1))):
+            roster.append(dict(unit, combat_stats=dict(stats, skills=dict(stats['skills']))))
     ROSTERS.append(roster)
 
 EVENTS_BY_SCENE = {}

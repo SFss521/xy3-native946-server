@@ -14,6 +14,10 @@ ROOT=Path(__file__).parent
 # Native inventory updates plus silent appearance/collection/frame updates.
 # Newly added replies require an explicit check of their client UI consumer.
 SILENT_WARDROBE_MESSAGES={780,786,789,1620,2501,1621,1622,818,695,696,694,824,5414,5031}
+# 光环/足迹/流光挂在角色对象上，只改 1621 的下标客户端不重画，所以这三类
+# 换装会重建角色（1596 删除 + 1590 新建 + 1585 绑定），这是本机确定的预期。
+REBUILD_CATEGORIES={'GUANGHUANBIAN','TAGEXING','TRACE'}
+REBUILD_MESSAGES={1590,1585,1596}
 OBSERVATIONS=[]
 
 
@@ -49,11 +53,12 @@ class WardrobeWindowTests(unittest.TestCase):
         self.addCleanup(lambda:LEASES.release_port(self.path,544))
         login.receive(message_id(915)+number(row['id']));self.game=login.gameplay
 
-    def assert_silent(self,reply):
+    def assert_silent(self,reply,*,allow_rebuild=False):
         replies=reply if isinstance(reply,tuple) else (reply,)
         ids=message_ids(reply)
         self.assertIn(2501,ids,'The native actor appearance must still refresh')
-        self.assertLessEqual(ids,SILENT_WARDROBE_MESSAGES,
+        allowed=SILENT_WARDROBE_MESSAGES|(REBUILD_MESSAGES if allow_rebuild else set())
+        self.assertLessEqual(ids,allowed,
                              'Unexpected wardrobe reply needs its native window behavior reviewed')
         self.assertNotIn(4822,ids)
         for p in replies:
@@ -79,7 +84,7 @@ class WardrobeWindowTests(unittest.TestCase):
                         reply=self.send(803 if operation=='equip' else 795,
                                         current['page'],current['slot'],destination,target_slot)
                     else:reply=self.send(807,0,item['id'])
-                    ids=self.assert_silent(reply)
+                    ids=self.assert_silent(reply,allow_rebuild=category in REBUILD_CATEGORIES)
                     current=self.rows()[item['id']]
                     self.assertEqual(current['page']==WEAR_PAGE,operation!='remove')
                     if operation!='remove':self.assertEqual(current['slot'],slot)

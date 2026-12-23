@@ -405,7 +405,8 @@ class TaskRecommendations:
             return True,self.visit_latest(index)
         if mid==4310:
             reader.finish()
-            return True,packet(4309,[('array','pair_string')],[[]])
+            from native946_activity_entrances import activity_query_rows
+            return True,packet(4309,[('array','pair_string')],[activity_query_rows()])
         if mid==CLAIM_REWARD:
             index=reader.integer();action,tab=reader.take(2);reader.finish()
             return True,self.claim(index,action,tab)

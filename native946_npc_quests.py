@@ -38,6 +38,17 @@ ACTIVITIES['treasure']=dict(name='普通藏宝图',level=TREASURE['level'],ascen
                             limit=TREASURE['limit'],giver=TREASURE['giver'],maps=TREASURE['maps'])
 TTL=1200
 ENCOUNTERS=json.loads(Path(__file__).with_name('native946_quest_encounter_data.json').read_text('utf8'))
+# 天庭任务一轮就是四大天王：广目 → 多闻 → 持国 → 增长，打完第四位重新从广目开始。
+ACTIVITY_RINGS={'heaven':4}
+# 天庭除妖：领取一次连打四位天王。胜利后落到下一位天王身边（真服截图坐标），
+# 并弹出刚击败那位天王的台词与奖励；第四位打完不再传送，需重新接取任务。
+HEAVEN_ARRIVALS=((95,37),(241,20),(267,276),(357,276))
+HEAVEN_ENDINGS=(
+    '你欺负我！就是嫉妒我的造型比你飘一点嘛。有胆子你去找多闻天王比试比试。他可是我们天宫的名人，德被四方，专门保护人民的金银财宝。',
+    '你不就是妖孽能借公务之便顺便再拿点吗？不拿白不拿，拿了也白拿！你有胆就去寻找持国天王，他弹的琵琶可是一绝，保证余音绕梁，三月不绝，然后你就抓我吧！',
+    '我弹琵琶怎么了？弹琵琶又没招你惹你，干嘛来找我？你要是厉害，你去找增长天王挑战试试。他可是天宫最厉害的神仙。手握宝剑，保护佛法！',
+    '你们的确比我强那么一点点！只不过是人多势众罢了，有本事再来一次？',
+)
 SANJIE_DATA=json.loads(Path(__file__).with_name('native946_sanjie_data.json').read_text('utf8'))
 # The three original branch IDs remain valid for tasks already saved.
 SANJIE_TIERS=dict(enumerate(SANJIE_DATA['tiers'], 10))
@@ -152,10 +163,17 @@ SANJIE_ATTR_SHAPES = {'禁卫军': 2078}
 
 
 @lru_cache(maxsize=None)
-def sanjie_reference(name, shape=None):
-    """按本地目录返回 (造型, 参考属性)，供召唤物对齐形象与数值。"""
-    shape = SANJIE_SHAPE_FIXES.get(name, shape)
-    attr_shape = SANJIE_ATTR_SHAPES.get(name, shape)
+def sanjie_reference(name, shape=None, fixed=False):
+    """按本地目录返回 (造型, 参考属性)，供召唤物对齐形象与数值。
+
+    fixed=True 表示造型是内容工作台显式指定的：不再套用按名字的造型修正表，
+    属性也按这个造型取，避免「改了造型但被名字规则改回去」。
+    """
+    if not fixed:
+        shape = SANJIE_SHAPE_FIXES.get(name, shape)
+        attr_shape = SANJIE_ATTR_SHAPES.get(name, shape)
+    else:
+        attr_shape = shape
     stats = {}
     try:
         species = json.loads(Path(__file__).with_name('native946_wilderness_data.json')
@@ -209,6 +227,16 @@ def sanjie_stage_target(tier, stage):
     npc=world().npc(scene,nid)
     x,y=load_map(scene).nearest_walkable(npc['x']//20,npc['y']//20)
     return scene,x,y,nid,node['name'],node['shape']
+
+def heaven_stage_target(stage):
+    """第 stage 场（1~4）的天王落点；branch 仍按 0~3 取对应战斗阵容。"""
+    targets=ACTIVITIES['heaven']['targets']
+    node=targets[(stage-1)%len(targets)]
+    scene,nid=node['scene_id'],node['npc_id']
+    npc=world().npc(scene,nid)
+    x,y=load_map(scene).nearest_walkable(npc['x']//20,npc['y']//20)
+    return scene,x,y,nid,node['name'],node['shape']
+
 
 def sanjie_kit_rows(db,cid,kind):
     return db.execute('SELECT id,amount FROM inventory WHERE character_id=? AND page=? AND type=? '
@@ -302,10 +330,12 @@ def schema(db):
 def active_records(db,cid,now=None):
     rows = [dict(r) for r in db.execute('SELECT q.*,m.ring,s.item_type AS supply_item, '
                 "coalesce(d.objective,CASE WHEN s.item_type IS NOT NULL THEN 'supply' END) AS school_objective, "
-                'coalesce(d.amount,1) AS supply_amount, p.first_battle AS patrol_first_battle FROM native_npc_quests q '
+                'coalesce(d.amount,1) AS supply_amount, p.first_battle AS patrol_first_battle, '
+                'ap.accepted AS accepted_count FROM native_npc_quests q '
                 'JOIN native_npc_quest_members m ON m.task_id=q.id LEFT JOIN native_school_supply_tasks s ON s.task_id=q.id '
                 'LEFT JOIN native_school_quest_details d ON d.task_id=q.id '
                 'LEFT JOIN native_school_patrol_progress p ON p.task_id=q.id AND p.character_id=m.character_id '
+                'LEFT JOIN native_npc_activity_progress ap ON ap.character_id=m.character_id AND ap.kind=q.kind '
                 'WHERE m.character_id=? AND m.state=\'active\' AND q.expires>? ORDER BY q.id',
                 (cid,int(time() if now is None else now)))]
     # Apply the medicine rule to accepted tasks saved with an older quantity.
@@ -395,7 +425,7 @@ def settle_reward(db, game, task, ring, receipt_id, value, *, complete_round=Tru
                 value['points'],json.dumps(value['drops']),value.get('policy',DATA['version'])))
     db.execute("UPDATE native_npc_quest_members SET state='completed' WHERE task_id=? AND character_id=?",
                (task['id'],cid))
-    next_ring = ring % LOTUS_RULES.get(task['kind'],{}).get('rings',10) + 1
+    next_ring = ring % (ACTIVITY_RINGS.get(task['kind']) or LOTUS_RULES.get(task['kind'],{}).get('rings',10)) + 1
     if task['kind']=='school':
         day = day_key()
         rollover = db.execute("UPDATE native_npc_activity_progress SET day=?,accepted=1,completed=0 "
@@ -463,12 +493,25 @@ def deliver(progression,db):
     return delivered
 
 
+def close_only_menu(game,nid,text):
+    """真服结算框没有绿色选项，但点击右上角仍要走统一关窗回包。"""
+    reply=game.menu(text,[],nid)
+    game.dialog_open=True
+    game.dialog_actions=[dict(kind='close_dialogue')]
+    return reply
+
+
 class Quests:
     def __init__(self,game):self.g=game;self.p=game.progression
 
     def active(self,kind=None):
         with self.p.transaction(write=False) as db:rows=active_records(db,self.p.cid)
         return next((r for r in rows if r['kind']==kind),None) if kind else rows
+
+    def hidden_npcs(self,sid):
+        """Task targets in this scene that no active task of this player names."""
+        from native946_npc_visibility import hidden_in_scene
+        return hidden_in_scene(sid,self.active())
 
     def pending_text(self,db):
         rows=db.execute('SELECT reference_type,sum(amount) amount FROM native_npc_pending_items WHERE character_id=? GROUP BY reference_type',(self.p.cid,)).fetchall()
@@ -500,6 +543,8 @@ class Quests:
             return self.sanjie_menu(npc['npc_id'])
         if kind=='lotus':
             return self.lotus_menu(npc['npc_id'])
+        if kind=='heaven':
+            return self.heaven_menu(npc['npc_id'])
         current=next((r for r in self.active() if r['npc']==npc['npc_id'] and r['scene']==npc['scene_id']),None)
         if current:
             choices=[('挑战任务目标',dict(kind='npc_quest',op='fight',task=current['id']))]
@@ -518,6 +563,37 @@ class Quests:
             choices.extend(ghost_options(self.g))
         choices.append(('领取暂存任务奖励',dict(kind='npc_quest',op='claim',activity=kind)))
         return self._menu(npc['npc_id'],rule+'#r每10环一轮，限时20分钟完成当前任务。',choices)
+
+    def heaven_menu(self,nid):
+        """花果山马元帅的任务入口：按真服四选项对话接取天庭除妖。"""
+        current=self.active('heaven')
+        close=('当然不愿意',dict(kind='npc_quest',op='close'))
+        if current:
+            return self._menu(nid,'你还有天庭除妖的任务在进行中，先把它办完吧。',[
+                ('前往当前任务目标',dict(kind='npc_quest',op='navigate',task=current['id'])),
+                ('取消当前任务',dict(kind='npc_quest',op='cancel',task=current['id'])),
+                ('查询队员完成天庭任务情况',dict(kind='npc_quest',op='heaven_team')),
+                ('我要雇佣游侠帮我完成任务',dict(kind='npc_quest',op='heaven_hire')),close])
+        text=('大圣受了天庭的气，我们这些小的都忿忿不平，决定与天庭势不两立！'
+              '对付他们很容易，不过我们比较喜欢小打小闹，即使这样仍缺一些人手，'
+              '不知你们是否愿意……')
+        return self._menu(nid,text,[
+            ('当然愿意',dict(kind='npc_quest',op='accept',activity='heaven')),
+            ('查询队员完成天庭任务情况',dict(kind='npc_quest',op='heaven_team')),
+            ('我要雇佣游侠帮我完成任务',dict(kind='npc_quest',op='heaven_hire')),close])
+
+    def heaven_team_menu(self,nid):
+        games=self.g.party_service.participants(self.g)
+        lines=[]
+        with self.p.transaction(write=False) as db:
+            for g in games:
+                row=db.execute('SELECT accepted,completed FROM native_npc_activity_progress '
+                               'WHERE character_id=? AND kind=? AND day=?',
+                               (g.progression.cid,'heaven',day_key())).fetchone()
+                lines.append(f'#r{g.character["name"]}：今日完成 {row["completed"] if row else 0} 次')
+        return self._menu(nid,'天庭任务完成情况：'+(''.join(lines) if lines else '#r当前没有队员。'),
+                          [('返回',dict(kind='npc_quest',op='heaven_menu')),
+                           ('当然不愿意',dict(kind='npc_quest',op='close'))])
 
     def sanjie_menu(self,nid):
         current=self.active('sanjie')
@@ -585,11 +661,18 @@ class Quests:
         if kind=='lotus_help':meta=LOTUS_RULES['lotus']
         if kind=='school':
             master=MASTERS.get((c['map_id'],nid))
-            if not master or master!=base_school(self.p.snapshot()['school']):
+            owned=base_school(self.p.snapshot()['school'])
+            if not master or not owned:
                 raise ValueError('请向自己门派的师父领取或办理师门任务。')
+            if master!=owned:
+                from native946_role_growth import learning_schools
+                with self.p.transaction(write=False) as db:
+                    compatible=master in learning_schools(db,self.p.cid)
+                if not compatible:
+                    raise ValueError('请向自己门派的师父领取或办理师门任务。')
         elif not meta or [c['map_id'],nid]!=meta['giver']:raise ValueError('任务领取人不匹配。')
         npc=world().npc(c['map_id'],nid)
-        if max(abs(npc['x']//20-c['x']),abs(npc['y']//20-c['y']))>12:raise ValueError('请走近任务领取人。')
+        if npc is None:raise ValueError('任务领取人不匹配。')
 
     def target(self,row):
         c=self.g.character
@@ -607,6 +690,13 @@ class Quests:
                               '#r领取每环需上交#R10个三界令#W。#r遇到难处可花#R5000两#W请兜率宫太上老君出手。',[
                 ('好吧，我愿意接差事',dict(kind='npc_quest',op='accept',activity='lotus',branch=0)),
                 ('算了，这就去办差事',dict(kind='npc_quest',op='close'))])
+        if op in ('heaven_menu','heaven_team','heaven_hire'):
+            self.validate_giver(nid,'heaven')
+            if op=='heaven_menu':return self.heaven_menu(nid)
+            if op=='heaven_team':return self.heaven_team_menu(nid)
+            return self._menu(nid,'雇佣游侠的功能还没有开放，这些任务你可以自己完成，奖励一样丰厚。',[
+                ('返回',dict(kind='npc_quest',op='heaven_menu')),
+                ('当然不愿意',dict(kind='npc_quest',op='close'))])
         if op in ('sanjie_tiers','sanjie_rules','sanjie_team','sanjie_hire','sanjie_kit'):
             self.validate_giver(nid,'sanjie')
             if op=='sanjie_kit':return self.replenish_sanjie_kit()
@@ -684,7 +774,7 @@ class Quests:
             return npc_auto_trace(row['scene'],row['x'],row['y'],row['npc'],row['name'])
         if op=='cancel':
             self.cancel(row['id'])
-            return self.g.defer_packets(lambda:(*self.p.task_packets(),*self.scene_packets(),notice('任务已取消，当日领取次数不返还。')))
+            return self.g.defer_packets(lambda:(*self.p.task_packets(),*self.scene_packets(),*self.g.sync_world_npcs(),notice('任务已取消，当日领取次数不返还。')))
         raise ValueError('任务选项无效。')
 
     def complete_lotus_talk(self,row):
@@ -701,6 +791,7 @@ class Quests:
         self.p._cached_snapshot=None
         text=LOTUS_RULES['lotus']['task_ends'][ring-1]
         return self.g.defer_packets(lambda:(self.g.close_npc_dialogue(),*self.p.task_packets(),*self.p.item_packets(),
+                                             *self.g.sync_world_npcs(),
                                              screen_notice(f'{text} 经验{value["experience"]}，现金{value["gold"]}。')))
 
     def replenish_sanjie_kit(self):
@@ -731,9 +822,13 @@ class Quests:
         meta=ACTIVITIES[kind]
         tier=SANJIE_TIERS.get(branch) if kind=='sanjie' and type(branch) is int else None
         if kind=='school':
-            if MASTERS.get((self.g.character['map_id'],giver))!=branch:
+            giver_master=MASTERS.get((self.g.character['map_id'],giver))
+            if giver_master is None:
                 raise ValueError('师门任务领取人不匹配。')
             self.validate_giver(giver,kind)
+            # 同族其他门派师父可以代发任务，但任务分支必须是角色自己所属门派。
+            if giver_master!=branch and base_school(self.p.snapshot()['school'])!=branch:
+                raise ValueError('师门任务领取人不匹配。')
         elif tier is None and (type(branch) is not int or not 0<=branch<(3 if kind=='sanjie' else 1)):
             raise ValueError('任务分支无效。')
         if kind=='ghost' and getattr(self.g,'_auto_ghost_until',0) > monotonic():
@@ -782,6 +877,12 @@ class Quests:
                 else:
                     if meta['limit'] and progress['accepted']>=meta['limit']:raise ValueError(g.character['name']+'已达到当日领取上限。')
                     rings[cid]=progress['next_ring']
+                    total_rings=ACTIVITY_RINGS.get(kind)
+                    if total_rings and not 1<=rings[cid]<=total_rings:
+                        # 旧档里天庭按 10 环跑过，归一化到四位天王这一轮里
+                        rings[cid]=(rings[cid]-1)%total_rings+1
+                        db.execute('UPDATE native_npc_activity_progress SET next_ring=? '
+                                   'WHERE character_id=? AND kind=?',(rings[cid],cid,kind))
             objective,target_id,amount = None,None,1
             if kind == 'school':
                 previous = db.execute('SELECT a.item_type FROM native_school_supply_tasks a '
@@ -830,7 +931,13 @@ class Quests:
                 scene,x,y,nid,name,shape=sanjie_stage_target(tier,1)
                 dynamic,selected=0,branch
             else:
-                selected=branch if kind=='sanjie' else rng.randrange(len(meta['targets']));target=meta['targets'][selected]
+                if kind=='heaven' and meta.get('targets'):
+                    # 四大天王一轮：第 1 环广目、第 2 环多闻、第 3 环持国、第 4 环增长，
+                    # 第 5 环重新回到广目，一直循环。branch 存的就是第几场，战斗阵容照它取。
+                    selected=(rings[self.p.cid]-1)%len(meta['targets'])
+                else:
+                    selected=branch if kind=='sanjie' else rng.randrange(len(meta['targets']))
+                target=meta['targets'][selected]
                 scene=target['scene_id'];grid=load_map(scene);x,y=grid.nearest_walkable(target['x']//20,target['y']//20)
                 nid=target['npc_id'];shape=target['shape'];name=target['name'];dynamic=0
             lifetime=TREASURE['minutes']*60 if kind=='treasure' else TTL
@@ -853,7 +960,13 @@ class Quests:
             for g in games:
                 g.progression._cached_snapshot=None
                 task_type=' '+OBJECTIVE_NAMES[objective] if objective else ''
-                replies=(*g.progression.task_packets(),*Quests(g).scene_packets(),notice('已领取'+meta['name']+'第'+str(rings[g.character['id']])+'环'+task_type+'。'))
+                transfer=()
+                if kind=='heaven':
+                    x,y=load_map(scene).nearest_walkable(*HEAVEN_ARRIVALS[0])
+                    transfer=g.change_scene(dict(id=-scene,to=scene,arrival=(x,y)),('npc_quest','heaven:1'))
+                name=meta['name'] if kind!='heaven' else '天庭除妖'
+                replies=(*transfer,*g.progression.task_packets(),*Quests(g).scene_packets(),*g.sync_world_npcs(),
+                         notice('已领取'+name+'第'+str(rings[g.character['id']])+'环'+task_type+'。'))
                 if kind in LOTUS_RULES:replies=(g.close_npc_dialogue(),*replies)
                 if kind=='lotus_help':
                     g.character['gold']=g.progression.snapshot()['gold']
@@ -941,6 +1054,9 @@ class Quests:
                 ('<我找你有其他事>',dict(kind='npc_quest',op='sanjie_other',task=row['id'])),
                 ('离开',dict(kind='npc_quest',op='close')),
             ])
+        if row['kind']=='heaven':
+            # 真服口径：站在天庭除妖目标前点击天王直接进入战斗，不再多弹一次挑战选项。
+            return self.start(row)
         return self._menu(nid,'这是'+ACTIVITIES[row['kind']]['name']+'第'+str(row['ring'])+'环任务目标。',
                           [('挑战任务目标',dict(kind='npc_quest',op='fight',task=row['id']))])
 
@@ -1012,11 +1128,32 @@ def reference_roster(task, party_size):
     encounter=ENCOUNTERS['encounters'].get(task['kind'])
     if not encounter:
         return []
-    count=4 if party_size<=3 else 7 if party_size==4 else 8
+    # 工作台的「出战数」写在 encounter.size 上；没写才按队伍人数取默认值
+    # （单人 4 只、4 人 7 只、5 人 8 只）。三界令有自己的逐场规则，不吃这个字段。
+    default_total=4 if party_size<=3 else 7 if party_size==4 else 8
+    try:
+        wanted=int(encounter.get('size') or 0)
+    except (TypeError,ValueError):
+        wanted=0
+    total=default_total if task.get('kind')=='sanjie' or not wanted else max(1,min(wanted,10))
     rng=Random(task['token'])
     roster=[]
-    for index in range(count):
-        row=encounter['roster'][index] if 'roster' in encounter else encounter['stats']
+    # 分场阵容（天庭四大天王）：branch 就是第几场，按环数轮换由领取处写进 branch。
+    rows=[]
+    waves=encounter.get('waves')
+    if isinstance(waves,list) and waves:
+        try:
+            wave_index=int(task.get('branch') or 0)
+        except (TypeError,ValueError):
+            wave_index=0
+        wave=waves[wave_index%len(waves)]
+        if isinstance(wave,dict):
+            rows=list(wave.get('roster') or [])
+    if not rows:
+        rows=list(encounter.get('roster') or [])
+    for index in range(total):
+        # 阵容表比需要的人数短时循环取，避免 IndexError
+        row=rows[index % len(rows)] if rows else encounter['stats']
         stats={key:row[key] for key in ('hpmax','mpmax','attack','initiative','defense','mag',
                                        'reference_element_resist','reference_element_power') if key in row}
         for key in ('attack','initiative'):
@@ -1027,10 +1164,33 @@ def reference_roster(task, party_size):
             name+='恶鬼'
         else:
             name,shape=row['name'],row['type']
-        has_spells=rng.randint(1,100)<(100 if task['kind']=='ghost' else 40)
-        stats.update(skills=dict.fromkeys(ENCOUNTERS['skills'],1) if has_spells else {},
-                     enemy_spell_percent=80, reference_monster=row.get('reference_id'))
-        roster.append(dict(type=shape,name=name,guardian_type=0,combat_stats=stats))
+        # 每单位技能：写了 skills 就照写，没写才按原来的概率给全表技能。
+        # 本机战斗靠 profiles 表找技能定义，控制/治疗/秘法这些家族缺配套状态机，
+        # 放出来会卡回合，所以统一过一遍 is_safe 再放进 combat_stats。
+        from native946_dungeon_route_plan import is_safe
+        picked=row.get('skills')
+        if isinstance(picked,list) and picked:
+            ids=[int(x) for x in picked if str(x).lstrip('-').isdigit()]
+            skills=dict.fromkeys((sid for sid in ids if is_safe(sid)), 1)
+        elif isinstance(picked,dict) and picked:
+            skills={int(k):v for k,v in picked.items()
+                    if str(k).lstrip('-').isdigit() and is_safe(int(k))}
+        else:
+            has_spells=rng.randint(1,100)<(100 if task['kind']=='ghost' else 40)
+            # 技能池里混进非整数（历史数据里有过空对象）会让 dict.fromkeys 直接抛错，
+            # 这里只取能当技能编号用、且本机放得出来的值。
+            pool=[int(x) for x in (ENCOUNTERS.get('skills') or ())
+                  if isinstance(x,(int,float)) and not isinstance(x,bool) and is_safe(int(x))]
+            skills=dict.fromkeys(pool,1) if (has_spells and pool) else {}
+        stats.update(skills=skills, enemy_spell_percent=80,
+                     reference_monster=row.get('reference_id'))
+        # 数量：一个阵容单位派生几个怪；默认 1，保持旧行为
+        repeat=max(1,min(int(row.get('count') or 1),total))
+        for _ in range(repeat):
+            if len(roster)>=total:
+                break
+            roster.append(dict(type=shape,name=name,guardian_type=0,
+                               combat_stats=dict(stats,skills=dict(skills))))
     return roster
 
 
@@ -1073,9 +1233,30 @@ class QuestBattle(WildBattle):
             stats.pop('reference_monster',None)
             built=[]
             for unit in self.sanjie_script['party']:
-                shape,ref_stats=sanjie_reference(unit['name'],unit['shape'])
+                override=unit.get('shape_override')
+                shape,ref_stats=sanjie_reference(unit['name'],override or unit['shape'],
+                                                 fixed=bool(override))
                 combat=dict(stats);combat.update(ref_stats)
-                built.append(dict(name=unit['name'],type=shape,guardian_type=0,combat_stats=combat))
+                # 内容工作台允许给单个怪写死数值 / 抗性 / 技能：显式字段优先于按造型派生的默认值。
+                for key in ('hpmax','mpmax','attack','initiative','defense','mag'):
+                    value=unit.get(key)
+                    if isinstance(value,int) and not isinstance(value,bool):
+                        combat[key]=value
+                resist=unit.get('reference_element_resist')
+                if isinstance(resist,dict) and resist:
+                    combat['reference_element_resist']=dict(resist)
+                picked=unit.get('skills')
+                if isinstance(picked,list) and picked:
+                    combat['skills']=dict.fromkeys(
+                        (int(x) for x in picked if str(x).lstrip('-').isdigit()), 1)
+                # 数量：一个阵容单位派出几个同名怪，最多占满敌方槽位。
+                repeat=max(1,min(int(unit.get('count') or 1),ENEMY_SLOTS))
+                for _ in range(repeat):
+                    if len(built)>=ENEMY_SLOTS:
+                        break
+                    built.append(dict(name=unit['name'],type=shape,guardian_type=0,
+                                      combat_stats=dict(combat,
+                                                        skills=dict(combat.get('skills') or {}))))
             roster=built
         buzhou_patrol = task.get('school_objective') == 'patrol' and task['scene'] == 2360
         if buzhou_patrol:
@@ -1657,6 +1838,17 @@ class QuestBattle(WildBattle):
         db.executemany("INSERT INTO native_npc_quest_members VALUES(?,?,?,'active')",
                        [(qid,cid,stage) for cid,_ in members])
 
+    def advance_heaven(self,db,members):
+        """天庭除妖同一轮内的下一场：新建任务目标，不重新占用领取次数。"""
+        stage=members[0][1]+1
+        scene,x,y,nid,name,shape=heaven_stage_target(stage)
+        now=int(time())
+        qid=db.execute('INSERT INTO native_npc_quests(token,kind,branch,leader_id,created,expires,scene,x,y,npc,name,shape,dynamic) '
+                       "VALUES(?,'heaven',?,?,?,?,?,?,?,?,?,?,0)",
+                       (token_hex(24),stage-1,self.leader,now,now+TTL,scene,x,y,nid,name,shape)).lastrowid
+        db.executemany("INSERT INTO native_npc_quest_members VALUES(?,?,?,'active')",
+                       [(qid,cid,stage) for cid,_ in members])
+
     def settle(self,db,victory):
         if self.state['settled']:return
         from native946_double_time import TASKS, award_captain, experience_rates
@@ -1695,8 +1887,17 @@ class QuestBattle(WildBattle):
                         value['experience'] = value['experience'] * hero_rate // 100
                         value['guardian_experience'] *= guardian_rate
                     if value['rare']:rare_available=False
-                    round_complete=not self.sanjie_tier or member['ring']==len(self.sanjie_tier['targets'])
+                    if self.sanjie_tier:
+                        total=len(self.sanjie_tier['targets'])
+                    elif self.task['kind']=='heaven':
+                        total=len(ACTIVITIES['heaven']['targets'])
+                    else:
+                        total=0
+                    round_complete=not total or member['ring']>=total
                     settle_reward(db,g,self.task,member['ring'],self.id,value,complete_round=round_complete)
+                    if self.task['kind']=='heaven':
+                        # finish() 要用它决定台词、下一位天王的落点和是否结束这一轮。
+                        self.state.setdefault('heaven_stage',{})[cid]=member['ring']
                     if not round_complete:next_members.append((cid,member['ring']))
                     if double_time and cid == self.leader and len(self.games) == 5:
                         award_captain(db, cid, now)
@@ -1715,7 +1916,9 @@ class QuestBattle(WildBattle):
                                      experience=value['guardian_experience'], neidan_experience=base_guardian * neidan_rate,
                                      stunt_experience=base_guardian)
             self.state.setdefault('rewards',{})[cid]=value
-        if next_members:self.advance_sanjie(db,next_members)
+        if next_members:
+            if self.sanjie_tier:self.advance_sanjie(db,next_members)
+            elif self.task['kind']=='heaven':self.advance_heaven(db,next_members)
         self.state['settled']=True
 
     def finish(self,victory):
@@ -1758,29 +1961,60 @@ class QuestBattle(WildBattle):
                         reward_lines.append(f'您获得#G{delivered}#n枚{name}')
                     if pending:
                         reward_lines.append(f'{name}×{pending}已暂存，可找宋寒领取。')
-                self.service.enqueue(g,screen_notice('#r'.join(reward_lines)),g.menu(ending,['离开'],npc_id=self.task['npc']),
+                self.service.enqueue(g,screen_notice('#r'.join(reward_lines)),
+                                     close_only_menu(g,self.task['npc'],ending),
                                      *g.progression.task_packets())
+            elif value.get('victory') and self.task['kind']=='heaven':
+                stage=self.state.get('heaven_stage',{}).get(cid,self.task['branch']+1)
+                g.progression._cached_snapshot=None
+                reward_lines=[f'您获得#G{value["experience"]}#n经验',f'您获得#G{value["gold"]}#n两现金']
+                if value.get('guardian_experience'):
+                    reward_lines.append(f'您的守护获得#G{value["guardian_experience"]}#n经验')
+                for kind,(delivered,pending) in value.get('token_delivery',{}).items():
+                    name=DAILY_CONTENT['items'][str(kind)]['name']
+                    if delivered:reward_lines.append(f'您获得#G{delivered}#n枚{name}')
+                    if pending:reward_lines.append(f'{name}×{pending}已暂存，可找宋寒领取。')
+                transfer=()
+                if stage<len(HEAVEN_ARRIVALS):
+                    scene=self.task['scene']
+                    x,y=load_map(scene).nearest_walkable(*HEAVEN_ARRIVALS[stage])
+                    transfer=g.change_scene(dict(id=-scene,to=scene,arrival=(x,y)),
+                                            ('npc_quest','heaven:'+str(stage+1)))
+                self.service.enqueue(g,*transfer,screen_notice('#r'.join(reward_lines)),
+                                     close_only_menu(g,self.task['npc'],HEAVEN_ENDINGS[stage-1]),
+                                     *g.progression.task_packets(),*Quests(g).scene_packets(),*g.sync_world_npcs())
             else:
                 self.service.enqueue(g,screen_notice(text) if value.get('victory') else notice(text))
             g.last_event=dict(action='npc_quest_battle_finished',task_id=self.task['id'],victory=value.get('victory',False),reward=value)
 
 
 def task_details(row):
-    title=ACTIVITIES[row['kind']]['name']+' 第'+str(row['ring'])+'环'
+    total_rings=ACTIVITY_RINGS.get(row['kind'])
+    if total_rings:
+        title='%s 第%d/%d环' % (ACTIVITIES[row['kind']]['name'],row['ring'],total_rings)
+    else:
+        title=ACTIVITIES[row['kind']]['name']+' 第'+str(row['ring'])+'环'
+    # 任务追踪里的目标人名统一用「红色带下划线」，和客户端原生任务栏一致。
+    named='#u#R'+row['name']+'#n'
     tier=SANJIE_TIERS.get(row['branch']) if row['kind']=='sanjie' else None
-    if row['kind'] in LOTUS_RULES:
+    if row['kind']=='heaven':
+        title='天庭除妖'
+        # 截图里的「当前第 N 次」是当天接取次数，四位天王共用同一个 N。
+        text='去天宫找'+named+'挑战！当前第 '+str(row.get('accepted_count') or 1)+' 次'
+        description='四大天王一轮：广目 → 多闻 → 持国 → 增长，四位全部击败后需重新接取任务。20分钟内完成任务战斗。'
+    elif row['kind'] in LOTUS_RULES:
         rule=LOTUS_RULES[row['kind']]
         source=rule['task_texts'][row['ring']-1] if row['kind']=='lotus' else rule['task_text']
         scene=world().scene(row['scene'])['scene_name']
         title=f'【{rule["name"]}】第{row["ring"]}/{rule["rings"]}环'
-        text=source.replace('{目标}',row['name']).replace('{场景}',scene)
+        text=source.replace('{目标}',named).replace('{场景}',scene)
         text+=f'（{scene} {row["x"]}，{row["y"]}）'
-        description=('按任务提示找到'+row['name']+
+        description=('按任务提示找到'+named+
                      ('，交谈或将其击败后回来领下一环。' if row['kind']=='lotus' else '，完成求助挑战。'))
     elif tier:
         title='【三界令】'+tier['branch']
         total=len(tier['targets'])
-        text=f'前往{world().scene(row["scene"])["scene_name"]}挑战{row["name"]}（{row["x"]}，{row["y"]}）。第{row["ring"]}/{total}场。'
+        text=f'前往{world().scene(row["scene"])["scene_name"]}挑战{named}（{row["x"]}，{row["y"]}）。第{row["ring"]}/{total}场。'
         description=(f'清完本轮全部 {total} 场可获得{tier["token_points"]}枚三界令。'
                      '实际发放受每日上限和当天已获数量影响。')
         if hongyi := tier.get('hongyi_reward'):
@@ -1791,7 +2025,7 @@ def task_details(row):
         text,description=supply_text(row)
     elif row.get('school_objective')=='visit':
         title+=' · 找人'
-        text='前往'+world().scene(row['scene'])['scene_name']+'，向'+row['name']+'送交书信。'
+        text='前往'+world().scene(row['scene'])['scene_name']+'，向'+named+'送交书信。'
         description='找到联系人后选择送交师父的书信。'
     elif row.get('school_objective')=='patrol':
         title+=' · 巡逻'
@@ -1799,8 +2033,11 @@ def task_details(row):
         text=f'在{world().scene(row["scene"])["scene_name"]}（{row["x"]}，{row["y"]}）附近巡逻（{done}/2场）。'
         description='在标记附近走动，完成两场巡逻战斗。'
     else:
-        text='前往'+world().scene(row['scene'])['scene_name']+'挑战'+row['name']+'（'+str(row['x'])+'，'+str(row['y'])+'）。'
-        description='30分钟内击败强盗，胜利后获得普通藏宝图（6020）。' if row['kind']=='treasure' else '20分钟内完成任务战斗。'
+        text='前往'+world().scene(row['scene'])['scene_name']+'挑战'+named+'（'+str(row['x'])+'，'+str(row['y'])+'）。'
+        if row['kind']=='treasure':
+            description='30分钟内击败强盗，胜利后获得普通藏宝图（6020）。'
+        else:
+            description='20分钟内完成任务战斗。'
     return dict(title=title,text=text,description=description,
                 **{key:row[key] for key in ('scene','x','y','npc')})
 
@@ -1810,7 +2047,7 @@ def append_task_records(snapshot,trace,listing):
         if row['expires']<=time():continue
         qid=930000+row['id'];details=task_details(row)
         deadline=datetime.fromtimestamp(row['expires'],timezone(timedelta(hours=8))).strftime('%H:%M')
-        text=details['text']+'截止时间 '+deadline+'。'
+        text=details['text']+('' if row['kind']=='heaven' else '截止时间 '+deadline+'。')
         trace_title, trace_text = details['title'], text
         objective = row.get('school_objective')
         if objective == 'visit':

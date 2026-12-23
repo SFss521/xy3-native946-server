@@ -8,7 +8,7 @@ import unittest
 
 from native946_activities import Activities,CALLBACK,RECORDS as ACTIVITIES
 from native946_codec import packet
-from native946_dungeons import DATA,RECORDS,BY_NAME,ENTRANCES,Dungeons,NPC_RECORDS,description,VERIFIED_RULES
+from native946_dungeons import DATA,RECORDS,BY_NAME,ENTRANCES,Dungeons,NPC_RECORDS,ROUTE_KEYS,description,VERIFIED_RULES
 from native946_login import MessageReader
 from native946_map import load_map
 from native946_world import world
@@ -84,15 +84,15 @@ class DungeonCatalogTests(unittest.TestCase):
         self.assertTrue(all(str(kind) in DATA['item_metadata'] for row in RECORDS.values() for kind,_ in row['Rewards']))
 
     def test_every_static_entrance_matches_original_world_without_coordinate_guessing(self):
-        self.assertEqual(sum(bool(v) for v in ENTRANCES.values()),26)
+        self.assertEqual(sum(bool(v) for v in ENTRANCES.values()),28)
         for key,targets in ENTRANCES.items():
             for target in targets:
                 npc=world().npc(target['scene'],target['npc'])
                 self.assertIsNotNone(npc)
                 self.assertEqual((target['x'],target['y']),(npc['x']//20,npc['y']//20))
                 self.assertIn(key,NPC_RECORDS[target['scene'],target['npc']])
-        self.assertEqual(ENTRANCES[11],[]) # Original randomized instance portals.
-        self.assertEqual(ENTRANCES[18],[]) # Coordinate-only spatial rift.
+        self.assertEqual(ENTRANCES[11],[dict(scene=2446,npc=7996,name='时轮上人',x=97,y=63)])
+        self.assertEqual(ENTRANCES[18],[dict(scene=2223,npc=5991,name='剑客',x=69,y=38)])
         self.assertEqual(ENTRANCES[19],[dict(scene=2223,npc=8013,name='问剑使者',x=87,y=48)])
 
 
@@ -134,31 +134,37 @@ class DungeonDispatchTests(unittest.TestCase):
         self.assertEqual(seen,set(RECORDS))
         self.assertEqual(self.p.snapshot(),before)
 
-    def test_sword_npc_is_unavailable_and_explicit_catalog_keeps_navigation(self):
+    def test_sword_npc_offers_the_zodiac_dungeon_and_keeps_navigation(self):
         target=ENTRANCES[19][0];self.teleport(target);before=self.p.snapshot()
-        opened=self.send(1034,target['npc'])
-        self.assertEqual([mid(p) for p in packets(opened)],[1183,100])
-        self.assertFalse(self.g.dialog_open)
+        self.send(1034,target['npc'])
+        self.assertTrue(self.g.dialog_open)
+        self.assertIn(19,{a['key'] for a in self.g.dialog_actions
+                           if a.get('kind')=='dungeon_route' and a.get('op')=='show'})
         reply=Dungeons(self.g).detail(19,CALLBACK)
-        self.assertIn('封圣165级',text(reply));self.assertNotIn('十二生肖',text(reply))
+        self.assertIn('封圣165级',text(reply))
         reply=packets(self.choose('dungeon_navigate'))
         expected=packet(2966,['number']*4+['string'],[87,48,2223,8013,'问剑使者'])
         self.assertIn(expected,reply);self.assertFalse(self.g.dialog_open)
-        self.assertEqual(self.p.snapshot(),before)
 
-    def test_shared_unavailable_entrance_displays_one_native_notice(self):
+    def test_shared_entrance_offers_each_available_dungeon(self):
         target=ENTRANCES[1][0];self.teleport(target)
-        closed=packets(self.send(1034,target['npc']))
-        self.assertEqual([mid(p) for p in closed],[1183,100])
-        notice=MessageReader(closed[-1][1:]).string().decode('gb18030')
-        self.assertTrue(all(RECORDS[key]['Name'] in notice for key in (1,6,8)))
-        self.assertEqual(self.g.dialog_actions,[])
+        self.send(1034,target['npc'])
+        self.assertTrue(self.g.dialog_open)
+        offered={a['key'] for a in self.g.dialog_actions
+                 if a.get('kind')=='dungeon_route' and a.get('op')=='show'}
+        self.assertEqual(offered,{1,6,8})
 
     def test_all_detail_documents_and_reward_pages_do_not_accept_or_pay(self):
         before=self.p.snapshot();dungeons=Dungeons(self.g)
         for key,row in RECORDS.items():
-            self.assertIn(row['Desc'].split('#r')[0],text(dungeons.detail(key,CALLBACK)))
-            self.assertIn('7 场阶段战斗' if key==26 else '待接通',text(dungeons.detail(key,CALLBACK)))
+            shown=text(dungeons.detail(key,CALLBACK))
+            self.assertIn(row['Desc'].split('#r')[0],shown)
+            if key==26:
+                self.assertIn('7 场阶段战斗',shown)
+            elif key in ROUTE_KEYS:
+                self.assertIn('本机战斗',shown)
+            else:
+                self.assertIn('待接通',shown)
             output=[];page=0
             while True:
                 output.append(text(dungeons.document(key,page,CALLBACK)))
@@ -181,14 +187,6 @@ class DungeonDispatchTests(unittest.TestCase):
         Activities(self.g).detail(row['id'])
         self.assertTrue(any(a['op']=='dungeon_dialogues' for a in self.g.dialog_actions))
         self.assertTrue(any(a['op']=='guide' for a in self.g.dialog_actions))
-
-    def test_unavailable_dungeon_invalidates_prior_npc_dialogue(self):
-        target=ENTRANCES[19][0];self.teleport(target)
-        self.g.dialog_actions=[dict(kind='activity',op='dungeon_list',section='npc',page=0)]
-        self.g.menu('旧对话',['旧入口'],target['npc'])
-        self.send(1034,target['npc']);before=self.p.snapshot()
-        self.assertIsNone(self.login.receive(packet(1032,['byte','number'],[1,target['npc']])))
-        self.assertEqual(self.p.snapshot(),before)
 
     def test_battle_and_malformed_hall_refresh_do_not_replace_state_or_dialogue(self):
         Dungeons(self.g).listing();actions=deepcopy(self.g.dialog_actions)
@@ -312,7 +310,7 @@ class NativeEntranceDungeonTests(unittest.TestCase):
     def qualify(self):
         with self.p.transaction() as db:
             db.execute('UPDATE characters SET level=180 WHERE id=?',(self.p.cid,))
-            db.execute('UPDATE cultivation_state SET ascension=1,sanctification=1 WHERE character_id=?',(self.p.cid,))
+            db.execute('UPDATE cultivation_state SET rebirth=1,ascension=1,sanctification=1 WHERE character_id=?',(self.p.cid,))
             db.execute('UPDATE progression SET cor=200,strength=200,speed=200 WHERE character_id=?',(self.p.cid,))
         self.g.character['level']=180
         hero=self.p.snapshot()
@@ -397,7 +395,8 @@ class NativeEntranceDungeonTests(unittest.TestCase):
                 self.send(1034,GUIDE[key])
             if index+1<len(waves):
                 self.assertNotIn('claim',[a.get('op') for a in self.g.dialog_actions])
-                self.choose('travel')
+                if waves[index+1][0]!=scene:
+                    self.choose('travel')
         if key==26:
             self.assertIn(packet(4161,['number'],[77]),packets(self.login.receive(packet(4167,[],[]))))
         self.assertIn('可领取奖励',text(self.send(1034,GUIDE[key])))
@@ -418,6 +417,72 @@ class NativeEntranceDungeonTests(unittest.TestCase):
         self.send(1034,GUIDE[key])
         self.choose('leave')
         self.assertEqual(self.g.character['map_id'],ENTRANCES[key][0]['scene'])
+
+    def test_daily_dungeon_one_to_nine_are_wired(self):
+        from native946_dungeon_routes import ROUTES
+        self.assertEqual(sorted(key for key in ROUTES if 1<=key<=9),list(range(1,10)))
+        for key in range(1,10):
+            self.assertGreaterEqual(len(ROUTES[key]['waves']),2)
+            self.assertTrue(ROUTES[key]['rewards'])
+
+    def test_daily_dungeon_full_loop_grants_catalog_reward(self):
+        from native946_dungeon_routes import ROUTES
+        self.play(1)
+        kind=next(int(k) for k in ROUTES[1]['rewards'] if int(k)<900000)
+        with self.p.transaction(write=False) as db:
+            have=db.execute('SELECT sum(amount) FROM inventory WHERE character_id=? AND type=?',
+                            (self.p.cid,kind)).fetchone()[0] or 0
+        self.assertGreaterEqual(have,1)
+
+    def test_abandon_starts_a_ten_minute_cooldown(self):
+        from time import time
+        self.qualify();self.open_entry(1);self.choose('accept')
+        self.send(1034,ENTRANCES[1][0]['npc']);self.choose('travel')
+        self.send(1034,980101)
+        self.choose('abandon')
+        with self.p.transaction(write=False) as db:
+            row=db.execute("SELECT reset_at FROM native_dungeon_runs WHERE character_id=? "
+                           "AND dungeon_id=1 AND state='abandoned'",(self.p.cid,)).fetchone()
+        self.assertGreater(row[0],int(time())+500)
+        self.send(1034,ENTRANCES[1][0]['npc'])
+        self.choose('show',key=1)
+        self.assertIn(98,[mid(value) for value in packets(self.choose('accept'))])
+
+    def test_weekly_dungeons_are_wired(self):
+        from native946_dungeon_routes import ROUTES
+        for key in (10,11,12,13,14,28):
+            self.assertIn(key,ROUTES)
+            self.assertTrue(ROUTES[key].get('weekly'))
+            self.assertGreaterEqual(len(ROUTES[key]['waves']),3)
+
+    def test_shilun_entry_is_the_native_npc(self):
+        self.qualify()
+        self.open_entry(11)
+        self.assertIn('accept',[a['op'] for a in self.g.dialog_actions])
+
+    def test_weekly_dungeon_full_loop_and_weekly_reset(self):
+        from time import time
+        from native946_dungeon_routes import read_run
+        self.play(10)
+        with self.p.transaction(write=False) as db:
+            run=read_run(db,self.p.cid,10)
+        self.assertEqual(run['state'],'completed')
+        self.assertGreater(run['reset_at'],int(time())+5*86400)
+
+    def test_challenge_and_other_mijing_are_wired(self):
+        from native946_dungeon_routes import ROUTES
+        for key in (15,16,17,18,19,20,21,22,23,24,27):
+            self.assertIn(key,ROUTES)
+            self.assertGreaterEqual(len(ROUTES[key]['waves']),3)
+
+    def test_other_mijing_full_loop(self):
+        self.play(22)
+
+    def test_zodiac_dungeon_is_weekend_only(self):
+        self.qualify();self.open_entry(19)
+        with patch('native946_dungeon_routes.datetime') as clock:
+            clock.now.return_value=__import__('datetime').datetime(2026,12,22,15,0)
+            self.assertIn(98,[mid(v) for v in packets(self.choose('accept'))])
 
     def test_tianpeng_legacy_third_win_remains_claimable_once(self):
         from native946_dungeon_routes import DungeonRoute

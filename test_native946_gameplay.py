@@ -60,7 +60,9 @@ class GameplayTests(unittest.TestCase):
         reader = MessageReader(encoded[3:])
         self.assertEqual([reader.integer() for _ in range(3)], [1, 1, 702])
         self.assertEqual(reader.string(), b"1233")
-        self.assertEqual([reader.integer() for _ in range(3)], [4, 1, 1])
+        # 第 7 个字段是名牌用的转生档位（c_init_fighter 的 rei），不是等级；
+        # 这个角色不在库里，外观默认 0 转，所以这一位是 0。
+        self.assertEqual([reader.integer() for _ in range(3)], [4, 1, 0])
         self.assertEqual(reader.take(6), bytes(6))
         self.assertEqual([reader.integer() for _ in range(6)], [0]*6)
         self.assertEqual(reader.take(1), b"\x00")
@@ -129,6 +131,13 @@ class GameplayTests(unittest.TestCase):
                 replies = self.game.begin_battle()
                 entry = next(p for p in replies if p.startswith(message_id(2171)))
                 self.assertEqual(MessageReader(entry[3:]).integer(), background)
+
+    def test_training_battle_carries_jueshi_skills(self):
+        skills = [dict(id=2044, desc='战斗中提升自身速度30%。')]
+        with patch('native946_jueshi.war_skills', return_value=skills):
+            replies = self.game.begin_battle()
+        entry = next(p for p in replies if p.startswith(message_id(2171)))
+        self.assertIn(field(('array', 'weapon2_skill'), skills), entry)
 
     def test_exit_preserves_auto_mode_and_panel_in_the_world(self):
         self.game.begin_battle();replies=self.call(2178,number(2))

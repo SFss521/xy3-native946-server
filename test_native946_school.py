@@ -13,9 +13,10 @@ from native946_gameplay import NativeGameplay
 from native946_login import MessageReader, string_field
 from native946_map import DIRECTIONS, load_map
 from native946_npc_quests import Quests, day_key
+from native946_potential import ensure as potential_schema
 from native946_progression import DATA, Progression
-from native946_school import (EXTRA_SKILLS, MASTERS, NATIVE_SCHOOL_DESCRIPTIONS, SCHOOL_SKILLS, SKILLS, SUPPLY_TIERS,
-                              VISIT_TIERS, contribution, draw_objective)
+from native946_school import (EXTRA_SKILLS, FLIGHT_STUNTS, MASTERS, NATIVE_SCHOOL_DESCRIPTIONS, SCHOOL_SKILLS,
+                              SKILLS, SUPPLY_TIERS, VISIT_TIERS, contribution, draw_objective)
 from native946_world import world
 from test_native946_wilderness_party import mid
 
@@ -37,6 +38,15 @@ class SchoolTests(unittest.TestCase):
                        (self.progression.cid,))
         s = self.progression.snapshot()
         self.progression.set_vitals(s['hpmax'], s['mpmax'])
+        self.give_potential()
+
+    def give_potential(self, cid=None, amount=1_000_000):
+        cid = self.progression.cid if cid is None else cid
+        with self.progression.transaction() as db:
+            potential_schema(db)
+            db.execute('INSERT INTO native_hero_potential(character_id,pote) VALUES(?,?) '
+                       'ON CONFLICT(character_id) DO UPDATE SET pote=excluded.pote', (cid, amount))
+        self.game.character['pote'] = amount
 
     def request(self, kind, *args, prefix=b'', suffix=b''):
         result = self.game.receive(kind, MessageReader(prefix + b''.join(number(n) for n in args) + suffix))
@@ -86,12 +96,14 @@ class SchoolTests(unittest.TestCase):
                        (self.progression.cid,day_key(),ring-1,ring-1,ring))
             db.execute('UPDATE characters SET level=? WHERE id=?',(level,self.progression.cid))
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         with patch('native946_npc_quests.draw_objective',return_value=('supply',item,amount)):
             packets=self.choose_op('task')
         return Quests(self.game).active('school'),packets
 
     def open_supply(self):
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         raw=next(p for p in self.choose_op('supply') if mid(p)==3100)
         reader=MessageReader(raw[3:])
         header=(reader.integer(),reader.take(1)[0],reader.string().decode('gb18030'))
@@ -169,6 +181,7 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(held,[0])
         self.assertIn(98,[mid(p) for p in self.request(3102,session,1)])
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         self.assertIn(2966,[mid(p) for p in self.choose_op('supply_shop')])
         self.visit(2034,1271)
         shop = self.choose_op('open')
@@ -230,7 +243,8 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(after['npc_quests'],[])
         self.assertEqual((after['experience']-before['experience'],after['gold']-before['gold']),(426,7))
         pet=self.game.summons.get(guardian)
-        self.assertEqual((pet['level'],pet['experience']),(5,26))
+        # 守护升级经验已改用官方等级经验表：35+40+53+79+122=329，426-329=97。
+        self.assertEqual((pet['level'],pet['experience']),(6,97))
         self.assertEqual(sum(i['amount'] for i in after['items'] if i['type']==item),1)
         with self.progression.transaction(write=False) as db:
             self.assertEqual(contribution(db,self.progression.cid),10)
@@ -291,6 +305,7 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(self.progression.snapshot()['gold'],515)
         self.assertEqual(sum(i['amount'] for i in self.progression.snapshot()['items'] if i['type']==item),1)
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         with patch('native946_npc_quests.draw_objective',return_value=('supply',4002,1)):
             self.choose_op('task')
         current=Quests(self.game).active('school')
@@ -309,6 +324,7 @@ class SchoolTests(unittest.TestCase):
     def test_visit_requires_the_assigned_contact_and_closes_when_no_other_dialogue_exists(self):
         self.join()
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         with patch('native946_npc_quests.draw_objective',return_value=('visit',(2001,1053),1)):
             self.choose_op('task')
         row=Quests(self.game).active('school')
@@ -355,6 +371,10 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual({skill: school for school, base in SKILLS.items()
                           for skill in base+EXTRA_SKILLS[school]},
                          {int(skill): row['school_id'] for skill,row in actual.items()})
+        # 魔西天 1710 圣心魔影属于圣心秘法；真正的门派飞行是 1711 六道轮回。
+        self.assertEqual(actual[1710]['series'], '圣心秘法')
+        stunts = plain(replay(archive.read('info/info_hero_stunt_skill.lua'))[0])
+        self.assertEqual((stunts[1711]['name'], stunts[1711]['series']), ('六道轮回', '门派飞行'))
         help_rows = plain(replay(archive.read('info/info_help_center.lua'))[0])
         names = {2:'方寸山',7:'东海龙宫',12:'幽冥地府',18:'蜥王殿'}
         for school, description in NATIVE_SCHOOL_DESCRIPTIONS.items():
@@ -395,7 +415,7 @@ class SchoolTests(unittest.TestCase):
                           next_gongxian=label('contribution'),next_money=label('cash'))
         selection = lua.table(get_select_ext=lambda _:12)
         function(lua,init['children'][2],lua.table(panel=panel))(selection,None,None)
-        self.assertEqual(shown_cost,{'potential':0,'contribution':2,'cash':10})
+        self.assertEqual(shown_cost,{'potential':1250,'contribution':0,'cash':30})
         requests = []
         env = lua.table(panel=lua.table(skill=lua.table(get_select_ext=lambda _: 11)),
                         for_caller=lua.table(s_learn_skill=lambda *args: requests.append(args)))
@@ -438,24 +458,26 @@ class SchoolTests(unittest.TestCase):
                 self.visit(2030,3101)
                 rows, _ = self.read_learn_list(self.choose_op('learn'))
                 self.assertTrue(rows)
-                self.assertEqual({row['max_value'] for row in rows},{cap})
+                self.assertEqual({row['max_value'] for row in rows
+                                  if row['skill_id'] not in FLIGHT_STUNTS.values()},{cap})
 
     def test_join_native_school_and_learn_with_single_and_batch_buttons(self):
         self.join()
         self.assertIn(98, [mid(p) for p in self.request(749,11,1)])
         self.visit(2030,3101)
         rows, points = self.read_learn_list(self.choose_op('learn'))
-        learned = self.progression.snapshot()['skills'].keys() & SCHOOL_SKILLS
-        self.assertEqual({r['skill_id'] for r in rows}, {11,12} | learned)
+        # 原端「技能学习」面板只列当前所属门派的 5 阶法术与本门门派飞行。
+        self.assertEqual({r['skill_id'] for r in rows}, {11,12,17})
         self.assertEqual([r['skill_id'] for r in rows[:2]], [11,12])
-        self.assertEqual([(r['next_money'],r['next_contribute'],r['next_pote']) for r in rows[:2]],[(5,0,0),(10,2,0)])
+        self.assertEqual([(r['next_money'],r['next_contribute'],r['next_pote']) for r in rows[:2]],
+                         [(5,0,200),(30,0,1250)])
         self.assertEqual(points, 0)
-        for skill, times, extra in ((12,1,b''), (13,1,b''), (23,1,b''), (11,1,number(7)), (11,2,b'')):
+        for skill, times, extra in ((13,1,b''), (23,1,b''), (11,1,number(7)), (11,2,b'')):
             self.assertIn(98,[mid(p) for p in self.request(749,skill,times,suffix=extra)])
         self.assertEqual(self.progression.snapshot()['gold'],500)
         self.assertIn(699,[mid(p) for p in self.request(749,11,1)])
         rows, _ = self.read_learn_list(self.request(749,11,10))
-        self.assertEqual(rows[0]['cur_value'],11)
+        self.assertEqual(rows[0]['cur_value'],275)
         with self.progression.transaction() as db:
             db.execute('UPDATE learned_skills SET rank=9996 WHERE character_id=? AND skill_id=11',
                        (self.progression.cid,))
@@ -463,15 +485,19 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual((rows[0]['cur_value'],rows[0]['max_value']),(10000,10000))
         self.assertIn(98,[mid(p) for p in self.request(749,11,1)])
         restored = Progression(self.db,self.hero['owner'],self.hero['id']).snapshot()
-        self.assertEqual((restored['skills'][11],restored['gold']),(10000,425))
+        self.assertEqual((restored['skills'][11],restored['gold']),(10000,440))
         self.visit(2080,2709)
         self.assertFalse(any(isinstance(a,dict) and a.get('op') in ('join','task') for a in self.game.dialog_actions))
         rows,_=self.read_learn_list(self.choose_op('learn'))
-        learned = self.progression.snapshot()['skills'].keys() & SCHOOL_SKILLS
-        self.assertEqual({r['skill_id'] for r in rows}, {21,22} | learned)
+        # 别的门派师父面板只列该师父所在门派的技能（化生寺 1 阶/2 阶，等级 20 可学），
+        # 不套用角色当前所属门派（方寸山）的技能，也不显示飞行行。
+        self.assertEqual({r['skill_id'] for r in rows}, {21,22})
         self.assertIn(98,[mid(p) for p in self.request(749,11,1)])
-        cross_rows,_=self.read_learn_list(self.request(749,31,1))
-        self.assertEqual(next(row['cur_value'] for row in cross_rows if row['skill_id']==31),1)
+        self.assertIn(98,[mid(p) for p in self.request(749,31,1)])
+        learned_rows,_=self.read_learn_list(self.request(749,21,1))
+        self.assertEqual(next(r['cur_value'] for r in learned_rows if r['skill_id']==21),25)
+        self.assertEqual(self.progression.snapshot()['gold'],435)
+        self.assertEqual(self.progression.snapshot()['skills'].get(31,0),0)
 
     def test_learning_rejection_uses_native_system_chat_instead_of_login_popup(self):
         import sys
@@ -483,15 +509,16 @@ class SchoolTests(unittest.TestCase):
         self.join()
         self.visit(2030,3101)
         self.choose_op('learn')
+        self.give_potential(amount=0)
         before = self.progression.snapshot()
         for _ in range(2):
             replies = self.request(749,12,1)
             self.assertNotIn(888,[mid(p) for p in replies])
             notices = [p for p in replies if mid(p)==98]
-            matching = [p for p in notices if MessageReader(p[1:]).string().decode('gb18030')=='金钱或师门贡献不足。']
+            matching = [p for p in notices if MessageReader(p[1:]).string().decode('gb18030')=='金钱、潜能或师门贡献不足。']
             self.assertEqual(len(matching),1)
             reader = MessageReader(matching[0][1:])
-            self.assertEqual(reader.string().decode('gb18030'),'金钱或师门贡献不足。')
+            self.assertEqual(reader.string().decode('gb18030'),'金钱、潜能或师门贡献不足。')
             self.assertEqual(reader.string(),b'')
             self.assertEqual((reader.integer(),reader.integer()),(1,0))
             reader.finish()
@@ -506,10 +533,10 @@ class SchoolTests(unittest.TestCase):
         env['import'] = lambda name: lua.table(add_chat=lambda *args:shown.append(args))
         consumer = closure(lua,dispatcher['children'][14],env,
                            [lua.table(SYSTEM_CHANNEL=6),lua.table(clone=lambda value:value)])
-        consumer('金钱或师门贡献不足。','',1,0)
+        consumer('金钱、潜能或师门贡献不足。','',1,0)
         self.assertEqual(len(shown),1)
         message = shown[0][0]
-        self.assertEqual((message['channel'],message['content'],message['bg_index']),(6,'金钱或师门贡献不足。',0))
+        self.assertEqual((message['channel'],message['content'],message['bg_index']),(6,'金钱、潜能或师门贡献不足。',0))
 
     def test_saved_proficiency_over_current_cap_cannot_be_charged_or_reduced(self):
         from native946_school import add_contribution
@@ -528,24 +555,69 @@ class SchoolTests(unittest.TestCase):
         with self.progression.transaction(write=False) as db:
             self.assertEqual(contribution(db,self.progression.cid),20)
 
-    def test_near_cap_batch_charges_both_balances_for_the_actual_gain(self):
-        from native946_school import add_contribution
-
+    def test_near_cap_batch_charges_only_the_actual_gain(self):
         self.join()
         with self.progression.transaction() as db:
             db.execute('INSERT INTO learned_skills VALUES(?,12,9997)',(self.progression.cid,))
-            add_contribution(db,self.progression.cid,5)
         self.visit(2030,3101)
         self.choose_op('learn')
-        self.assertIn(98,[mid(p) for p in self.request(749,12,10)])
-        saved = self.progression.snapshot()
-        self.assertEqual((saved['skills'][12],saved['gold']),(9997,500))
-        with self.progression.transaction() as db:
-            self.assertEqual(contribution(db,self.progression.cid),5)
-            add_contribution(db,self.progression.cid,1)
         rows, points = self.read_learn_list(self.request(749,12,10))
-        self.assertEqual((rows[1]['cur_value'],points),(10000,0))
-        self.assertEqual(self.progression.snapshot()['gold'],470)
+        self.assertEqual((rows[1]['cur_value'],rows[1]['max_value'],points),(10000,10000,0))
+        saved = self.progression.snapshot()
+        self.assertEqual((saved['skills'][12],saved['gold']),(10000,470))
+        # 只补 3 点到上限，按一档结算：30 金钱 + 1250 潜能，不扣师门贡献。
+        self.assertEqual(self.game.character['pote'],1_000_000-1250)
+        self.assertIn(98,[mid(p) for p in self.request(749,12,1)])
+
+    def test_flight_stunt_panel_charges_contribution_and_keeps_gold(self):
+        from native946_school import add_contribution
+
+        self.join()
+        cid = self.progression.cid
+        with self.progression.transaction() as db:
+            add_contribution(db, cid, 30000)
+        self.visit(2030, 3101)
+        rows, points = self.read_learn_list(self.choose_op('learn'))
+        flight = next(row for row in rows if row['skill_id'] == 17)
+        self.assertEqual((flight['cur_value'], flight['max_value'], flight['next_money'],
+                          flight['next_contribute'], flight['next_pote']), (0, 20, 0, 2100, 100))
+        self.assertEqual(points, 30000)
+        gold = self.progression.snapshot()['gold']
+        pote = self.game.character['pote']
+
+        packets = self.request(749, 17, 1)
+        self.assertIn(701, [mid(p) for p in packets])
+        rows, _ = self.read_learn_list(packets)
+        self.assertEqual(next(row['cur_value'] for row in rows if row['skill_id'] == 17), 1)
+        saved = self.progression.snapshot()
+        self.assertEqual((saved['gold'], self.game.character['pote'], saved['flight_level']),
+                         (gold, pote - 100, 1))
+        with self.progression.transaction(write=False) as db:
+            self.assertEqual(contribution(db, cid), 30000 - 2100)
+
+        packets = self.request(749, 17, 10)
+        rows, _ = self.read_learn_list(packets)
+        self.assertEqual(next(row['cur_value'] for row in rows if row['skill_id'] == 17), 11)
+        self.assertEqual(self.progression.snapshot()['flight_level'], 2)
+        with self.progression.transaction(write=False) as db:
+            self.assertEqual(contribution(db, cid), 30000 - 2100 - 21000)
+
+    def test_school_flight_teleports_are_three_and_sex_specific(self):
+        from native946_role_growth import save, school_choices
+
+        for role, expected in ((711, [15, 17, 18]), (702, [16, 17, 18])):
+            with self.subTest(role=role):
+                self.hero = self.characters.create('school_fixture', f'传送测试{role}', role)
+                self.game = NativeGameplay(self.hero, self.characters, lambda: ())
+                self.progression = self.game.progression
+                cid = self.progression.cid
+                with self.progression.transaction() as db:
+                    save(db, cid, 'school', {'school': school_choices(db, cid)[0]})
+                self.progression._cached_snapshot = None
+                reply = MessageReader(next(p for p in self.request(1767) if mid(p) == 1763)[3:])
+                destinations = [reply.integer() for _ in range(reply.take(1)[0])]
+                self.assertEqual((destinations, reply.integer()), (expected, 1))
+                reply.finish()
 
     def test_unaffiliated_legacy_witch_joins_at_lizard_instructor(self):
         self.hero = self.characters.create('school_fixture','蜥王殿拜师测试',702)
@@ -605,7 +677,10 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(reader.string().decode('gb18030'), '想知道，飞的滋味吗？')
         self.assertEqual(reader.integer(), 6245)
         labels = [reader.string().decode('gb18030') for _ in range(reader.take(1)[0])]
-        self.assertEqual(labels, ['技能学习', '离开'])
+        # 同族其他门派师父：同一套师门服务菜单，但没有「请师父指点我的秉性」。
+        self.assertEqual(labels, ['师门任务', '技能学习', '打坐修炼', '我要兑换修炼物品',
+                                  '捐献物品获得师门贡献', '我要捐献6～10级作坊物品', '离开'])
+        self.assertNotIn('请师父指点我的秉性', labels)
         self.assertEqual(reader.integer(), 6245)
         reader.integer()
         reader.finish()
@@ -617,14 +692,152 @@ class SchoolTests(unittest.TestCase):
         self.assertFalse(self.game.dialog_open)
         self.assertEqual(self.progression.snapshot()['school'], 18)
 
-    def test_feng_spells_can_only_be_practiced_after_their_own_unlocks(self):
+    def test_other_same_race_masters_share_services_without_nature(self):
+        from native946_role_systems import save
+        from native946_school import School, add_contribution
+
+        self.hero = self.characters.create('school_fixture', '同族师父菜单', 702)
+        self.game = NativeGameplay(self.hero, self.characters, lambda: ())
+        self.progression = self.game.progression
+        self.give_potential()
+        cid = self.progression.cid
+        with self.progression.transaction() as db:
+            save(db, cid, 'school', {'school': 18})
+            db.execute('UPDATE characters SET level=165,gold=500 WHERE id=?', (cid,))
+            add_contribution(db, cid, 500)
+        expected = ['师门任务', '技能学习', '打坐修炼', '我要兑换修炼物品',
+                    '捐献物品获得师门贡献', '我要捐献6～10级作坊物品', '离开']
+
+        def labels_of(packets):
+            raw = next(p for p in packets if mid(p) == 1025)
+            reader = MessageReader(raw[3:])
+            chat = speaker = None
+            for _ in range(reader.take(1)[0]):
+                chat = reader.string().decode('gb18030')
+                speaker = reader.integer()
+            options = [reader.string().decode('gb18030') for _ in range(reader.take(1)[0])]
+            return chat, speaker, options
+
+        # 拜师师父：官方统一菜单，包含「请师父指点我的秉性」，并带 NPC 立绘 speaker。
+        chat, speaker, own = labels_of(self.visit(2361, 6311))
+        self.assertEqual(speaker, 6311)
+        self.assertEqual(own, ['师门任务', '技能学习', '查看门派天赋', '请师父指点我的秉性',
+                               '打坐修炼', '我要兑换修炼物品', '捐献物品获得师门贡献',
+                               '我要捐献6～10级作坊物品', '离开'])
+
+        # 非巫族本门师父（方寸山 3101）同样使用统一菜单并带 speaker。
+        from native946_role_systems import save as save_state
+        with self.progression.transaction() as db:
+            save_state(db, cid, 'school', {'school': 2})
+        chat, speaker, own_cst = labels_of(self.visit(2030, 3101))
+        self.assertEqual(speaker, 3101)
+        self.assertEqual(own_cst, ['师门任务', '技能学习', '查看门派天赋', '请师父指点我的秉性',
+                                   '打坐修炼', '我要兑换修炼物品', '捐献物品获得师门贡献',
+                                   '我要捐献6～10级作坊物品', '离开'])
+        with self.progression.transaction() as db:
+            save_state(db, cid, 'school', {'school': 18})
+
+        # 同族其他门派师父（东岚居/不周山）：都弹出同一套菜单，但没有秉性。
+        for scene, npc in ((2408, 6932), (2360, 6245)):
+            chat, speaker, labels = labels_of(self.visit(scene, npc))
+            self.assertEqual(chat, '想知道，飞的滋味吗？')
+            self.assertEqual(speaker, npc)
+            self.assertEqual(labels, expected)
+            self.assertNotIn('请师父指点我的秉性', labels)
+
+        # 其他种族的师父不会弹这套师门服务菜单。
+        _, _, other_race = labels_of(self.visit(2030, 3101))
+        self.assertEqual(other_race, ['查看门派要求'])
+
+        # 非本门师父即使伪造秉性请求也会被拒绝。
+        self.visit(2408, 6932)
+        with self.assertRaisesRegex(ValueError, '请向本门师父办理师门服务'):
+            School(self.game).execute(6932, dict(kind='school', op='nature'))
+
+        # 同族其他门派师父可以办理师门任务（任务仍归属自己门派），也可以打坐修炼。
+        self.visit(2360, 6245)
+        self.choose_op('task_menu')
+        self.assertIn('task', {a.get('op') for a in self.game.dialog_actions})
+        self.choose_op('task')
+        self.assertEqual(Quests(self.game).active('school')['branch'], 18)
+        self.visit(2408, 6932)
+        self.choose_op('meditation')
+        self.choose(lambda action: action.get('service') == 'meditation' and action.get('value') == 0)
+        with self.progression.transaction(write=False) as db:
+            self.assertEqual(contribution(db, cid), 470)
+
+    def test_nature_menu_uses_native_bingxing_by_race_and_school(self):
+        from native946_bingxing import attribute_fix, get_chc_cfg
+        from native946_role_systems import save
+
+        cases = (
+            # shape, master scene/npc, school, expected native disposition ids
+            (113, (2030, 3101), 2, (1, 10)),
+            (202, (2057, 1287), 12, (9, 12)),
+            (711, (2361, 6311), 18, (16, 17, 18)),
+        )
+        for shape, (scene, npc), school, expected in cases:
+            with self.subTest(shape=shape, school=school):
+                self.hero = self.characters.create('school_fixture', f'秉性测试{shape}', shape)
+                self.game = NativeGameplay(self.hero, self.characters, lambda: ())
+                self.progression = self.game.progression
+                cid = self.progression.cid
+                with self.progression.transaction() as db:
+                    save(db, cid, 'school', {'school': school})
+                    db.execute('UPDATE characters SET level=20 WHERE id=?', (cid,))
+                self.visit(scene, npc)
+                raw = next(p for p in self.choose_op('nature') if mid(p) == 1025)
+                reader = MessageReader(raw[3:])
+                chat = ''
+                speaker = 0
+                for _ in range(reader.take(1)[0]):
+                    chat = reader.string().decode('gb18030')
+                    speaker = reader.integer()
+                labels = [reader.string().decode('gb18030') for _ in range(reader.take(1)[0])]
+                self.assertEqual(speaker, npc)
+                wanted = {get_chc_cfg(value)['name'] for value in expected}
+                offered = {get_chc_cfg(action['value'])['name']
+                           for action in self.game.dialog_actions if action.get('service') == 'nature'}
+                self.assertEqual(offered, wanted)
+                self.assertNotIn('我再想想', labels[:-1])
+                self.assertEqual(labels[-1], '我再想想')
+                self.assertIn('这是你第一次选择秉性，不会收取你的学费。', chat)
+                for value in expected:
+                    row = get_chc_cfg(value)
+                    self.assertIn(row['desc'], chat)
+                    self.assertIn(attribute_fix(value), ''.join(labels))
+                    self.assertIn(row['name'], ''.join(labels))
+                # 飞升后 native need_feng 条目才会出现。
+                choice = expected[0]
+                self.choose(lambda action: action.get('value') == choice)
+                self.assertEqual(self.progression.snapshot()['disposition'], choice)
+
+        self.hero = self.characters.create('school_fixture', '秉性飞升测试', 711)
+        self.game = NativeGameplay(self.hero, self.characters, lambda: ())
+        self.progression = self.game.progression
+        cid = self.progression.cid
+        with self.progression.transaction() as db:
+            save(db, cid, 'school', {'school': 18})
+            db.execute('UPDATE characters SET level=185 WHERE id=?', (cid,))
+            db.execute('INSERT INTO cultivation_state(character_id,ascension) VALUES(?,1) '
+                       'ON CONFLICT(character_id) DO UPDATE SET ascension=1', (cid,))
+        self.visit(2361, 6311)
+        raw = next(p for p in self.choose_op('nature') if mid(p) == 1025)
+        reader = MessageReader(raw[3:])
+        for _ in range(reader.take(1)[0]):
+            reader.string(); reader.integer()
+        self.assertTrue(any(action.get('value') == 19 for action in self.game.dialog_actions))
+
+    def test_feng_spells_are_not_in_master_panel_and_unlock_in_686_panel(self):
         from native946_role_systems import save
         from native946_school import add_contribution
+        from native946_skill6 import unlocked_skills
 
         self.hero = self.characters.create('school_fixture', '天地合测试', 702)
         self.game = NativeGameplay(self.hero, self.characters, lambda: ())
         self.progression = self.game.progression
         cid = self.progression.cid
+        self.give_potential()
         with self.progression.transaction() as db:
             save(db, cid, 'school', {'school': 18})
             db.execute('UPDATE characters SET level=165,gold=500 WHERE id=?', (cid,))
@@ -632,41 +845,103 @@ class SchoolTests(unittest.TestCase):
             db.executemany('INSERT INTO learned_skills VALUES(?,?,0)', ((cid,6036), (cid,6105)))
             add_contribution(db, cid, 20)
 
-        for sealed in (0, 1):
-            with self.subTest(sealed=sealed):
-                with self.progression.transaction() as db:
-                    db.execute('UPDATE cultivation_state SET sanctification=? WHERE character_id=?', (sealed, cid))
-                self.visit(2361, 6311)
-                rows, points = self.read_learn_list(self.choose_op('learn'))
-                self.assertTrue({6036,6105}.isdisjoint(row['skill_id'] for row in rows))
-                for skill in (6036,6105):
-                    self.assertIn(98, [mid(p) for p in self.request(749, skill, 1)])
-                saved = self.progression.snapshot()
-                self.assertEqual((saved['skills'][6036], saved['gold'], points), (0, 500, 20))
-
-        self.assertIn(1867, [mid(p) for p in self.request(1874)])
+        # 未封圣：686 未解锁；师父技能学习面板不列圣心秘法，也不能在师父处修习。
         self.visit(2361, 6311)
-        rows, _ = self.read_learn_list(self.choose_op('learn'))
-        self.assertNotIn(6105, {row['skill_id'] for row in rows})
-        unlocked = next(row for row in rows if row['skill_id'] == 6036)
-        self.assertEqual((unlocked['cur_value'], unlocked['max_value']), (0, 25000))
-        rows, points = self.read_learn_list(self.request(749, 6036, 1))
-        self.assertEqual(next(row['cur_value'] for row in rows if row['skill_id'] == 6036), 1)
-        self.assertEqual((self.progression.snapshot()['gold'], points), (465, 13))
+        rows, points = self.read_learn_list(self.choose_op('learn'))
+        self.assertTrue(rows)
+        self.assertTrue({6036, 6105}.isdisjoint({row['skill_id'] for row in rows}))
+        for skill in (6036,6105):
+            self.assertIn(98, [mid(p) for p in self.request(749, skill, 1)])
+        saved = self.progression.snapshot()
+        self.assertEqual((saved['skills'][6036], saved['gold'], points), (0, 500, 20))
+        self.assertEqual(tuple(unlocked_skills(saved)), ())
 
-        self.assertIn(98, [mid(p) for p in self.request(2817, 6105)])
+        # 封圣：按化境境数逐条解锁 —— 0 境只解第一条 6105。
         with self.progression.transaction() as db:
-            save(db, cid, 'jing', {'level':2,'exp':0})
+            db.execute('UPDATE cultivation_state SET sanctification=1 WHERE character_id=?', (cid,))
         self.visit(2361, 6311)
         rows, _ = self.read_learn_list(self.choose_op('learn'))
-        self.assertNotIn(6105, {row['skill_id'] for row in rows})
-        self.assertIn(686, [mid(p) for p in self.request(2817, 6105)])
+        self.assertTrue({6036, 6105}.isdisjoint({row['skill_id'] for row in rows}))
+        self.assertEqual(tuple(unlocked_skills(self.progression.snapshot())), (6105,))
+        self.assertIn(1867, [mid(p) for p in self.request(1874)])
+
+        # 化境 1 境再解第二条，686 解锁两条；师父面板仍不列圣心秘法。
+        with self.progression.transaction() as db:
+            save(db, cid, 'jing', dict(level=1, exp=0))
+        self.assertEqual(tuple(unlocked_skills(self.progression.snapshot())), (6105, 6036))
         self.visit(2361, 6311)
         rows, _ = self.read_learn_list(self.choose_op('learn'))
-        self.assertIn(6105, {row['skill_id'] for row in rows})
-        rows, points = self.read_learn_list(self.request(749, 6105, 1))
-        self.assertEqual(next(row['cur_value'] for row in rows if row['skill_id'] == 6105), 1)
-        self.assertEqual((self.progression.snapshot()['gold'], points), (435, 7))
+        self.assertTrue({6036, 6105}.isdisjoint({row['skill_id'] for row in rows}))
+        self.assertIn(98, [mid(p) for p in self.request(749, 6036, 1)])
+        self.assertIn(98, [mid(p) for p in self.request(749, 6105, 1)])
+
+    def test_learning_panel_follows_master_school_and_keeps_flight_own_only(self):
+        from native946_role_systems import save
+
+        for shape, sex in ((711, 1), (702, 2)):
+            with self.subTest(shape=shape, sex=sex):
+                self.hero = self.characters.create('school_fixture', '本门技能测试'+str(sex), shape)
+                self.game = NativeGameplay(self.hero, self.characters, lambda: ())
+                self.progression = self.game.progression
+                self.give_potential()
+                cid = self.progression.cid
+                with self.progression.transaction() as db:
+                    save(db, cid, 'school', {'school': 18})
+                    save(db, cid, 'jing', dict(level=4, exp=0))
+                    db.execute('UPDATE characters SET level=165,gold=500 WHERE id=?', (cid,))
+                    db.execute('UPDATE cultivation_state SET rebirth=2,ascension=1,sanctification=1 '
+                               'WHERE character_id=?', (cid,))
+
+                # 本门蜥王殿：5 阶法术 + 门派特技 御影七杀 + 门派飞行。
+                self.visit(2361, 6311)
+                rows, _ = self.read_learn_list(self.choose_op('learn'))
+                ids = {row['skill_id'] for row in rows}
+                self.assertEqual(ids, {6100, 6101, 6102, 6103, 6104, 6127, 6135})
+                # 不列同族其他门派技能，也不列任何圣心秘法。
+                self.assertTrue({6107, 6108, 6114, 6116, 6128, 6129}.isdisjoint(ids))
+                self.assertTrue({6105, 6036, 6112, 6038, 6124, 6133}.isdisjoint(ids))
+
+                # 同族其他门派师父：只显示该师父门派的 5 阶法术，不带门派特技/飞行。
+                self.visit(2360, 6245)  # 不周山(17)
+                rows, _ = self.read_learn_list(self.choose_op('learn'))
+                self.assertEqual({row['skill_id'] for row in rows},
+                                 {6107, 6108, 6109, 6110, 6111})
+                other_master = (2408, 6931) if sex == 1 else (2408, 6932)
+                other_skills = ({6114, 6116, 6118, 6120, 6122} if sex == 1
+                                else {6128, 6129, 6130, 6131, 6132})
+                self.visit(*other_master)
+                rows, _ = self.read_learn_list(self.choose_op('learn'))
+                self.assertEqual({row['skill_id'] for row in rows}, other_skills)
+
+    def test_demon_learning_panel_follows_each_master_school(self):
+        from native946_role_systems import save
+
+        cases = (
+            # (造型, 性别, 角色所属, 本门面板, 本门额外行, 其他师父, 其他门派面板)
+            (202, 2, 12, {111, 112, 113, 114, 115}, {116, 117},
+             ((2054, 1286), {81, 82, 83, 84, 85}), ((2085, 3426), {91, 92, 93, 94, 95})),
+            (212, 1, 12, {111, 112, 113, 114, 115}, {116, 117},
+             ((2085, 3426), {91, 92, 93, 94, 95}), ((2087, 3427), {101, 102, 103, 104, 105})),
+        )
+        for shape, sex, owned, own_rows, own_extra, *others in cases:
+            with self.subTest(shape=shape, sex=sex):
+                self.hero = self.characters.create('school_fixture', '妖族面板'+str(sex), shape)
+                self.game = NativeGameplay(self.hero, self.characters, lambda: ())
+                self.progression = self.game.progression
+                self.give_potential()
+                cid = self.progression.cid
+                with self.progression.transaction() as db:
+                    save(db, cid, 'school', {'school': owned})
+                    db.execute('UPDATE characters SET level=165,gold=500 WHERE id=?', (cid,))
+
+                # 本门幽冥地府：5 阶 + 门派特技 天涯末路 + 门派飞行 问道黄泉。
+                self.visit(2057, 1287)
+                rows, _ = self.read_learn_list(self.choose_op('learn'))
+                self.assertEqual({row['skill_id'] for row in rows}, own_rows | own_extra)
+                for (scene, npc), expected in others:
+                    self.visit(scene, npc)
+                    rows, _ = self.read_learn_list(self.choose_op('learn'))
+                    self.assertEqual({row['skill_id'] for row in rows}, expected)
 
     def test_unaffiliated_witches_use_their_actual_cloud_palace_masters(self):
         for role,name,school,master,other_school,other in (
@@ -743,9 +1018,25 @@ class SchoolTests(unittest.TestCase):
         self.visit(2451,8187)
         self.assertFalse(any(a.get('op')=='west_offer' for a in self.game.dialog_actions))
         self.assertIn(701,[mid(p) for p in self.choose_op('learn')])
+        self.give_potential()
         self.assertIn(699,[mid(p) for p in self.request(749,1701,1)])
         self.visit(2080,2709)
         self.assertFalse(any(a.get('op')=='learn' for a in self.game.dialog_actions))
+        # 695/699 首参必须发基础门派号 19（客户端 mSCHOOL_MXT），不能发存档里的 119/719；
+        # 入门前补学魔西天主修 1701-1705，客户端师门页才列得出魔西天技能。
+        from native946_school import SKILLS as SCHOOL_SKILL_TABLE
+        panel=next(p for p in self.request(742,prefix=b'\x01') if mid(p)==699)
+        reader=MessageReader(panel[3:])
+        self.assertEqual(reader.integer(),19)
+        for _ in range(reader.take(1)[0]):
+            for _ in SCHEMAS['fly_stunt_info']:
+                reader.integer()
+        skills=set()
+        for _ in range(reader.take(1)[0]):
+            reader.string(); reader.string(); reader.integer()
+            skills.add(reader.integer())
+        self.assertTrue(set(SCHOOL_SKILL_TABLE[19]).issubset(skills))
+        self.assertEqual(self.progression.attribute_values()['School'],19)
 
     def test_master_talent_page_and_upgrade_share_actual_grade_and_balances(self):
         from native946_role_growth import cfg, talents
@@ -784,7 +1075,7 @@ class SchoolTests(unittest.TestCase):
         reply=MessageReader(next(p for p in self.request(1767) if mid(p)==1763)[3:])
         destinations=[reply.integer() for _ in range(reply.take(1)[0])]
         tag=reply.integer();reply.finish()
-        self.assertEqual((destinations,tag),([2],1))
+        self.assertEqual((destinations,tag),([1,2,4],1))
         archive=Archive(root/'client-946/bin_script.wdf')
         lua=LuaRuntime(encoding='gb18030')
         shown=[]
@@ -794,20 +1085,20 @@ class SchoolTests(unittest.TestCase):
         env['import']=lambda name:module
         consumer=Reader(chunk(archive,0x80356a68)).prototype()['children'][60]
         function(lua,consumer,env)(lua.table_from(destinations),tag)
-        self.assertEqual(shown,[2])
+        self.assertEqual(shown,[1,2,4])
         dispatched=[]
         env=lua.table(for_caller=lua.table(s_fly_goto_school=dispatched.append))
         button=Reader(chunk(archive,0x8fd2b8ca)).prototype()['children'][0]['children'][8]['children'][0]
         function(lua,button,env)(lua.table(school_id=shown[0]),None,None)
-        self.assertEqual(dispatched,[2])
-        self.assertIn(98,[mid(p) for p in self.request(1765,4)])
+        self.assertEqual(dispatched,[1])
+        self.assertIn(98,[mid(p) for p in self.request(1765,9)])
         self.assertIn(98,[mid(p) for p in self.request(1765,2,suffix=number(4))])
         self.assertEqual(self.hero['map_id'],2001)
         self.request(1765,*dispatched)
-        self.assertEqual(self.hero['map_id'],2030)
-        target=world().npc(2030,3101)
-        self.assertEqual((self.hero['x'],self.hero['y']),load_map(2030).nearest_walkable(target['x']//20,target['y']//20))
-        self.assertEqual(Progression(self.db,self.hero['owner'],self.hero['id']).snapshot()['map_id'],2030)
+        self.assertEqual(self.hero['map_id'],2080)
+        target=world().npc(2080,2709)
+        self.assertEqual((self.hero['x'],self.hero['y']),load_map(2080).nearest_walkable(target['x']//20,target['y']//20))
+        self.assertEqual(Progression(self.db,self.hero['owner'],self.hero['id']).snapshot()['map_id'],2080)
 
     def test_buzhou_flight_skill_appears_on_admission_and_reopens_from_saved_school(self):
         self.hero = self.characters.create('school_fixture', '不周山飞行测试', 702)
@@ -839,9 +1130,11 @@ class SchoolTests(unittest.TestCase):
         self.assertIn(98, [mid(p) for p in self.request(1485, 6135)])
         raw = next(p for p in self.request(1485, 6138) if mid(p)==1763)
         reply = MessageReader(raw[3:])
-        self.assertEqual((reply.take(1),reply.integer(),reply.integer()),(b'\x01',17,1))
+        self.assertEqual(reply.take(1),b'\x03')
+        self.assertEqual([reply.integer() for _ in range(3)],[16,17,18])
+        self.assertEqual(reply.integer(),1)
         reply.finish()
-        self.assertIn(98, [mid(p) for p in self.request(1765, 18)])
+        self.assertIn(98, [mid(p) for p in self.request(1765, 15)])
         self.assertEqual(flight_rows(self.request(1765, 17)), expected)
         reloaded = Progression(self.db, self.hero['owner'], self.hero['id'])
         self.assertEqual(reloaded.snapshot()['map_id'], 2360)
@@ -849,6 +1142,7 @@ class SchoolTests(unittest.TestCase):
     def test_school_battle_credits_contribution_and_cannot_settle_again(self):
         self.join()
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         with patch('native946_npc_quests.draw_objective',return_value=('patrol',None,1)):
             reply=self.choose_op('task')
         self.assertIn(1978,[mid(p) for p in reply])
@@ -898,7 +1192,7 @@ class SchoolTests(unittest.TestCase):
         _, points=self.read_learn_list(self.choose_op('learn'))
         self.assertEqual(points,10)
         rows, points=self.read_learn_list(self.request(749,12,1))
-        self.assertEqual((rows[1]['cur_value'],points),(1,8))
+        self.assertEqual((rows[1]['cur_value'],points),(25,10))
         self.assertIn(12,{row['skill_id'] for row in self.progression.combat_skills()})
         with self.progression.transaction() as db:
             db.execute("UPDATE native_npc_activity_progress SET accepted=20 WHERE character_id=? AND kind='school'",
@@ -909,6 +1203,7 @@ class SchoolTests(unittest.TestCase):
     def test_auto_school_uses_master_menu_and_waits_for_return_to_issue_next(self):
         self.join()
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         opening = self.choose_op('auto_start')
         self.assertIn(100, [mid(p) for p in opening])
         with patch('native946_npc_quests.draw_objective', return_value=('visit',(2001,1053),1)):
@@ -936,6 +1231,7 @@ class SchoolTests(unittest.TestCase):
         self.assertNotEqual(first['id'], second['id'])
         self.assertEqual(second['ring'],2)
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         self.choose_op('auto_stop')
         self.assertIsNone(self.game._auto_school)
         self.assertEqual(Quests(self.game).active('school')['id'],second['id'])
@@ -946,6 +1242,7 @@ class SchoolTests(unittest.TestCase):
         with self.progression.transaction() as db:
             db.execute('DELETE FROM inventory WHERE character_id=? AND type=?',(cid,task['supply_item']))
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         self.choose_op('auto_start')
         route = next(p for p in self.game.tick() if mid(p)==2966)
         shop = MessageReader(route[3:])
@@ -977,12 +1274,14 @@ class SchoolTests(unittest.TestCase):
 
         self.join()
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         with patch('native946_npc_quests.draw_objective',return_value=('patrol',None,1)):
             self.choose_op('task')
         original = Quests(self.game).active('school')
         with self.progression.transaction() as db:
             db.execute('UPDATE native_npc_quests SET scene=2361,x=91,y=120 WHERE id=?',(original['id'],))
         self.visit(2030,3101)
+        self.choose_op('task_menu')
         self.choose_op('auto_start')
         replies = self.game.tick()
         task = Quests(self.game).active('school')
@@ -1008,6 +1307,7 @@ class SchoolTests(unittest.TestCase):
         with patch('native946_npc_quests.draw_objective', return_value=('visit',(2001,1053),1)):
             for _ in range(19):
                 self.visit(2030,3101)
+                self.choose_op('task_menu')
                 self.choose_op('task')
                 self.visit(2001,1053)
                 self.choose_op('visit')
@@ -1015,6 +1315,7 @@ class SchoolTests(unittest.TestCase):
             with self.progression.transaction() as db:
                 db.execute('INSERT OR IGNORE INTO learned_skills VALUES(?,?,0)', (cid,13))
             self.visit(2030,3101)
+            self.choose_op('task_menu')
             self.choose_op('auto_start')
             self.game.tick()
         self.visit(2001,1053)

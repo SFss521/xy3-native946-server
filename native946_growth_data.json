@@ -22853,7 +22853,7 @@
       ]
     },
     "3366": {
-      "growr_max": 1500,
+      "growr_max": 2000,
       "direction": [
         8
       ],
@@ -22878,7 +22878,7 @@
       "name": "逆·金角银角",
       "kind": 13,
       "grow_feng_adj": "0",
-      "grow_min": 100,
+      "grow_min": 120,
       "sk2120": {},
       "race": 3,
       "change_color_item": 5,
@@ -22890,7 +22890,7 @@
       ],
       "type": 3366,
       "take_grade_num": 0,
-      "grow_max": 100,
+      "grow_max": 120,
       "dod_min": 2150,
       "sk50": [
         4798

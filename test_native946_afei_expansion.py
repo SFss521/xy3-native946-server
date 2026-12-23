@@ -39,6 +39,16 @@ class AfeiExpansionTests(unittest.TestCase):
         options = menu(next(p for p in replies if mid(p) == 1025))[1]
         return next(i for i, s in enumerate(options, 1) if s.startswith(prefix))
 
+    def enter_shop(self, game, nid):
+        """商会总管一级菜单：先进「商会」二级菜单，再取商会功能选项。"""
+        replies = self.call(game, 1034, nid)
+        option = self.label(game, nid, '我想申请开店', look=False, replies=replies)
+        return self.choose(game, nid, option)
+
+    def shop_label(self, game, nid, prefix):
+        replies = self.enter_shop(game, nid)
+        return self.label(game, nid, prefix, look=False, replies=replies)
+
     def gold(self, game):
         with game.progression.transaction(write=False) as db:
             return db.execute('SELECT gold FROM characters WHERE id=?', (game.progression.cid,)).fetchone()[0]
@@ -180,24 +190,24 @@ class AfeiExpansionTests(unittest.TestCase):
         with self.a.progression.transaction() as db:
             db.execute('UPDATE characters SET gold=1000')
             give(db, self.a.progression, 6106, 2)
-        self.choose(self.a, nid, self.label(self.a, nid, '开设物品商铺'))
+        self.choose(self.a, nid, self.shop_label(self.a, nid, '开设物品商铺'))
         self.assertEqual(self.gold(self.a), 1000)
         self.buff(self.a)
-        self.choose(self.a, nid, self.label(self.a, nid, '开设物品商铺'))
-        bag = self.choose(self.a, nid, self.label(self.a, nid, '选择背包物品'))
+        self.choose(self.a, nid, self.shop_label(self.a, nid, '开设物品商铺'))
+        bag = self.choose(self.a, nid, self.shop_label(self.a, nid, '选择背包物品'))
         bag_option = next(i for i, action in enumerate(self.a.dialog_actions, 1)
                           if action.get('item') == self.items(self.a, 6106)[0][0])
         self.assertIn(1025, [mid(p) for p in bag])
         pricing = self.choose(self.a, nid, bag_option)
         self.choose(self.a, nid, self.label(self.a, nid, '100现金', look=False, replies=pricing))
         self.assertEqual(self.items(self.a, 6106), [])
-        offers = self.choose(self.b, nid, self.label(self.b, nid, '查看在售物品'))
+        offers = self.choose(self.b, nid, self.shop_label(self.b, nid, '查看在售物品'))
         self.assertIn(1025, [mid(p) for p in offers])
         self.choose(self.b, nid, 1)
         self.choose(self.b, nid, 1)
         self.assertEqual(self.items(self.b, 6106)[0][1], 2)
         self.assertEqual(self.gold(self.b), 900)
-        self.choose(self.a, nid, self.label(self.a, nid, '提取商铺收入'))
+        self.choose(self.a, nid, self.shop_label(self.a, nid, '提取商铺收入'))
         self.assertEqual(self.gold(self.a), 1099)
 
     def test_housing_deed_registration_visiting_and_private_gate(self):

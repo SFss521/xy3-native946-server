@@ -120,6 +120,11 @@ def look(game, nid):
     entrance = nearby(game, 12)
     if entrance is None or entrance.nid != nid:
         return None
-    game.dialog_actions = []
     game.npc_service_session = None
+    from native946_activity_entrances import menu as activity_entrance
+    # 九重幻境 / 云阶秘藏 的限时入口沿用原版对话与条件校验。
+    menu = activity_entrance(game, dict(scene_id=entrance.scene, npc_id=nid))
+    if menu is not None:
+        return menu
+    game.dialog_actions = []
     return game.menu(entrance.guide + '#r本机开放入口显示和活动说明。', npc_id=nid)

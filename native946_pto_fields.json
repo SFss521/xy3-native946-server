@@ -1,0 +1,5033 @@
+{
+ "count": 400,
+ "protocols": {
+  "s_equip2_op": {
+   "eid": 3985865120,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\equip\\s_equip2_op.pto",
+   "desc": "11-14级装备的操作:",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "c_trade_offer": {
+   "eid": 3991091602,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\trade\\c_trade_offer.pto",
+   "desc": "trade offer",
+   "fields": [
+    {
+     "name": "cash",
+     "type": "number"
+    }
+   ]
+  },
+  "c_ask_team": {
+   "eid": 3973786362,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\team\\c_ask_team.pto",
+   "desc": "确认加入某人的队伍",
+   "fields": [
+    {
+     "name": "leader_id",
+     "type": "number"
+    },
+    {
+     "name": "leader_name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_store_name": {
+   "eid": 3603555536,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\store\\s_store_name.pto",
+   "desc": "store name",
+   "fields": [
+    {
+     "name": "store_name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_store_up": {
+   "eid": 1290861043,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\store\\s_store_up.pto",
+   "desc": "store up shelf for item or summon",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_set_protector": {
+   "eid": 3932650461,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\war\\c_set_protector.pto",
+   "desc": "设定本轮攻击中的保护事件， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "protect_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_hero_hide": {
+   "eid": 3613652724,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\hero\\c_hero_hide.pto",
+   "desc": "是否可见",
+   "fields": [
+    {
+     "name": "is_hide",
+     "type": "number"
+    }
+   ]
+  },
+  "s_business_skill": {
+   "eid": 2643503232,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\s_business_skill.pto",
+   "desc": "学习商业作坊技能",
+   "fields": [
+    {
+     "name": "zuofang_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_equip_embody_cash": {
+   "eid": 3503175406,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\equip\\s_equip_embody_cash.pto",
+   "desc": "1-10级装备的操作:打造宝石",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_mail_group_send": {
+   "eid": 2399899211,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\mail\\s_mail_group_send.pto",
+   "desc": "client send the message to to_id",
+   "fields": [
+    {
+     "name": "group_id",
+     "type": "number"
+    },
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "c_wiz_test": {
+   "eid": 2415010693,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\chat\\c_wiz_test.pto",
+   "desc": "测试专用wizcmd协议返回值",
+   "fields": [
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "c_hero_skill_list": {
+   "eid": 4003851623,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\hero\\c_hero_skill_list.pto",
+   "desc": "主角技能列表",
+   "fields": [
+    {
+     "name": "school",
+     "type": "number"
+    }
+   ]
+  },
+  "c_fabao_list": {
+   "eid": 4015105424,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\fabao\\c_fabao_list.pto",
+   "desc": "法宝列表",
+   "fields": [
+    {
+     "name": "pos1",
+     "type": "number"
+    }
+   ]
+  },
+  "c_org_build_list": {
+   "eid": 2380379313,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\org\\c_org_build_list.pto",
+   "desc": "帮派建设信息",
+   "fields": [
+    {
+     "name": "is_owner",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_reborn": {
+   "eid": 4160075132,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\s_summon_reborn.pto",
+   "desc": "召唤兽转生",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_zuoqi_skill_des": {
+   "eid": 2961509461,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\zuoqi\\c_zuoqi_skill_des.pto",
+   "desc": "坐骑信息",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    },
+    {
+     "name": "effect",
+     "type": "string"
+    }
+   ]
+  },
+  "s_operate_self": {
+   "eid": 4153327582,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\s_operate_self.pto",
+   "desc": "自身操作",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "s_ctrl_summon": {
+   "eid": 2929721390,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\zuoqi\\s_ctrl_summon.pto",
+   "desc": "管制",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_sub_counter": {
+   "eid": 4042729983,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\s_shop_sub_counter.pto",
+   "desc": "sub counter of shop",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_trade_offer_ack": {
+   "eid": 3173524108,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\trade\\c_trade_offer_ack.pto",
+   "desc": "trade offer ack",
+   "fields": [
+    {
+     "name": "status",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_status_show": {
+   "eid": 3932753321,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\hero\\c_summon_status_show.pto",
+   "desc": "守护状态刷新",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_team_swap_position": {
+   "eid": 4151596564,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\team\\s_team_swap_position.pto",
+   "desc": "swap two players position",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_make_stone": {
+   "eid": 2955568820,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\others\\c_make_stone.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "session_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_get_summon_resist": {
+   "eid": 4075582569,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\s_get_summon_resist.pto",
+   "desc": "请求守护抗性",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_item_move": {
+   "eid": 3726243861,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\item\\c_item_move.pto",
+   "desc": "move item to a space",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_zuofang_produce": {
+   "eid": 4037042792,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\c_zuofang_produce.pto",
+   "desc": "作坊技能信息",
+   "fields": [
+    {
+     "name": "zuofang_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_baby_skill_info": {
+   "eid": 3598285095,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\nurture\\c_baby_skill_info.pto",
+   "desc": "baby skill info",
+   "fields": [
+    {
+     "name": "npc_id",
+     "type": "number"
+    },
+    {
+     "name": "skill_des",
+     "type": "string"
+    }
+   ]
+  },
+  "c_select_resist": {
+   "eid": 2231254660,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\org\\c_select_resist.pto",
+   "desc": "选择抗性",
+   "fields": [
+    {
+     "name": "resist_list",
+     "type": "number"
+    }
+   ]
+  },
+  "s_friend_group_name": {
+   "eid": 3659283772,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\friend\\s_friend_group_name.pto",
+   "desc": "rename the group",
+   "fields": [
+    {
+     "name": "group_id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_lianqi": {
+   "eid": 4100569347,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\lianqi\\s_lianqi.pto",
+   "desc": "守护炼气",
+   "fields": [
+    {
+     "name": "summonid1",
+     "type": "number"
+    }
+   ]
+  },
+  "c_nobj_sound": {
+   "eid": 3838953062,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\scene\\c_nobj_sound.pto",
+   "desc": "某个对象发出声音",
+   "fields": [
+    {
+     "name": "obj_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_all_summon_info": {
+   "eid": 2043417785,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\c_all_summon_info.pto",
+   "desc": "请求召唤兽属性",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    },
+    {
+     "name": "resist",
+     "type": "string"
+    }
+   ]
+  },
+  "c_shape_menu": {
+   "eid": 2559459357,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\npc\\c_shape_menu.pto",
+   "desc": "客户端弹出对话框选项,",
+   "fields": [
+    {
+     "name": "options",
+     "type": "string"
+    },
+    {
+     "name": "session_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_friend_del": {
+   "eid": 3943769573,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\friend\\s_friend_del.pto",
+   "desc": "del player from your friend",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_org_delete_member": {
+   "eid": 4145858960,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\org\\c_org_delete_member.pto",
+   "desc": "加入帮派",
+   "fields": [
+    {
+     "name": "group_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_add_daoqi": {
+   "eid": 3421457282,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\lianqi\\s_add_daoqi.pto",
+   "desc": "守护炼气",
+   "fields": [
+    {
+     "name": "item_id_list",
+     "type": "number"
+    }
+   ]
+  },
+  "c_sync_string": {
+   "eid": 3321351805,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\scene\\c_sync_string.pto",
+   "desc": "刷新对象属性",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "value",
+     "type": "string"
+    }
+   ]
+  },
+  "s_item_get": {
+   "eid": 4188934580,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\item\\s_item_get.pto",
+   "desc": "get the item",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_stunt_list": {
+   "eid": 3625167329,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\hero\\c_summon_stunt_list.pto",
+   "desc": "summon特技列表",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_change_int": {
+   "eid": 3540497044,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\c_summon_change_int.pto",
+   "desc": "summon改变",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_xianqi_make": {
+   "eid": 4084849849,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\equip\\s_xianqi_make.pto",
+   "desc": "仙器打造",
+   "fields": [
+    {
+     "name": "op",
+     "type": "number"
+    }
+   ]
+  },
+  "s_business_product": {
+   "eid": 3594611073,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\s_business_product.pto",
+   "desc": "作坊生产",
+   "fields": [
+    {
+     "name": "zuofang_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_team_change_leader": {
+   "eid": 3962244420,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\team\\c_team_change_leader.pto",
+   "desc": "change leader",
+   "fields": [
+    {
+     "name": "new_leader_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_nobj_goto": {
+   "eid": 4171992639,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\scene\\c_nobj_goto.pto",
+   "desc": "指定普通场景内的一个服务器obj的新坐标,用于坐标修正",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_set_summon_status": {
+   "eid": 3813455553,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\s_set_summon_status.pto",
+   "desc": "守护参战或者休息",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_set_layer": {
+   "eid": 4228916862,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\scene\\c_set_layer.pto",
+   "desc": "设置所在的地图层",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_wiz_test": {
+   "eid": 4189504689,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\chat\\s_wiz_test.pto",
+   "desc": "QC测试脚本用wizcmd专用协议",
+   "fields": [
+    {
+     "name": "func",
+     "type": "string"
+    }
+   ]
+  },
+  "s_org_msg": {
+   "eid": 4120938647,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\org\\s_org_msg.pto",
+   "desc": "帮派留言",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    }
+   ]
+  },
+  "c_baby_info": {
+   "eid": 3987930434,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\nurture\\c_baby_info.pto",
+   "desc": "get baby info",
+   "fields": [
+    {
+     "name": "npc_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_card_sale": {
+   "eid": 4243428235,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\others\\s_card_sale.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "card_id",
+     "type": "string"
+    },
+    {
+     "name": "price",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_add": {
+   "eid": 2847205216,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\org\\s_org_add.pto",
+   "desc": "加入帮派",
+   "fields": [
+    {
+     "name": "org_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_equip_embody": {
+   "eid": 3633858896,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\equip\\s_equip_embody.pto",
+   "desc": "1-10级装备的操作:打造宝石",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_set_desc": {
+   "eid": 4100128770,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\shop\\s_shop_set_desc.pto",
+   "desc": "shop ok",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_friend_del": {
+   "eid": 3898570913,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\friend\\c_friend_del.pto",
+   "desc": "add a friend",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_nobj_runto": {
+   "eid": 3314965722,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\scene\\c_nobj_runto.pto",
+   "desc": "指定普通场景内一个服务器obj的移动目的地坐标",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_set_layer": {
+   "eid": 3588163193,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\scene\\s_set_layer.pto",
+   "desc": "设置所在的地图层",
+   "fields": [
+    {
+     "name": "layer",
+     "type": "number"
+    }
+   ]
+  },
+  "s_select_xiuluo": {
+   "eid": 3400432467,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\others\\s_select_xiuluo.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "answer",
+     "type": "number"
+    }
+   ]
+  },
+  "c_obj_lock_info": {
+   "eid": 2804045157,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\lock\\c_obj_lock_info.pto",
+   "desc": "lock/unlock item or summon",
+   "fields": [
+    {
+     "name": "lock",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_stunt_info": {
+   "eid": 3916246808,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\c_summon_stunt_info.pto",
+   "desc": "summon特技信息",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_npc_answer": {
+   "eid": 4064178095,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\npc\\s_npc_answer.pto",
+   "desc": "玩家点击选项时触发",
+   "fields": [
+    {
+     "name": "session_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_get_summon_info": {
+   "eid": 4249303998,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\s_get_summon_info.pto",
+   "desc": "请求召唤兽属性",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_in": {
+   "eid": 3789904790,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\shop\\s_shop_in.pto",
+   "desc": "add a item or summon",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_syn_direction": {
+   "eid": 4173726000,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\scene\\c_syn_direction.pto",
+   "desc": "同步造型站立方向",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_zuoqi_list": {
+   "eid": 3863655513,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\zuoqi\\c_zuoqi_list.pto",
+   "desc": "坐骑列表",
+   "fields": [
+    {
+     "name": "zuoqi",
+     "type": "number"
+    }
+   ]
+  },
+  "c_element_del": {
+   "eid": 4231348039,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\scene\\c_element_del.pto",
+   "desc": "在场景中删除一个创建的元素（家具、场景建筑）",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_card_list": {
+   "eid": 4275894061,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\others\\s_card_list.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "card_type",
+     "type": "number"
+    }
+   ]
+  },
+  "s_act_fu": {
+   "eid": 2838457809,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\zuoqi\\s_act_fu.pto",
+   "desc": "激活灵符",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_add_counter": {
+   "eid": 2101471124,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\s_shop_add_counter.pto",
+   "desc": "add counter",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_trade_offer": {
+   "eid": 4222769025,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\trade\\s_trade_offer.pto",
+   "desc": "trade offer",
+   "fields": [
+    {
+     "name": "cash",
+     "type": "number"
+    }
+   ]
+  },
+  "s_card_buy": {
+   "eid": 4017906666,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\others\\s_card_buy.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "card_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_sync_int": {
+   "eid": 4249782397,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\scene\\c_sync_int.pto",
+   "desc": "刷新对象属性",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_skill_use": {
+   "eid": 3392089769,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\others\\s_skill_use.pto",
+   "desc": "使用一个快捷技能",
+   "fields": [
+    {
+     "name": "skill_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_item_del": {
+   "eid": 2852709765,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\item\\s_item_del.pto",
+   "desc": "del the item",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_transform": {
+   "eid": 3649348645,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\transform\\s_transform.pto",
+   "desc": "变身",
+   "fields": [
+    {
+     "name": "card_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_dhspirit_question": {
+   "eid": 4072941645,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\others\\s_dhspirit_question.pto",
+   "desc": "dh spirit request",
+   "fields": [
+    {
+     "name": "question",
+     "type": "string"
+    }
+   ]
+  },
+  "s_put_processinfo": {
+   "eid": 4081116728,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\others\\s_put_processinfo.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "type",
+     "type": "number"
+    },
+    {
+     "name": "s",
+     "type": "string"
+    }
+   ]
+  },
+  "s_org_build_info": {
+   "eid": 2637395345,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\org\\s_org_build_info.pto",
+   "desc": "查看帮派建筑信息",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_client_life": {
+   "eid": 3884485879,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\login\\s_client_life.pto",
+   "desc": "客户端定期会向服务器发送此协议，告知自己已存活的时间(秒)",
+   "fields": [
+    {
+     "name": "client_life",
+     "type": "number"
+    }
+   ]
+  },
+  "s_store_list": {
+   "eid": 4177468485,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\store\\s_store_list.pto",
+   "desc": "store list",
+   "fields": [
+    {
+     "name": "shop_man_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_friend_move": {
+   "eid": 4022770631,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\friend\\c_friend_move.pto",
+   "desc": "move player from src group to dst group ",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_skill_shortcut_add": {
+   "eid": 3633426889,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\others\\s_skill_shortcut_add.pto",
+   "desc": "增加一个快捷技能",
+   "fields": [
+    {
+     "name": "skill_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_show_text": {
+   "eid": 4045804733,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\war\\c_show_text.pto",
+   "desc": "控制战士说话， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "host_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_chunk": {
+   "eid": 2947019970,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\others\\c_chunk.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "str",
+     "type": "string"
+    }
+   ]
+  },
+  "s_shenbing_cash": {
+   "eid": 3805750448,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\equip\\s_shenbing_cash.pto",
+   "desc": "神兵打造所需要的金钱",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_caiji_skill_use": {
+   "eid": 3336284788,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\equip\\s_caiji_skill_use.pto",
+   "desc": "采集技能使用",
+   "fields": [
+    {
+     "name": "skill_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_mail_receive": {
+   "eid": 2988869640,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\mail\\s_mail_receive.pto",
+   "desc": "client recieve  some kind of message",
+   "fields": [
+    {
+     "name": "type",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_up": {
+   "eid": 3777790129,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\s_shop_up.pto",
+   "desc": "add a item or summon",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_operate_self": {
+   "eid": 3808155692,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\war\\s_summon_operate_self.pto",
+   "desc": "召唤兽自身操作",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "s_feed_fu": {
+   "eid": 3695862903,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\zuoqi\\s_feed_fu.pto",
+   "desc": "喂养",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_login_error": {
+   "eid": 1876856857,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\login\\c_login_error.pto",
+   "desc": "player login error",
+   "fields": [
+    {
+     "name": "errno",
+     "type": "number"
+    },
+    {
+     "name": "strerror",
+     "type": "string"
+    }
+   ]
+  },
+  "c_del_fighter": {
+   "eid": 4223211890,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_del_fighter.pto",
+   "desc": "删除当前战场中的一个战士， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_drop_stunt": {
+   "eid": 2936870741,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\s_summon_drop_stunt.pto",
+   "desc": "放弃特技",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_private_chat": {
+   "eid": 4055407709,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\chat\\c_private_chat.pto",
+   "desc": "私聊协议",
+   "fields": [
+    {
+     "name": "channel",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_regex_del": {
+   "eid": 3880379713,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\others\\c_regex_del.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "class_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_hero_move": {
+   "eid": 3734507857,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\scene\\s_hero_move.pto",
+   "desc": "玩家移动",
+   "fields": [
+    {
+     "name": "speed",
+     "type": "number"
+    },
+    {
+     "name": "wp",
+     "type": "string"
+    }
+   ]
+  },
+  "s_get_fabao_info": {
+   "eid": 3669167894,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\fabao\\s_get_fabao_info.pto",
+   "desc": "获取法宝info",
+   "fields": [
+    {
+     "name": "fabao_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_open_give": {
+   "eid": 4215182932,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\give\\c_open_give.pto",
+   "desc": "请求客户端打开给予界面",
+   "fields": [
+    {
+     "name": "target_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_neidan_eff": {
+   "eid": 3978771600,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\war\\c_neidan_eff.pto",
+   "desc": "内丹效果",
+   "fields": [
+    {
+     "name": "host_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_item": {
+   "eid": 3711902908,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\c_shop_item.pto",
+   "desc": "shop items",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_set_actor": {
+   "eid": 4219927326,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_set_actor.pto",
+   "desc": "设定当前一轮攻击的主要参与者， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "attack_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_get_all_summon_info": {
+   "eid": 4182721980,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\s_get_all_summon_info.pto",
+   "desc": "请求召唤兽属性",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_bank_op": {
+   "eid": 3307160637,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\others\\s_bank_op.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "c_fly_init": {
+   "eid": 3275726656,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\scene\\c_fly_init.pto",
+   "desc": "初始化飞行路线",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_channel_setting": {
+   "eid": 3974755628,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\others\\s_channel_setting.pto",
+   "desc": "玩家频道设置",
+   "fields": [
+    {
+     "name": "channel_cfg",
+     "type": "number"
+    }
+   ]
+  },
+  "c_public_chat": {
+   "eid": 2840010226,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\chat\\c_public_chat.pto",
+   "desc": "公开聊天",
+   "fields": [
+    {
+     "name": "channel",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_uictrl_reqbtnst": {
+   "eid": 3373195437,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\uictrl\\s_uictrl_reqbtnst.pto",
+   "desc": "请求窗口按钮状态信息",
+   "fields": [
+    {
+     "name": "wndid",
+     "type": "number"
+    }
+   ]
+  },
+  "s_login_version": {
+   "eid": 4002091682,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\login\\s_login_version.pto",
+   "desc": "version",
+   "fields": [
+    {
+     "name": "client",
+     "type": "number"
+    },
+    {
+     "name": "vpn_key",
+     "type": "string"
+    }
+   ]
+  },
+  "c_equip2_value": {
+   "eid": 3274473353,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\equip\\c_equip2_value.pto",
+   "desc": "11-14级装备的操作:请求价值",
+   "fields": [
+    {
+     "name": "value",
+     "type": "number"
+    }
+   ]
+  },
+  "s_login_player_enter": {
+   "eid": 3183560976,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\login\\s_login_player_enter.pto",
+   "desc": "玩家选择一个ID进入到游戏中",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_item_move": {
+   "eid": 4293866715,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\item\\s_item_move.pto",
+   "desc": "move the item from one place to another",
+   "fields": [
+    {
+     "name": "src_page",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_counter": {
+   "eid": 3072039482,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\shop\\s_shop_counter.pto",
+   "desc": "dump a counter",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_uictrl_resbtnst": {
+   "eid": 4170389037,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\uictrl\\c_uictrl_resbtnst.pto",
+   "desc": "界面按钮状态信息",
+   "fields": [
+    {
+     "name": "wndid",
+     "type": "number"
+    }
+   ]
+  },
+  "s_xianqi_cash": {
+   "eid": 3942578623,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\equip\\s_xianqi_cash.pto",
+   "desc": "仙器打造所需要的金钱",
+   "fields": [
+    {
+     "name": "op",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_search": {
+   "eid": 3784992720,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\shop\\s_shop_search.pto",
+   "desc": "see the shop ",
+   "fields": [
+    {
+     "name": "for_what",
+     "type": "number"
+    },
+    {
+     "name": "condition",
+     "type": "string"
+    }
+   ]
+  },
+  "c_act_fu": {
+   "eid": 4008359467,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\zuoqi\\c_act_fu.pto",
+   "desc": "灵符状态",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_change_name": {
+   "eid": 2684024342,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\s_summon_change_name.pto",
+   "desc": "守护改名",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_furniture_menu": {
+   "eid": 3027401975,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\furniture\\c_furniture_menu.pto",
+   "desc": "客户端弹出对话框选项,",
+   "fields": [
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "c_store_down": {
+   "eid": 3715495742,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\store\\c_store_down.pto",
+   "desc": "store down shelf for item or summon",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_make_card": {
+   "eid": 3575636159,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\transform\\s_make_card.pto",
+   "desc": "制造卡片",
+   "fields": [
+    {
+     "name": "card_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_status_fight": {
+   "eid": 2497142020,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\hero\\c_summon_status_fight.pto",
+   "desc": "守护状态刷新",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_learn_skill": {
+   "eid": 3968187858,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\hero\\s_learn_skill.pto",
+   "desc": "学习技能",
+   "fields": [
+    {
+     "name": "skill_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_operate_others": {
+   "eid": 4104676805,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\war\\s_operate_others.pto",
+   "desc": "针对其他战士的操作",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "s_npc_look": {
+   "eid": 4228618990,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\npc\\s_npc_look.pto",
+   "desc": "玩家点击Npc时触发的时间",
+   "fields": [
+    {
+     "name": "npc_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_hero_change_string": {
+   "eid": 4197643041,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\hero\\c_hero_change_string.pto",
+   "desc": "hero信息初始化",
+   "fields": [
+    {
+     "name": "key",
+     "type": "number"
+    },
+    {
+     "name": "value",
+     "type": "string"
+    }
+   ]
+  },
+  "c_input_begin": {
+   "eid": 3227896312,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\war\\c_input_begin.pto",
+   "desc": "开始输入指令",
+   "fields": [
+    {
+     "name": "fightter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_build_upgrade": {
+   "eid": 3108947160,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\org\\s_org_build_upgrade.pto",
+   "desc": "帮派建筑升级",
+   "fields": [
+    {
+     "name": "build_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_list": {
+   "eid": 4221660055,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\shop\\c_shop_list.pto",
+   "desc": "shop list",
+   "fields": [
+    {
+     "name": "point",
+     "type": "number"
+    }
+   ]
+  },
+  "s_hero_full": {
+   "eid": 4091793691,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\others\\s_hero_full.pto",
+   "desc": "补充玩家的气血，魔法值",
+   "fields": [
+    {
+     "name": "op",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_sale": {
+   "eid": 4062789350,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\shop\\c_shop_sale.pto",
+   "desc": "shop sale",
+   "fields": [
+    {
+     "name": "money",
+     "type": "number"
+    }
+   ]
+  },
+  "s_unctrl_summon": {
+   "eid": 2445708832,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\zuoqi\\s_unctrl_summon.pto",
+   "desc": "非管制",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_item_amount": {
+   "eid": 4179864677,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\item\\c_item_amount.pto",
+   "desc": "the item string",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_furniture_answer": {
+   "eid": 3003959239,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\furniture\\s_furniture_answer.pto",
+   "desc": "玩家点击选项时触发",
+   "fields": [
+    {
+     "name": "answer",
+     "type": "number"
+    }
+   ]
+  },
+  "c_fighter_effect": {
+   "eid": 3470343613,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\war\\c_fighter_effect.pto",
+   "desc": "表示战士在被攻击时所表现出来的特效",
+   "fields": [
+    {
+     "name": "fighter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_search_result": {
+   "eid": 3119664264,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\shop\\c_shop_search_result.pto",
+   "desc": "see the shop ",
+   "fields": [
+    {
+     "name": "on_sale",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_open": {
+   "eid": 3459361480,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\shop\\c_shop_open.pto",
+   "desc": "shop open",
+   "fields": [
+    {
+     "name": "point",
+     "type": "number"
+    },
+    {
+     "name": "spend",
+     "type": "string"
+    }
+   ]
+  },
+  "s_org_build_destroy": {
+   "eid": 4061194093,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\org\\s_org_build_destroy.pto",
+   "desc": "帮派建筑拆除",
+   "fields": [
+    {
+     "name": "build_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_use": {
+   "eid": 4277099323,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\war\\s_use.pto",
+   "desc": "使用特定物品或技能操作操作",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "c_dye_part_ui": {
+   "eid": 3856001077,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\color\\c_dye_part_ui.pto",
+   "desc": "局部染色界面",
+   "fields": [
+    {
+     "name": "shape",
+     "type": "number"
+    }
+   ]
+  },
+  "c_forbid_level": {
+   "eid": 3359510304,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\c_forbid_level.pto",
+   "desc": "玩家禁止动作的级别",
+   "fields": [
+    {
+     "name": "forbid_level",
+     "type": "number"
+    }
+   ]
+  },
+  "s_get_fu_info": {
+   "eid": 4036503250,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\zuoqi\\s_get_fu_info.pto",
+   "desc": "获取灵符信息",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_sys_notice": {
+   "eid": 4042369551,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\chat\\c_sys_notice.pto",
+   "desc": "系统公告，在聊天窗口和屏幕中间滚动条滚动显示",
+   "fields": [
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "c_seller_list": {
+   "eid": 4095686901,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\seller\\c_seller_list.pto",
+   "desc": "store list",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_show_number": {
+   "eid": 3116123301,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\war\\c_show_number.pto",
+   "desc": "单次减血减蓝数字效果， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "host_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_eight_desc": {
+   "eid": 2026625164,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\lianqi\\c_eight_desc.pto",
+   "desc": "显示八卦炉描述",
+   "fields": [
+    {
+     "name": "is_used",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon": {
+   "eid": 3677402042,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\hero\\c_summon.pto",
+   "desc": "summon信息初始化",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_store_down": {
+   "eid": 3909392952,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\store\\s_store_down.pto",
+   "desc": "store down shelf for item or summon",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_fighter_relive": {
+   "eid": 3339683883,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\war\\c_fighter_relive.pto",
+   "desc": "表示战士复活",
+   "fields": [
+    {
+     "name": "fighter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_sys_notify": {
+   "eid": 4247199157,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\chat\\c_sys_notify.pto",
+   "desc": "系统通告，以非模态的窗口显示",
+   "fields": [
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "c_sync_color": {
+   "eid": 3863772995,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\scene\\c_sync_color.pto",
+   "desc": "刷新对象装备颜色属性",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_friend_info": {
+   "eid": 3669735384,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\friend\\s_friend_info.pto",
+   "desc": "player infomation",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_do_kill": {
+   "eid": 4232143158,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\war\\s_do_kill.pto",
+   "desc": "start fight",
+   "fields": [
+    {
+     "name": "target_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_friend_group_del": {
+   "eid": 1887687563,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\friend\\c_friend_group_del.pto",
+   "desc": "delete a friend group",
+   "fields": [
+    {
+     "name": "group_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_get_stunt_list": {
+   "eid": 1744392789,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\hero\\s_summon_get_stunt_list.pto",
+   "desc": "召唤兽特技列表",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_change_string": {
+   "eid": 4074895876,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\hero\\c_summon_change_string.pto",
+   "desc": "summon改变",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "value",
+     "type": "string"
+    }
+   ]
+  },
+  "c_close_connection": {
+   "eid": 3039829903,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\login\\c_close_connection.pto",
+   "desc": "服务端断开连接的提示信息",
+   "fields": [
+    {
+     "name": "info",
+     "type": "string"
+    }
+   ]
+  },
+  "s_shop_down": {
+   "eid": 4106186143,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\shop\\s_shop_down.pto",
+   "desc": "reduce a item or summon",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_team_accept": {
+   "eid": 3363621044,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\team\\s_team_accept.pto",
+   "desc": "accept the id to join the team",
+   "fields": [
+    {
+     "name": "apply_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_friend_move": {
+   "eid": 4113439240,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\friend\\s_friend_move.pto",
+   "desc": "move player from src group to dst group ",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_msg_content": {
+   "eid": 3581399981,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\org\\s_org_msg_content.pto",
+   "desc": "帮派留言",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_up": {
+   "eid": 4138657694,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\shop\\c_shop_up.pto",
+   "desc": "add a item or summon to sell",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_team_be_member": {
+   "eid": 1998302210,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\team\\c_team_be_member.pto",
+   "desc": "to be member",
+   "fields": [
+    {
+     "name": "leader_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_equip_op": {
+   "eid": 2229619166,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\equip\\c_equip_op.pto",
+   "desc": "1-10级装备的操作",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "c_add_status": {
+   "eid": 3207851136,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_add_status.pto",
+   "desc": "给指定的战士增加一个附加状态， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "host_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_baby_act": {
+   "eid": 4027721419,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_baby_act.pto",
+   "desc": "宝宝放法动作",
+   "fields": [
+    {
+     "name": "attack_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_state": {
+   "eid": 2202455742,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\shop\\c_shop_state.pto",
+   "desc": "shop state",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_nobj_follow": {
+   "eid": 3161937729,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\scene\\c_nobj_follow.pto",
+   "desc": "跟随",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_resist": {
+   "eid": 3744312942,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\c_summon_resist.pto",
+   "desc": "summon抗性",
+   "fields": [
+    {
+     "name": "summonid",
+     "type": "number"
+    }
+   ]
+  },
+  "c_login_need_otp_check": {
+   "eid": 4043456997,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\login\\c_login_need_otp_check.pto",
+   "desc": "要求客户端输入将军令密码",
+   "fields": [
+    {
+     "name": "mode",
+     "type": "number"
+    }
+   ]
+  },
+  "s_get_skill_info": {
+   "eid": 3102236963,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\zuoqi\\s_get_skill_info.pto",
+   "desc": "获取技能信息",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_sale_achievement": {
+   "eid": 3798282368,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\org\\s_org_sale_achievement.pto",
+   "desc": "购买帮派成就",
+   "fields": [
+    {
+     "name": "order_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_tenet": {
+   "eid": 4252124295,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\org\\s_org_tenet.pto",
+   "desc": "获取帮派宗旨",
+   "fields": [
+    {
+     "name": "org_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_create": {
+   "eid": 4049711744,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\org\\s_org_create.pto",
+   "desc": "帮派创建",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_business_product": {
+   "eid": 4092939381,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\equip\\c_business_product.pto",
+   "desc": "作坊生产",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_init_fighter_hpmp": {
+   "eid": 4082246364,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\war\\c_init_fighter_hpmp.pto",
+   "desc": "初始化战士的气血",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_select_resist": {
+   "eid": 3827632979,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\org\\s_select_resist.pto",
+   "desc": "选择抗性",
+   "fields": [
+    {
+     "name": "authority_list",
+     "type": "number"
+    }
+   ]
+  },
+  "c_task_info": {
+   "eid": 3846981425,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\task\\c_task_info.pto",
+   "desc": "发送任务栏信息",
+   "fields": [
+    {
+     "name": "task",
+     "type": "string"
+    }
+   ]
+  },
+  "s_org_response": {
+   "eid": 4013305526,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\org\\s_org_response.pto",
+   "desc": "响应帮派",
+   "fields": [
+    {
+     "name": "org_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_init_skill_info": {
+   "eid": 3737644925,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_init_skill_info.pto",
+   "desc": "初始化技能列表",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_equip_repair": {
+   "eid": 2169255547,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\equip\\s_equip_repair.pto",
+   "desc": "1-10级装备的操作:修理",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_employ_stat": {
+   "eid": 3276653791,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\c_employ_stat.pto",
+   "desc": "打工的状态",
+   "fields": [
+    {
+     "name": "stat",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_hero_title_set": {
+   "eid": 3347568263,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\hero\\s_hero_title_set.pto",
+   "desc": "设置玩家称谓",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_team_apply_del": {
+   "eid": 3862617993,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\team\\c_team_apply_del.pto",
+   "desc": "del the apply from apply-list",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_create_npc": {
+   "eid": 3890476132,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\scene\\c_create_npc.pto",
+   "desc": "创建NPC",
+   "fields": [
+    {
+     "name": "class_type",
+     "type": "number"
+    }
+   ]
+  },
+  "c_item_del": {
+   "eid": 3933418826,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\item\\c_item_del.pto",
+   "desc": "the item string",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_add_fighter": {
+   "eid": 3921940792,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\war\\c_add_fighter.pto",
+   "desc": "战斗中添加一个战士， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_card_list": {
+   "eid": 3812508101,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\others\\c_card_list.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "card_type",
+     "type": "number"
+    }
+   ]
+  },
+  "s_seller_buy": {
+   "eid": 3818704324,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\seller\\s_seller_buy.pto",
+   "desc": "store buy",
+   "fields": [
+    {
+     "name": "npc_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_actor_begin": {
+   "eid": 3537582614,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\war\\c_actor_begin.pto",
+   "desc": "当前攻击开始，结束",
+   "fields": [
+    {
+     "name": "begin_end",
+     "type": "number"
+    }
+   ]
+  },
+  "c_nobj_del": {
+   "eid": 3025189234,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\scene\\c_nobj_del.pto",
+   "desc": "删除一个普通场景内的服务器obj",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_business_show": {
+   "eid": 4179644840,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\equip\\c_business_show.pto",
+   "desc": "获取商业作坊生产的物品列表",
+   "fields": [
+    {
+     "name": "zuofang_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_npc_menu": {
+   "eid": 3847023651,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\npc\\c_npc_menu.pto",
+   "desc": "客户端弹出对话框选项,",
+   "fields": [
+    {
+     "name": "options",
+     "type": "string"
+    }
+   ]
+  },
+  "c_itemware_open": {
+   "eid": 3839183153,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\itemware\\c_itemware_open.pto",
+   "desc": "get itemware open",
+   "fields": [
+    {
+     "name": "npc_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_login_account_info": {
+   "eid": 4233467622,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\login\\c_login_account_info.pto",
+   "desc": "玩家通过帐号、密码、将军令登陆游戏，服务端验证信息",
+   "fields": [
+    {
+     "name": "is_new_account",
+     "type": "number"
+    }
+   ]
+  },
+  "c_look_start": {
+   "eid": 4140774234,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_look_start.pto",
+   "desc": "观战开始指令，， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "scene_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_resist_setup": {
+   "eid": 4146187068,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\org\\c_resist_setup.pto",
+   "desc": "抗性分配",
+   "fields": [
+    {
+     "name": "prompt",
+     "type": "string"
+    },
+    {
+     "name": "total_point",
+     "type": "number"
+    }
+   ]
+  },
+  "c_zuoqi_info": {
+   "eid": 4077351905,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\zuoqi\\c_zuoqi_info.pto",
+   "desc": "坐骑信息",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_summon": {
+   "eid": 3678663584,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\shop\\c_shop_summon.pto",
+   "desc": "shop summons",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_friend_group_add": {
+   "eid": 3834866538,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\friend\\c_friend_group_add.pto",
+   "desc": "add a friend group",
+   "fields": [
+    {
+     "name": "group_id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_nobj_jumpto": {
+   "eid": 2963721841,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\scene\\c_nobj_jumpto.pto",
+   "desc": "指定普通场景内一个服务器obj的跳跃移动目的地坐标",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_login_version": {
+   "eid": 3038342209,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\login\\c_login_version.pto",
+   "desc": "version",
+   "fields": [
+    {
+     "name": "version_ok",
+     "type": "number"
+    },
+    {
+     "name": "rsa_encode_text",
+     "type": "string"
+    }
+   ]
+  },
+  "c_fighter_defend": {
+   "eid": 4006064673,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\war\\c_fighter_defend.pto",
+   "desc": "表示战士本回合防御",
+   "fields": [
+    {
+     "name": "fighter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_equip2_value": {
+   "eid": 4208703811,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\s_equip2_value.pto",
+   "desc": "11-14级装备的操作:请求价值",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_team_leave": {
+   "eid": 3716350562,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\team\\c_team_leave.pto",
+   "desc": "team member leave or get kicked",
+   "fields": [
+    {
+     "name": "leader_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_del_wxf": {
+   "eid": 4238719436,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\fabao\\s_del_wxf.pto",
+   "desc": "拿下五行粉",
+   "fields": [
+    {
+     "name": "item_type",
+     "type": "number"
+    }
+   ]
+  },
+  "c_guide_task": {
+   "eid": 3102902937,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\others\\c_guide_task.pto",
+   "desc": "指引任务",
+   "fields": [
+    {
+     "name": "taskid",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_mod_point": {
+   "eid": 3813025129,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\s_summon_mod_point.pto",
+   "desc": "召唤兽点数分配",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_is_xiulian": {
+   "eid": 3559865884,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\fabao\\c_is_xiulian.pto",
+   "desc": "法宝炼妖炉的状态",
+   "fields": [
+    {
+     "name": "is_xiulian",
+     "type": "number"
+    }
+   ]
+  },
+  "s_pawn_item": {
+   "eid": 2021828528,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\itemware\\s_pawn_item.pto",
+   "desc": "get pawn open",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_down": {
+   "eid": 4168952239,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\shop\\c_shop_down.pto",
+   "desc": "reduce a item or summon from sell",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_friend_group_del": {
+   "eid": 3804383552,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\friend\\s_friend_group_del.pto",
+   "desc": "delete a friend group",
+   "fields": [
+    {
+     "name": "group_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_team_change_leader": {
+   "eid": 3732800617,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\team\\s_team_change_leader.pto",
+   "desc": "change leader",
+   "fields": [
+    {
+     "name": "new_leader_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_login_player_del": {
+   "eid": 4090703176,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\login\\s_login_player_del.pto",
+   "desc": "玩家删除自己的游戏ID",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_give_item": {
+   "eid": 4087745744,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\give\\s_give_item.pto",
+   "desc": "给予物品和金钱",
+   "fields": [
+    {
+     "name": "target_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_org_manage": {
+   "eid": 4203639113,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\org\\c_org_manage.pto",
+   "desc": "帮派管理初始信息",
+   "fields": [
+    {
+     "name": "office",
+     "type": "number"
+    }
+   ]
+  },
+  "s_hero_title_delete": {
+   "eid": 3100626492,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\hero\\s_hero_title_delete.pto",
+   "desc": "删除玩家称谓",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_item_use": {
+   "eid": 3500753267,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\item\\s_item_use.pto",
+   "desc": "use the item",
+   "fields": [
+    {
+     "name": "use_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_equip2_op": {
+   "eid": 3887207716,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\equip\\c_equip2_op.pto",
+   "desc": "11-14级装备的操作界面打开",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_team_kickout": {
+   "eid": 3976234327,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\team\\s_team_kickout.pto",
+   "desc": "team leader kick the  member out of team",
+   "fields": [
+    {
+     "name": "kicked_player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_equip2_make": {
+   "eid": 3505599766,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\equip\\s_equip2_make.pto",
+   "desc": "11-14级装备的操作:打造",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_name": {
+   "eid": 3265395848,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\c_shop_name.pto",
+   "desc": "shop ok",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_player_action": {
+   "eid": 3858542056,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\others\\c_player_action.pto",
+   "desc": "玩家的动作",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_regex_add": {
+   "eid": 3801257965,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\others\\c_regex_add.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "class_id",
+     "type": "number"
+    },
+    {
+     "name": "exp",
+     "type": "string"
+    }
+   ]
+  },
+  "s_shop_resume_shop": {
+   "eid": 4105996620,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\shop\\s_shop_resume_shop.pto",
+   "desc": "resume shop",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_org_send_place": {
+   "eid": 3791910985,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\org\\c_org_send_place.pto",
+   "desc": "传送某人到自己帮派的某个地方",
+   "fields": [
+    {
+     "name": "prompt",
+     "type": "string"
+    },
+    {
+     "name": "BuildIdList",
+     "type": "number"
+    }
+   ]
+  },
+  "c_zhenpin_open": {
+   "eid": 3176474218,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\taskchain\\c_zhenpin_open.pto",
+   "desc": "打开任务链跑商任务的珍品商人购买界面",
+   "fields": [
+    {
+     "name": "cash",
+     "type": "number"
+    }
+   ]
+  },
+  "c_login_ppc_coordinate": {
+   "eid": 4198538837,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\login\\c_login_ppc_coordinate.pto",
+   "desc": "send coordinate of ppc to client",
+   "fields": [
+    {
+     "name": "coordinate",
+     "type": "string"
+    }
+   ]
+  },
+  "s_item_transfer": {
+   "eid": 3118446862,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\itemware\\s_item_transfer.pto",
+   "desc": "move item to NPC",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_appoint": {
+   "eid": 3728617363,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\org\\s_org_appoint.pto",
+   "desc": "帮派职位任命",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_hero_jump": {
+   "eid": 3838198389,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\scene\\s_hero_jump.pto",
+   "desc": "玩家跳跃移动",
+   "fields": [
+    {
+     "name": "speed",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_member_list": {
+   "eid": 2084642818,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\org\\s_org_member_list.pto",
+   "desc": "请求帮派成员列表",
+   "fields": [
+    {
+     "name": "list_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_neidan_list": {
+   "eid": 2591759673,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\c_summon_neidan_list.pto",
+   "desc": "summon内丹列表",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_ride_zuoqi": {
+   "eid": 2735103076,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\zuoqi\\s_ride_zuoqi.pto",
+   "desc": "骑坐骑",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "s_get_player_info": {
+   "eid": 3276353245,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\others\\s_get_player_info.pto",
+   "desc": "获得其他玩家的信息",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_deposit": {
+   "eid": 3466193787,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\shop\\s_shop_deposit.pto",
+   "desc": "shop ok",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_equip_cash": {
+   "eid": 3648213534,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\equip\\c_equip_cash.pto",
+   "desc": "1-10级装备的操作所需的金钱",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_use": {
+   "eid": 3868630795,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\s_summon_use.pto",
+   "desc": "召唤兽使用物品或技能操作操作",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "c_npc_input": {
+   "eid": 2982894411,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\npc\\c_npc_input.pto",
+   "desc": "请求客户端弹出对话框选项,",
+   "fields": [
+    {
+     "name": "input",
+     "type": "string"
+    },
+    {
+     "name": "is_pwd",
+     "type": "number"
+    }
+   ]
+  },
+  "c_chat_item_string": {
+   "eid": 3875228932,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\chat\\c_chat_item_string.pto",
+   "desc": "the item string, 仅用于 chat msg 中 item_link",
+   "fields": [
+    {
+     "name": "item_desc",
+     "type": "string"
+    }
+   ]
+  },
+  "c_org_member_list": {
+   "eid": 2333953151,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\org\\c_org_member_list.pto",
+   "desc": "帮派成员列表",
+   "fields": [
+    {
+     "name": "list_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_private_chat": {
+   "eid": 4028855417,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\chat\\s_private_chat.pto",
+   "desc": "私聊协议",
+   "fields": [
+    {
+     "name": "channel",
+     "type": "number"
+    },
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "s_equip_make_cash": {
+   "eid": 2379806989,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\equip\\s_equip_make_cash.pto",
+   "desc": "1-10级装备的操作:制造",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_neidan_info": {
+   "eid": 3558944936,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\hero\\c_summon_neidan_info.pto",
+   "desc": "summon内丹信息",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_find_player_byname": {
+   "eid": 3566181397,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\friend\\s_find_player_byname.pto",
+   "desc": "find a player by name",
+   "fields": [
+    {
+     "name": "player_name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_business_skill": {
+   "eid": 3863666274,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\equip\\c_business_skill.pto",
+   "desc": "显示未学的商业作坊技能",
+   "fields": [
+    {
+     "name": "zuofang_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_login_player_enter": {
+   "eid": 3966924921,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\login\\c_login_player_enter.pto",
+   "desc": "玩家选择一个ID登陆游戏的返回信息",
+   "fields": [
+    {
+     "name": "result",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_full": {
+   "eid": 4198915052,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\others\\s_summon_full.pto",
+   "desc": "补充守护的气血，魔法值",
+   "fields": [
+    {
+     "name": "op",
+     "type": "number"
+    }
+   ]
+  },
+  "c_catch_result": {
+   "eid": 4061332798,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\war\\c_catch_result.pto",
+   "desc": "指定捕捉操作的结果， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "fighter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_enter_place": {
+   "eid": 4197559591,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\scene\\c_enter_place.pto",
+   "desc": "进入场景",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_login_cdkey": {
+   "eid": 3728208322,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\login\\s_login_cdkey.pto",
+   "desc": "玩家登录时输入cdkey",
+   "fields": [
+    {
+     "name": "cdkey",
+     "type": "string"
+    }
+   ]
+  },
+  "c_npc_time_menu": {
+   "eid": 3637932892,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\npc\\c_npc_time_menu.pto",
+   "desc": "客户端弹出对话框选项,",
+   "fields": [
+    {
+     "name": "options",
+     "type": "string"
+    },
+    {
+     "name": "timeout",
+     "type": "number"
+    }
+   ]
+  },
+  "c_del_status": {
+   "eid": 4199204202,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\war\\c_del_status.pto",
+   "desc": "移除战士一个附加状态， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "host_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_login_oseed": {
+   "eid": 2605631005,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\login\\c_login_oseed.pto",
+   "desc": "rc4 验证所需要的 seed",
+   "fields": [
+    {
+     "name": "mode",
+     "type": "number"
+    },
+    {
+     "name": "rc4_seed",
+     "type": "string"
+    }
+   ]
+  },
+  "s_npc_input": {
+   "eid": 3431927948,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\npc\\s_npc_input.pto",
+   "desc": "玩家填写输入框",
+   "fields": [
+    {
+     "name": "input",
+     "type": "string"
+    },
+    {
+     "name": "session_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_summon_add": {
+   "eid": 2232524027,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\shop\\c_shop_summon_add.pto",
+   "desc": "shop summons",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_mail_new": {
+   "eid": 3991725143,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\mail\\c_mail_new.pto",
+   "desc": "client has new mail of Type",
+   "fields": [
+    {
+     "name": "type",
+     "type": "number"
+    }
+   ]
+  },
+  "c_fu_tili_change": {
+   "eid": 4237371549,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\zuoqi\\c_fu_tili_change.pto",
+   "desc": "灵符体力改变",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "s_cride_zuoqi": {
+   "eid": 4182840909,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\zuoqi\\s_cride_zuoqi.pto",
+   "desc": "骑坐骑",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_friend_show": {
+   "eid": 3970827824,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\friend\\c_friend_show.pto",
+   "desc": "show a friend",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_escape_result": {
+   "eid": 3360184206,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_escape_result.pto",
+   "desc": "指定某个战士逃跑操作的结果， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "fighter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_add_wxf": {
+   "eid": 3523460076,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\fabao\\s_add_wxf.pto",
+   "desc": "放上五行粉",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_get_neidan_list": {
+   "eid": 3853959268,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\s_summon_get_neidan_list.pto",
+   "desc": "召唤兽内丹列表",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_do_pre_eff": {
+   "eid": 3159324911,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\war\\c_do_pre_eff.pto",
+   "desc": "回合开始前效果标志",
+   "fields": [
+    {
+     "name": "start",
+     "type": "number"
+    }
+   ]
+  },
+  "c_open_reborn_ui": {
+   "eid": 1846519615,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\hero\\c_open_reborn_ui.pto",
+   "desc": "hero转生",
+   "fields": [
+    {
+     "name": "session_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_team_dismiss": {
+   "eid": 4167847839,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\team\\c_team_dismiss.pto",
+   "desc": "team is dismissed",
+   "fields": [
+    {
+     "name": "leader_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_act_skill": {
+   "eid": 4109254546,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\zuoqi\\c_act_skill.pto",
+   "desc": "灵符状态",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_org_msg_content": {
+   "eid": 3809425058,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\org\\c_org_msg_content.pto",
+   "desc": "帮派留言",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "content",
+     "type": "string"
+    }
+   ]
+  },
+  "c_card_change": {
+   "eid": 3508625998,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\transform\\c_card_change.pto",
+   "desc": "变身卡数量改变",
+   "fields": [
+    {
+     "name": "card_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_find_player_byid": {
+   "eid": 3205035014,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\friend\\s_find_player_byid.pto",
+   "desc": "find a player by id",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_cancel_task": {
+   "eid": 3567942509,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\task\\s_cancel_task.pto",
+   "desc": "取消任务协议",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_item_string": {
+   "eid": 4259456028,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\item\\c_item_string.pto",
+   "desc": "the item string",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    },
+    {
+     "name": "item_desc",
+     "type": "string"
+    }
+   ]
+  },
+  "c_team_be_leader": {
+   "eid": 3768770304,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\team\\c_team_be_leader.pto",
+   "desc": "to be the leader",
+   "fields": [
+    {
+     "name": "leader_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_team_decline": {
+   "eid": 3623592583,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\team\\s_team_decline.pto",
+   "desc": "decline apply to join the team",
+   "fields": [
+    {
+     "name": "apply_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_gather_start": {
+   "eid": 3030815624,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\c_gather_start.pto",
+   "desc": "采集操作开始",
+   "fields": [
+    {
+     "name": "scene_name",
+     "type": "string"
+    },
+    {
+     "name": "x",
+     "type": "number"
+    }
+   ]
+  },
+  "c_fighter_die": {
+   "eid": 3968840931,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\war\\c_fighter_die.pto",
+   "desc": "表示战士已经已经死亡",
+   "fields": [
+    {
+     "name": "fighter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_fresh_buy": {
+   "eid": 3193504109,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\shop\\c_shop_fresh_buy.pto",
+   "desc": "refresh shop item",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_store_list": {
+   "eid": 3227471017,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\store\\c_store_list.pto",
+   "desc": "store list",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_add_baby": {
+   "eid": 4228780998,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\war\\c_add_baby.pto",
+   "desc": "战斗中添加一个战士， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_summon_allow_point": {
+   "eid": 2952251616,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\c_summon_allow_point.pto",
+   "desc": "召唤兽点数允许继续分配",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_ani_effect": {
+   "eid": 4193208315,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\war\\c_ani_effect.pto",
+   "desc": "在指定战士身上播放特定效果，用于描述物品使用效果， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "fighter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_upgrade": {
+   "eid": 3745458927,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\hero\\s_summon_upgrade.pto",
+   "desc": "召唤兽升级",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_equip_repair_cash": {
+   "eid": 3604782188,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\equip\\s_equip_repair_cash.pto",
+   "desc": "1-10级装备的操作:修理",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_out": {
+   "eid": 4207100153,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\s_shop_out.pto",
+   "desc": "reduce a item or summon",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_virtual_card_sale": {
+   "eid": 3908893358,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\others\\s_virtual_card_sale.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "card_type",
+     "type": "number"
+    }
+   ]
+  },
+  "c_store_up": {
+   "eid": 2829836674,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\store\\c_store_up.pto",
+   "desc": "store up shelf for item or summon",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_player_effect": {
+   "eid": 4115972145,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\scene\\c_player_effect.pto",
+   "desc": "在某个玩家头顶播放某类特效",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_friend_group_name": {
+   "eid": 4081179338,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\friend\\c_friend_group_name.pto",
+   "desc": "rename a friend group",
+   "fields": [
+    {
+     "name": "group_id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_login_info": {
+   "eid": 2774264143,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\login\\c_login_info.pto",
+   "desc": "information during player login",
+   "fields": [
+    {
+     "name": "event",
+     "type": "number"
+    },
+    {
+     "name": "description",
+     "type": "string"
+    }
+   ]
+  },
+  "c_channel_setting": {
+   "eid": 4206458440,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\others\\c_channel_setting.pto",
+   "desc": "玩家频道设置读取",
+   "fields": [
+    {
+     "name": "channel_cfg",
+     "type": "number"
+    }
+   ]
+  },
+  "s_give_request": {
+   "eid": 3490870324,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\give\\s_give_request.pto",
+   "desc": "给予请求",
+   "fields": [
+    {
+     "name": "target_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_dye_all_ui": {
+   "eid": 3803752278,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\color\\c_dye_all_ui.pto",
+   "desc": "弹出全身染色界面",
+   "fields": [
+    {
+     "name": "shape",
+     "type": "number"
+    }
+   ]
+  },
+  "c_npc_eff": {
+   "eid": 3819723941,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\npc\\c_npc_eff.pto",
+   "desc": "npc场景特效",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_equip_opxq": {
+   "eid": 2766867057,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\c_equip_opxq.pto",
+   "desc": "打造仙器的操作",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_desc": {
+   "eid": 3962254182,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\shop\\c_shop_desc.pto",
+   "desc": "shop desc",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_trade_request": {
+   "eid": 4029887543,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\trade\\s_trade_request.pto",
+   "desc": "trade request",
+   "fields": [
+    {
+     "name": "target_player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_business_select": {
+   "eid": 3905883012,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\equip\\c_business_select.pto",
+   "desc": "作坊生产",
+   "fields": [
+    {
+     "name": "zuofang_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_public_chat": {
+   "eid": 4009544364,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\chat\\s_public_chat.pto",
+   "desc": "公开聊天",
+   "fields": [
+    {
+     "name": "channel",
+     "type": "number"
+    },
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "s_summon_convert_neidan_exp": {
+   "eid": 3831685601,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\hero\\s_summon_convert_neidan_exp.pto",
+   "desc": "转换内丹经验",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_init_fighter": {
+   "eid": 4112703445,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_init_fighter.pto",
+   "desc": "初始化一个战士，即时指令需客户端立即执行",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_redeem_item": {
+   "eid": 3588812617,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\itemware\\s_redeem_item.pto",
+   "desc": "get pawn open",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_hero_change_int": {
+   "eid": 3869842492,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\hero\\c_hero_change_int.pto",
+   "desc": "hero信息初始化",
+   "fields": [
+    {
+     "name": "key",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_neidan_reborn": {
+   "eid": 4278292167,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\hero\\s_summon_neidan_reborn.pto",
+   "desc": "召唤兽内丹转生",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_login_otp_pwd": {
+   "eid": 2568843319,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\login\\s_login_otp_pwd.pto",
+   "desc": "send pwd of OTP to server",
+   "fields": [
+    {
+     "name": "pwd",
+     "type": "string"
+    }
+   ]
+  },
+  "s_unact_fu": {
+   "eid": 4068727356,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\zuoqi\\s_unact_fu.pto",
+   "desc": "非激活灵符",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_check_stone": {
+   "eid": 2962550744,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\others\\c_check_stone.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "session_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_info": {
+   "eid": 4222707488,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\shop\\c_shop_info.pto",
+   "desc": "shop setting",
+   "fields": [
+    {
+     "name": "counter_list",
+     "type": "number"
+    }
+   ]
+  },
+  "s_business_select": {
+   "eid": 4152933354,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\s_business_select.pto",
+   "desc": "作坊生产",
+   "fields": [
+    {
+     "name": "zuofang_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_give_summon": {
+   "eid": 4234735248,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\give\\s_give_summon.pto",
+   "desc": "给予召唤兽",
+   "fields": [
+    {
+     "name": "target_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_bank_open": {
+   "eid": 2627697298,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\others\\c_bank_open.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_buy": {
+   "eid": 4262661595,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\shop\\s_shop_buy.pto",
+   "desc": "shop setting",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_login_wait": {
+   "eid": 3292253474,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\login\\c_login_wait.pto",
+   "desc": "等待进入游戏的信息",
+   "fields": [
+    {
+     "name": "info",
+     "type": "string"
+    }
+   ]
+  },
+  "c_xianqi_cash": {
+   "eid": 3527843775,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\equip\\c_xianqi_cash.pto",
+   "desc": "仙器打造所需要的金钱",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_drop_neidan": {
+   "eid": 3776807284,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\hero\\s_summon_drop_neidan.pto",
+   "desc": "吐出内丹",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_act_skill": {
+   "eid": 4179028347,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\zuoqi\\s_act_skill.pto",
+   "desc": "激活技能",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_dump": {
+   "eid": 3929611945,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\scene\\c_dump.pto",
+   "desc": "dump服务器信息",
+   "fields": [
+    {
+     "name": "info",
+     "type": "string"
+    }
+   ]
+  },
+  "s_org_op_other": {
+   "eid": 3070818991,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\org\\s_org_op_other.pto",
+   "desc": "帮派操作",
+   "fields": [
+    {
+     "name": "op",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_award": {
+   "eid": 4004649675,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\org\\s_org_award.pto",
+   "desc": "设置玩家的职权",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_gather_stat": {
+   "eid": 3152187442,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\equip\\c_gather_stat.pto",
+   "desc": "采集操作结束",
+   "fields": [
+    {
+     "name": "stat",
+     "type": "number"
+    }
+   ]
+  },
+  "s_login_ppc_pwd": {
+   "eid": 4164882650,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\login\\s_login_ppc_pwd.pto",
+   "desc": "send pwd of ppc to server",
+   "fields": [
+    {
+     "name": "pwd",
+     "type": "string"
+    }
+   ]
+  },
+  "c_store_close": {
+   "eid": 4148539649,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\store\\c_store_close.pto",
+   "desc": "close store",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_business_show": {
+   "eid": 3361522082,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\equip\\s_business_show.pto",
+   "desc": "获取商业作坊生产技能信息协议",
+   "fields": [
+    {
+     "name": "zuofang_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_equip_make": {
+   "eid": 3838415989,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\equip\\s_equip_make.pto",
+   "desc": "1-10级装备的操作:制造",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_resume_counter": {
+   "eid": 3701845254,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\s_shop_resume_counter.pto",
+   "desc": "resume counter",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_baby_refresh": {
+   "eid": 4074833974,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\nurture\\c_baby_refresh.pto",
+   "desc": "refresh baby info",
+   "fields": [
+    {
+     "name": "npc_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_fighter_miss": {
+   "eid": 3642439133,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_fighter_miss.pto",
+   "desc": "表示战士本回合闪避了物理攻击",
+   "fields": [
+    {
+     "name": "fighter_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_sell_shop": {
+   "eid": 3836790172,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\s_shop_sell_shop.pto",
+   "desc": "buy shop",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_friend_add": {
+   "eid": 4282298044,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\friend\\s_friend_add.pto",
+   "desc": "add player to be your friend",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_fu_info": {
+   "eid": 3371076485,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\zuoqi\\c_fu_info.pto",
+   "desc": "灵符信息",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "s_team_member_info": {
+   "eid": 4101522992,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\team\\s_team_member_info.pto",
+   "desc": "request the team member info",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_get_desc": {
+   "eid": 3852985899,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\shop\\s_shop_get_desc.pto",
+   "desc": "shop ok",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_ctrl_summon": {
+   "eid": 4243523421,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\zuoqi\\c_ctrl_summon.pto",
+   "desc": "守护管制状态改变",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_stunt_reborn": {
+   "eid": 3200204408,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\hero\\s_summon_stunt_reborn.pto",
+   "desc": "召唤兽特技转生",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_tame": {
+   "eid": 4049645773,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\org\\s_org_tame.pto",
+   "desc": "帮派守护驯养",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_lock": {
+   "eid": 4232569696,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\lock\\s_lock.pto",
+   "desc": "lock/unlock item or summon",
+   "fields": [
+    {
+     "name": "op",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_pause_counter": {
+   "eid": 4268290195,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\shop\\s_shop_pause_counter.pto",
+   "desc": "pause counter",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_open": {
+   "eid": 4075419930,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\shop\\s_shop_open.pto",
+   "desc": "shop ok",
+   "fields": [
+    {
+     "name": "type",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_select_xiuluo": {
+   "eid": 3557162700,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\others\\c_select_xiuluo.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "dir",
+     "type": "number"
+    }
+   ]
+  },
+  "c_mail_read": {
+   "eid": 4256928040,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\mail\\c_mail_read.pto",
+   "desc": "client read new mail of Type",
+   "fields": [
+    {
+     "name": "more",
+     "type": "number"
+    }
+   ]
+  },
+  "c_store_name": {
+   "eid": 3159679452,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\store\\c_store_name.pto",
+   "desc": "store name",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "store_name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_friend_group_add": {
+   "eid": 3659260785,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\friend\\s_friend_group_add.pto",
+   "desc": "add a friend group",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_card_info": {
+   "eid": 4167813615,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\transform\\s_card_info.pto",
+   "desc": "变身卡信息",
+   "fields": [
+    {
+     "name": "card_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_summon_list_change": {
+   "eid": 4274655808,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\hero\\c_summon_list_change.pto",
+   "desc": "summon list改变",
+   "fields": [
+    {
+     "name": "operate",
+     "type": "number"
+    }
+   ]
+  },
+  "s_set_lianyaolu": {
+   "eid": 4095419655,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\fabao\\s_set_lianyaolu.pto",
+   "desc": "设置炼妖炉",
+   "fields": [
+    {
+     "name": "fabao_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_player_ani": {
+   "eid": 4003452341,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\scene\\c_player_ani.pto",
+   "desc": "在某个玩家头顶播放某类动画",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_npc_map_show": {
+   "eid": 4022765528,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\npc\\c_npc_map_show.pto",
+   "desc": "npc场景小地图显示开关",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_team_control": {
+   "eid": 3513846822,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\scene\\c_team_control.pto",
+   "desc": "更新一个普通场景内的队伍信息,id列表中的第一个id为为队长id。若不存在此队伍则创建该队伍",
+   "fields": [
+    {
+     "name": "action",
+     "type": "string"
+    },
+    {
+     "name": "id_list",
+     "type": "number"
+    }
+   ]
+  },
+  "s_team_apply": {
+   "eid": 4114223465,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\team\\s_team_apply.pto",
+   "desc": "apply to team leader to join the team",
+   "fields": [
+    {
+     "name": "team_leader_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_info": {
+   "eid": 3770223820,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\shop\\s_shop_info.pto",
+   "desc": "see the shop ",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_org_tenet": {
+   "eid": 3826983788,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\org\\c_org_tenet.pto",
+   "desc": "帮派宗旨",
+   "fields": [
+    {
+     "name": "org_id",
+     "type": "number"
+    },
+    {
+     "name": "org_tenet",
+     "type": "string"
+    }
+   ]
+  },
+  "s_get_baby_skill_info": {
+   "eid": 4047468591,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\nurture\\s_get_baby_skill_info.pto",
+   "desc": "获取宝宝技能",
+   "fields": [
+    {
+     "name": "baby_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_name": {
+   "eid": 3772428795,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\shop\\s_shop_name.pto",
+   "desc": "shop ok",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_get_zuoqi_info": {
+   "eid": 3985031735,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\zuoqi\\s_get_zuoqi_info.pto",
+   "desc": "获取坐骑信息",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_open_card_trade": {
+   "eid": 3836188197,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\others\\c_open_card_trade.pto",
+   "desc": "",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shop_withdraw": {
+   "eid": 3692131267,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\shop\\s_shop_withdraw.pto",
+   "desc": "shop ok",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_chat_item_string": {
+   "eid": 3981069604,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\chat\\s_chat_item_string.pto",
+   "desc": "ask the item string, 仅用于 chat msg 中 item_link",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_login_account_enter": {
+   "eid": 4010386056,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\login\\s_login_account_enter.pto",
+   "desc": "玩家通过帐号、密码、将军令登陆游戏",
+   "fields": [
+    {
+     "name": "urs_name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_summon_convert_stunt_exp": {
+   "eid": 4081171258,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\hero\\s_summon_convert_stunt_exp.pto",
+   "desc": "转换特技经验",
+   "fields": [
+    {
+     "name": "summon_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_zhenpin_buy": {
+   "eid": 2974524797,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\taskchain\\s_zhenpin_buy.pto",
+   "desc": "向任务链跑商任务的珍品商人购买东西",
+   "fields": [
+    {
+     "name": "item_type",
+     "type": "number"
+    }
+   ]
+  },
+  "s_hero_title_add": {
+   "eid": 3279817707,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\hero\\s_hero_title_add.pto",
+   "desc": "自定义玩家称谓",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "s_mail_send": {
+   "eid": 3003640041,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\mail\\s_mail_send.pto",
+   "desc": "client send the message to to_id",
+   "fields": [
+    {
+     "name": "to_id",
+     "type": "number"
+    },
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "s_shop_buy_shop": {
+   "eid": 3862557024,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\shop\\s_shop_buy_shop.pto",
+   "desc": "buy shop",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_unact_skill": {
+   "eid": 3330321091,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\zuoqi\\s_unact_skill.pto",
+   "desc": "非激活技能",
+   "fields": [
+    {
+     "name": "zuoqi_index",
+     "type": "number"
+    }
+   ]
+  },
+  "c_war_start": {
+   "eid": 4188311840,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\war\\c_war_start.pto",
+   "desc": "战斗开始指令，， 非即时指令需客户端cache执行",
+   "fields": [
+    {
+     "name": "scene_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_flash_control": {
+   "eid": 3813251496,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\others\\c_flash_control.pto",
+   "desc": "闪烁窗口控件",
+   "fields": [
+    {
+     "name": "control",
+     "type": "number"
+    }
+   ]
+  },
+  "c_store_open": {
+   "eid": 3976496114,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\store\\c_store_open.pto",
+   "desc": "store open",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_trade_begin": {
+   "eid": 4122792179,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\trade\\c_trade_begin.pto",
+   "desc": "trade begin",
+   "fields": [
+    {
+     "name": "trader_id",
+     "type": "number"
+    },
+    {
+     "name": "trader_name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_org_build_info": {
+   "eid": 4124010231,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\org\\c_org_build_info.pto",
+   "desc": "帮派建筑信息",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "request",
+     "type": "string"
+    }
+   ]
+  },
+  "c_shop_balance": {
+   "eid": 3692740207,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\shop\\c_shop_balance.pto",
+   "desc": "shop ok",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_build": {
+   "eid": 2302697392,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\org\\s_org_build.pto",
+   "desc": "建造帮派建筑",
+   "fields": [
+    {
+     "name": "build_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_item_string": {
+   "eid": 3837458697,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\item\\s_item_string.pto",
+   "desc": "ask the item string",
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_furniture_look": {
+   "eid": 4038203967,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\furniture\\s_furniture_look.pto",
+   "desc": "玩家点击家具时触发",
+   "fields": [
+    {
+     "name": "furniture_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_input_end": {
+   "eid": 4052194380,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\war\\c_input_end.pto",
+   "desc": "玩家输入指令完毕",
+   "fields": [
+    {
+     "name": "member_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_add_furniture": {
+   "eid": 4191000141,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\furniture\\s_add_furniture.pto",
+   "desc": "在场景中添加家具",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_set_hpmp": {
+   "eid": 3824818165,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\war\\c_set_hpmp.pto",
+   "desc": "战斗中改变气血",
+   "fields": [
+    {
+     "name": "warrior_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_login_player_add": {
+   "eid": 4007815201,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\login\\s_login_player_add.pto",
+   "desc": "玩家新增加一个游戏ID",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "icon",
+     "type": "number"
+    }
+   ]
+  },
+  "s_hero_mod_point": {
+   "eid": 3202689638,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\hero\\s_hero_mod_point.pto",
+   "desc": "玩家点数分配",
+   "fields": [
+    {
+     "name": "mod_cor",
+     "type": "number"
+    }
+   ]
+  },
+  "s_shenbing_make": {
+   "eid": 3281058169,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\s_shenbing_make.pto",
+   "desc": "神兵打造",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_org_award": {
+   "eid": 4146214113,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\org\\c_org_award.pto",
+   "desc": "设置玩家的职权",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_summon_sub": {
+   "eid": 3623520393,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\shop\\c_shop_summon_sub.pto",
+   "desc": "shop summons",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_cancel_task_ok": {
+   "eid": 4273898860,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\task\\c_cancel_task_ok.pto",
+   "desc": "取消任务协议",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_item_geteffect": {
+   "eid": 3797731457,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\item\\c_item_geteffect.pto",
+   "desc": "play get effect",
+   "fields": [
+    {
+     "name": "itemtype",
+     "type": "number"
+    }
+   ]
+  },
+  "s_friend_show": {
+   "eid": 3841160228,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\friend\\s_friend_show.pto",
+   "desc": "player show up",
+   "fields": [
+    {
+     "name": "is_show",
+     "type": "number"
+    }
+   ]
+  },
+  "s_player_action": {
+   "eid": 3931850353,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\others\\s_player_action.pto",
+   "desc": "玩家的动作",
+   "fields": [
+    {
+     "name": "action_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_team_set_lineup": {
+   "eid": 3831679453,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\team\\s_team_set_lineup.pto",
+   "desc": "select a lineup",
+   "fields": [
+    {
+     "name": "lineup",
+     "type": "number"
+    }
+   ]
+  },
+  "s_pop_card": {
+   "eid": 3986141072,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\transform\\s_pop_card.pto",
+   "desc": "取出卡片",
+   "fields": [
+    {
+     "name": "card_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_bind_player": {
+   "eid": 3394269241,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\scene\\c_bind_player.pto",
+   "desc": "绑定主角",
+   "fields": [
+    {
+     "name": "track_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_trans_info": {
+   "eid": 4220228386,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\transform\\c_trans_info.pto",
+   "desc": "72变技能信息",
+   "fields": [
+    {
+     "name": "skill_level",
+     "type": "number"
+    }
+   ]
+  },
+  "s_store_buy": {
+   "eid": 4277363374,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\store\\s_store_buy.pto",
+   "desc": "store buy",
+   "fields": [
+    {
+     "name": "shop_man_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_card_info": {
+   "eid": 4224224117,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\transform\\c_card_info.pto",
+   "desc": "变身卡信息",
+   "fields": [
+    {
+     "name": "card_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_sys_message": {
+   "eid": 3454007384,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\chat\\c_sys_message.pto",
+   "desc": "系统提示，在聊天窗口显示",
+   "fields": [
+    {
+     "name": "msg",
+     "type": "string"
+    }
+   ]
+  },
+  "s_ask_team": {
+   "eid": 4146514486,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_65\\common\\protocol\\team\\s_ask_team.pto",
+   "desc": "请求某人加入自己的队伍",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_shop_counter_list": {
+   "eid": 4093810124,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\shop\\c_shop_counter_list.pto",
+   "desc": "shop counter list",
+   "fields": [
+    {
+     "name": "shop_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_org_op_self": {
+   "eid": 4135337211,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_69\\common\\protocol\\org\\s_org_op_self.pto",
+   "desc": "帮派操作",
+   "fields": [
+    {
+     "name": "op",
+     "type": "number"
+    }
+   ]
+  },
+  "s_hero_exc_pote": {
+   "eid": 4105574398,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\hero\\s_hero_exc_pote.pto",
+   "desc": "经验换潜能",
+   "fields": [
+    {
+     "name": "expote",
+     "type": "number"
+    }
+   ]
+  },
+  "s_summon_operate_others": {
+   "eid": 4240993387,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\war\\s_summon_operate_others.pto",
+   "desc": "召唤兽针对其他战士的操作",
+   "fields": [
+    {
+     "name": "operation",
+     "type": "number"
+    }
+   ]
+  },
+  "s_get_player_equip": {
+   "eid": 4104590978,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_68\\common\\protocol\\others\\s_get_player_equip.pto",
+   "desc": "获得其他玩家的装备信息",
+   "fields": [
+    {
+     "name": "player_id",
+     "type": "number"
+    }
+   ]
+  },
+  "s_equip_newbie_upgrade": {
+   "eid": 4158503108,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\equip\\s_equip_newbie_upgrade.pto",
+   "desc": "长安铁匠升级新手装备",
+   "fields": [
+    {
+     "name": "equip_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_player_equip": {
+   "eid": 3985008207,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_64\\common\\protocol\\others\\c_player_equip.pto",
+   "desc": "其他玩家的信息",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  },
+  "c_brother_title": {
+   "eid": 3503363905,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_67\\common\\protocol\\others\\c_brother_title.pto",
+   "desc": "更换结拜称谓",
+   "fields": [
+    {
+     "name": "session_id",
+     "type": "number"
+    }
+   ]
+  },
+  "c_team_member_list": {
+   "eid": 4243656923,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\team\\c_team_member_list.pto",
+   "desc": "client recieve  the team member list",
+   "fields": [
+    {
+     "name": "lineup",
+     "type": "number"
+    }
+   ]
+  },
+  "c_org_award_member": {
+   "eid": 4251375148,
+   "archive": "record.wdf",
+   "source": "@.\\common\\3_0_66\\common\\protocol\\org\\c_org_award_member.pto",
+   "desc": "请求帮派职位列表",
+   "fields": [
+    {
+     "name": "id",
+     "type": "number"
+    },
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ]
+  }
+ }
+}

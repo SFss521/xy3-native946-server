@@ -1,0 +1,595 @@
+{
+ "branch": "946 classic regular",
+ "dungeons": [
+  {
+   "index": 1,
+   "name": "勇闯狮驼岭",
+   "level": 80,
+   "cultivation": "",
+   "grade": "0转80级",
+   "entrance": {
+    "scene": 2008,
+    "npc": 6861,
+    "name": "李启明",
+    "x": 225,
+    "y": 73
+   },
+   "intro": "秘境奖励：人物、守护、坐骑经验及其他物品奖励#n#r秘境入口：#c(6861)#R#u李启明#n#n#r秘境提示：单人或组队进入秘境，适合40级-80级的玩家参与。如果队伍成员不足5人，可以#G雇佣英雄#n进行助战。完成秘境探险可获得大量人物与守护经验。",
+   "desc": "入口：李启明（傲来223,73）#r难度：普通/困难（推荐0转80级）#r次数：1次/天#r流程：任务追踪详细，按提示完成即可。#r提示：#r1、场景内无法使用飞行旗、飞行技能，双倍时间无效。#r2、打开任务栏放弃任务，放弃后再领取需等待10分钟。",
+   "rewards": [
+    {
+     "kind": 47820,
+     "amount": 4
+    },
+    {
+     "kind": 910117,
+     "amount": 4
+    },
+    {
+     "kind": 910155,
+     "amount": 4
+    },
+    {
+     "kind": 910156,
+     "amount": 4
+    },
+    {
+     "kind": 47224,
+     "amount": 4
+    },
+    {
+     "kind": 910153,
+     "amount": 2
+    },
+    {
+     "kind": 910154,
+     "amount": 2
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 8100,
+     "label": "狮驼岭秘境",
+     "map_id": 2384,
+     "width": 2945,
+     "height": 4420
+    }
+   ],
+   "confidence": "946原生场景 8100（info_scene）",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  },
+  {
+   "index": 2,
+   "name": "无底洞",
+   "level": 120,
+   "cultivation": "rebirth",
+   "grade": "2转120级",
+   "entrance": {
+    "scene": 2384,
+    "npc": 6821,
+    "name": "小巡风",
+    "x": 112,
+    "y": 85
+   },
+   "intro": "秘境奖励：侠客邀请函、人物经验、物品奖励#n#r秘境入口：#c(6821)#R#u煞气缠身的小妖#n#n#r秘境提示：组队进入秘境，普通难度推荐等级为2转120级，完成相应等级难度的秘境探险可获得大量人物与守护经验。",
+   "desc": "入口：小巡风（狮驼岭115,85）#r难度：普通（推荐2转120级）#r次数：1次/天#r流程：任务追踪详细，按提示完成即可。#r提示：#r1、场景内无法使用飞行旗、飞行技能，双倍时间无效。#r2、打开任务栏放弃任务，放弃后再领取需等待10分钟。",
+   "rewards": [
+    {
+     "kind": 910117,
+     "amount": 0
+    },
+    {
+     "kind": 910157,
+     "amount": 0
+    },
+    {
+     "kind": 910153,
+     "amount": 0
+    },
+    {
+     "kind": 910155,
+     "amount": 0
+    },
+    {
+     "kind": 9021,
+     "amount": 0
+    },
+    {
+     "kind": 45227,
+     "amount": 0
+    },
+    {
+     "kind": 6036,
+     "amount": 0
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 8119,
+     "label": "无底洞",
+     "map_id": 2410,
+     "width": 2888,
+     "height": 2123
+    }
+   ],
+   "confidence": "946原生场景 8119（info_scene）",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  },
+  {
+   "index": 3,
+   "name": "连环灭佛",
+   "level": 80,
+   "cultivation": "",
+   "grade": "80级",
+   "entrance": {
+    "scene": 2015,
+    "npc": 2408,
+    "name": "玄乾",
+    "x": 27,
+    "y": 292
+   },
+   "intro": "秘境奖励：人物、守护、坐骑经验，套装材料、其他物品奖励#n#r秘境入口：#c(2408)#R#u玄乾#n#n#r秘境提示：单人或组队进入秘境，普通难度推荐等级为80级，挑战难度推荐等级为120级，完成相应等级难度的秘境探险可获得大量人物与守护经验。",
+   "desc": "入口：玄乾（天宫27,292）#r难度：普通（推荐2转120级）挑战（推荐飞升130级）#r次数：1次/天#r流程：任务追踪详细，按提示完成即可。#r提示：#r1、任务道具七彩月匣在道具栏最后一栏任务道具栏中#r2、场景内无法使用飞行旗、飞行技能，双倍时间无效。#r3、打开任务栏放弃任务，放弃后再领取需等待10分钟。",
+   "rewards": [
+    {
+     "kind": 910153,
+     "amount": 0
+    },
+    {
+     "kind": 6035,
+     "amount": 0
+    },
+    {
+     "kind": 45660,
+     "amount": 0
+    },
+    {
+     "kind": 45661,
+     "amount": 0
+    },
+    {
+     "kind": 6039,
+     "amount": 0
+    },
+    {
+     "kind": 46106,
+     "amount": 0
+    },
+    {
+     "kind": 46107,
+     "amount": 0
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 8077,
+     "label": "月棠寺",
+     "map_id": 2381,
+     "width": 3780,
+     "height": 2380
+    }
+   ],
+   "confidence": "待核实：客户端提示使用七彩宝匣后到达月棠寺，info_scene 中月棠寺为 8077",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  },
+  {
+   "index": 4,
+   "name": "智破通天",
+   "level": 100,
+   "cultivation": "",
+   "grade": "100级",
+   "entrance": {
+    "scene": 2237,
+    "npc": 5414,
+    "name": "听琴",
+    "x": 62,
+    "y": 10
+   },
+   "intro": "秘境奖励：人物、守护、坐骑经验，套装材料、其他物品奖励#n#r秘境入口：#c(5414)#R#u听琴#n#n#r秘境提示：单人或组队进入秘境，普通难度推荐等级为100级，挑战难度推荐等级为130级，完成相应等级难度的秘境探险可获得大量人物与守护经验。",
+   "desc": "入口：听琴（西梁女国宫殿62,10）#r难度：普通（推荐2转120级）挑战（推荐飞升130级）#r次数：1次/天#r流程：任务追踪详细，按提示完成即可。#r提示：#r1、秘境场景四个角有传送阵可传送进春夏秋冬四境。#r2、场景内无法使用飞行旗，飞行技能。#r3、打开任务栏放弃任务，放弃后再领取需等待10分钟。",
+   "rewards": [
+    {
+     "kind": 910157,
+     "amount": 0
+    },
+    {
+     "kind": 6035,
+     "amount": 0
+    },
+    {
+     "kind": 45660,
+     "amount": 0
+    },
+    {
+     "kind": 45661,
+     "amount": 0
+    },
+    {
+     "kind": 9021,
+     "amount": 0
+    },
+    {
+     "kind": 46106,
+     "amount": 0
+    },
+    {
+     "kind": 46107,
+     "amount": 0
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 8070,
+     "label": "通天台",
+     "map_id": 2270,
+     "width": 2028,
+     "height": 1620
+    },
+    {
+     "scene": 8071,
+     "label": "春华梦境",
+     "map_id": 2271,
+     "width": 1421,
+     "height": 971
+    },
+    {
+     "scene": 8072,
+     "label": "夏炎烈境",
+     "map_id": 2272,
+     "width": 1448,
+     "height": 1028
+    },
+    {
+     "scene": 8073,
+     "label": "秋实风境",
+     "map_id": 2273,
+     "width": 1379,
+     "height": 1044
+    },
+    {
+     "scene": 8074,
+     "label": "冬寒水境",
+     "map_id": 2274,
+     "width": 1275,
+     "height": 965
+    }
+   ],
+   "confidence": "946原生场景 8070-8074（info_scene）；四境入口按原版四角传送阵",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  },
+  {
+   "index": 5,
+   "name": "白龙剑冢",
+   "level": 160,
+   "cultivation": "ascension",
+   "grade": "飞升160级",
+   "entrance": {
+    "scene": 2236,
+    "npc": 5435,
+    "name": "艾丝蒂尔",
+    "x": 209,
+    "y": 154
+   },
+   "intro": "秘境奖励：人物、守护、坐骑经验、物品奖励#n#r秘境入口：#c(5435)#R#u艾丝蒂尔#n#n#r秘境提示：单人或组队进入秘境，推荐等级为飞升160级，完成相应等级难度的秘境探险可获得大量人物与守护经验。",
+   "desc": "入口：艾丝蒂尔（西梁女国集市208,154）#r推荐等级：普通（推荐飞升150级）困难（推荐封圣180级）#r次数：1次/天#r流程：任务追踪详细，按提示完成即可。#r提示：#r1、场景内无法使用飞行旗、飞行技能，双倍时间无效。#r2、打开任务栏放弃任务，放弃后再领取需等待10分钟。#r3、白龙剑冢秘境可获得秘境战绩，不可获得秘境装备。",
+   "rewards": [
+    {
+     "kind": 47935,
+     "amount": 4
+    },
+    {
+     "kind": 47221,
+     "amount": 4
+    },
+    {
+     "kind": 47224,
+     "amount": 4
+    },
+    {
+     "kind": 47751,
+     "amount": 4
+    },
+    {
+     "kind": 46208,
+     "amount": 2
+    },
+    {
+     "kind": 46207,
+     "amount": 2
+    },
+    {
+     "kind": 6035,
+     "amount": 2
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 8102,
+     "label": "白龙剑冢",
+     "map_id": 2389,
+     "width": 3644,
+     "height": 2400
+    }
+   ],
+   "confidence": "946原生场景 8102（info_scene）",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  },
+  {
+   "index": 6,
+   "name": "逃离万妖国",
+   "level": 160,
+   "cultivation": "ascension",
+   "grade": "飞升160级",
+   "entrance": {
+    "scene": 2008,
+    "npc": 6861,
+    "name": "李启明",
+    "x": 225,
+    "y": 73
+   },
+   "intro": "",
+   "desc": "入口：李启明（傲来223,73）#r推荐等级：飞升160级#r次数：1次/天#r流程：任务追踪详细，按提示完成即可。#r提示：#r1、场景内无法使用飞行旗、飞行技能，双倍时间无效。#r2、打开任务栏放弃任务，放弃后再领取需等待10分钟。",
+   "rewards": [
+    {
+     "kind": 910157,
+     "amount": 0
+    },
+    {
+     "kind": 46211,
+     "amount": 0
+    },
+    {
+     "kind": 9021,
+     "amount": 0
+    },
+    {
+     "kind": 6035,
+     "amount": 0
+    },
+    {
+     "kind": 45660,
+     "amount": 0
+    },
+    {
+     "kind": 45661,
+     "amount": 0
+    },
+    {
+     "kind": 45659,
+     "amount": 0
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 2416,
+     "label": "万妖谷",
+     "map_id": 2416,
+     "width": 2080,
+     "height": 2691
+    }
+   ],
+   "confidence": "待核实：逃离万妖国入口李启明，万妖国对应场景未在 info_scene 单列，暂用万妖谷 2416",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  },
+  {
+   "index": 7,
+   "name": "通天台",
+   "level": 150,
+   "cultivation": "sanctification",
+   "grade": "封圣150级",
+   "entrance": {
+    "scene": 2235,
+    "npc": 6214,
+    "name": "异界之门",
+    "x": 174,
+    "y": 21
+   },
+   "intro": "",
+   "desc": "入口：异界之门（西梁女国野外174,22）#r推荐等级：封圣150级#r次数：1次/天#r提示：#r1、场景顺序为秋实→冬寒→春华→夏炎#r2、杀完BOSS后，可使用隐秘令牌触发隐藏挑战（塔防玩法）。",
+   "rewards": [
+    {
+     "kind": 45301,
+     "amount": 0
+    },
+    {
+     "kind": 45469,
+     "amount": 0
+    },
+    {
+     "kind": 910159,
+     "amount": 0
+    },
+    {
+     "kind": 910117,
+     "amount": 0
+    },
+    {
+     "kind": 910118,
+     "amount": 0
+    },
+    {
+     "kind": 910155,
+     "amount": 0
+    },
+    {
+     "kind": 6035,
+     "amount": 0
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 8073,
+     "label": "秋实风境",
+     "map_id": 2273,
+     "width": 1379,
+     "height": 1044
+    },
+    {
+     "scene": 8074,
+     "label": "冬寒水境",
+     "map_id": 2274,
+     "width": 1275,
+     "height": 965
+    },
+    {
+     "scene": 8071,
+     "label": "春华梦境",
+     "map_id": 2271,
+     "width": 1421,
+     "height": 971
+    },
+    {
+     "scene": 8072,
+     "label": "夏炎烈境",
+     "map_id": 2272,
+     "width": 1448,
+     "height": 1028
+    }
+   ],
+   "confidence": "946原生场景；顺序取自 DungeonConfig「秋实→冬寒→春华→夏炎」",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  },
+  {
+   "index": 8,
+   "name": "封印千鬼域",
+   "level": 160,
+   "cultivation": "sanctification",
+   "grade": "封圣160级",
+   "entrance": {
+    "scene": 2008,
+    "npc": 6861,
+    "name": "李启明",
+    "x": 225,
+    "y": 73
+   },
+   "intro": "",
+   "desc": "入口：李启明（傲来223,73）#r推荐等级：封圣160级#r次数：1次/天#r流程：任务追踪详细，按提示完成即可。#r提示：#r1、场景内无法使用飞行旗、飞行技能，双倍时间无效。#r2、打开任务栏放弃任务，放弃后再领取需等待10分钟。",
+   "rewards": [
+    {
+     "kind": 910157,
+     "amount": 0
+    },
+    {
+     "kind": 46211,
+     "amount": 0
+    },
+    {
+     "kind": 46210,
+     "amount": 0
+    },
+    {
+     "kind": 9021,
+     "amount": 0
+    },
+    {
+     "kind": 45659,
+     "amount": 0
+    },
+    {
+     "kind": 45660,
+     "amount": 0
+    },
+    {
+     "kind": 45661,
+     "amount": 0
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 8023,
+     "label": "封印古墓室A-往生殿",
+     "map_id": 8023,
+     "width": 1469,
+     "height": 1081
+    },
+    {
+     "scene": 8024,
+     "label": "封印古墓室B-灭世深渊",
+     "map_id": 8024,
+     "width": 1800,
+     "height": 1360
+    },
+    {
+     "scene": 8025,
+     "label": "封印古墓室C-虚空洞",
+     "map_id": 8025,
+     "width": 1500,
+     "height": 1140
+    },
+    {
+     "scene": 8026,
+     "label": "封印古墓室D-守灵室",
+     "map_id": 8026,
+     "width": 1549,
+     "height": 1059
+    },
+    {
+     "scene": 8027,
+     "label": "封印古墓室E-封印大殿",
+     "map_id": 8027,
+     "width": 1700,
+     "height": 1100
+    }
+   ],
+   "confidence": "946原生场景 8023-8027（info_scene）；封印古墓系列与封印千鬼域对应",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  },
+  {
+   "index": 9,
+   "name": "无界孤城",
+   "level": 160,
+   "cultivation": "ascension",
+   "grade": "飞升160级",
+   "entrance": {
+    "scene": 2019,
+    "npc": 2854,
+    "name": "冰雪之魄",
+    "x": 44,
+    "y": 101
+   },
+   "intro": "秘境奖励：人物、守护、坐骑经验、物品奖励#n#r秘境入口：#c(2854)#R#u冰雪之魄#n#n#r秘境提示：单人或组队进入秘境，普通难度推荐等级为飞升150级，挑战难度推荐等级为封升165级，完成相应等级难度的秘境探险可获得大量人物与守护经验。",
+   "desc": "入口：冰雪之魄（北冥44,101）#r难度：普通（推荐飞升160级）挑战（推荐封圣150级）#r次数：1次/天#r流程：任务追踪详细，按提示完成即可。#r提示：#r1、场景内无法使用飞行旗、飞行技能，双倍时间无效。#r2、打开任务栏放弃任务，放弃后再领取需等待10分钟。",
+   "rewards": [
+    {
+     "kind": 910157,
+     "amount": 0
+    },
+    {
+     "kind": 46670,
+     "amount": 0
+    },
+    {
+     "kind": 46548,
+     "amount": 0
+    },
+    {
+     "kind": 46545,
+     "amount": 0
+    },
+    {
+     "kind": 46544,
+     "amount": 0
+    },
+    {
+     "kind": 46208,
+     "amount": 0
+    },
+    {
+     "kind": 46207,
+     "amount": 0
+    }
+   ],
+   "scenes": [
+    {
+     "scene": 8120,
+     "label": "无界孤城",
+     "map_id": 2391,
+     "width": 3500,
+     "height": 2400
+    }
+   ],
+   "confidence": "946原生场景 8120（info_scene）；目录 Desc 推荐飞升160，天卷说明写飞升150",
+   "source": "946 configs.wdf#info/info_dungeon.lua DungeonConfig + info/info_scene.lua + info 天卷说明"
+  }
+ ]
+}

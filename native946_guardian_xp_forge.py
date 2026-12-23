@@ -40,17 +40,28 @@ def product_experience(db, item_id):
     return row[0] if row else None
 
 
-def use_experience(summons, db, pet, item):
+def _item_name(kind):
+    from native946_progression import DATA
+    return str(DATA['items'].get(str(kind), {}).get('name') or '道具')
+
+
+def use_experience(summons, db, pet, item, count=1):
     from native946_mall_uses import consume
     from native946_neidan import MAX_SUMMON_EXPERIENCE
 
     kind = item['type']
-    experience = product_experience(db, item['id']) if kind == PRODUCT else MATERIAL_XP[kind]
-    if experience is None:
+    unit = product_experience(db, item['id']) if kind == PRODUCT else MATERIAL_XP[kind]
+    if unit is None:
         raise ValueError('这枚神兽丹没有可核实的经验记录。')
+    if type(count) is not int or count < 1 or item['amount'] < count:
+        raise ValueError('物品数量不足。')
+    experience = unit * count
     if pet['experience'] + experience > MAX_SUMMON_EXPERIENCE:
+        if count > 1:
+            remaining = max(0, (MAX_SUMMON_EXPERIENCE - pet['experience']) // unit)
+            raise ValueError('守护当前最多还能使用%d个%s，请减少数量；道具未消耗。' % (remaining, _item_name(kind)))
         raise ValueError('请先消化当前守护经验，道具未消耗。')
-    consume(db, item)
+    consume(db, item, count)
     summons.add_experience(db, pet['id'], experience)
 
 

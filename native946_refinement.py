@@ -174,6 +174,10 @@ class Refinement:
                        'LEFT JOIN cosmetic_expiry e ON e.item_id=i.id WHERE i.character_id=? AND i.id=?',
                        (self.p.cid,iid)).fetchone()
         allowed=(*pages(db,self.p.cid),*PAGES) if appearance else pages(db,self.p.cid)
+        # 临时物品栏（15 页）过了有效期就不能再放东西，但已经躺在里面的物品还得能用：
+        # 否则玩家手上的旧天演图/材料会卡死在背包里，右键只回一句「不在有效背包」。
+        if row is not None and row['page'] not in allowed and row['page'] == 15:
+            allowed=(*allowed,15)
         if worn_cosmetic:allowed=(*allowed,WEAR_PAGE)
         if equipped:
             from native946_inventory import EQUIP_PAGES

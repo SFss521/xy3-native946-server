@@ -54,8 +54,6 @@ def target_side(rule):
 
 
 def validate_target(actor,target,fighters,rule):
-    from native946_innate_effects import has as has_innate
-
     if not target:return
     selected=fighters.get(target)
     side=target_side(rule)
@@ -66,27 +64,42 @@ def validate_target(actor,target,fighters,rule):
         raise ValueError('请选择符合该特技要求的目标。')
     if selected['hp']<=0 and not ((rule.get('revive') or rule.get('revive_heal')) and ally):
         raise ValueError('请选择仍在场的战斗目标。')
-    if not ally and selected.get('invisible') and not (actor.get('role_reveal') or has_innate(actor, 4733)):
-        raise ValueError('目标当前处于隐身状态。')
-    if (rule.get('transfer_hp') or rule.get('transfer_mana')) and selected['id']==actor['id']:
+    if rule.get('transfer_hp') and selected['id']==actor['id']:
         raise ValueError('请选择其他友方单位。')
 
 def combat_skills(pet):
     if not pet:return []
-    result=[dict(skill_id=row['skill'],cost='法力：'+str(values(pet,row)['mana']),
-                 des='基础伤害：'+str(values(pet,row)['damage'])+'；最多作用'+str(values(pet,row)['targets'])+'个目标。')
-            for row in pet.get('learned_books',[]) if SKILLS[row['skill']].get('active')]
+    result=[]
+    for row in pet.get('learned_books', []):
+        if not SKILLS[row['skill']].get('active'):
+            continue
+        v = values(pet, row)
+        detail = '基础伤害：' + str(v['damage']) + '；最多作用' + str(v['targets']) + '个目标。'
+        # 原生 des 的第四位就是狂暴/连击率，法术列表也要把这一位显式讲出来。
+        if row['skill'] == 338:
+            detail += f"当前狂暴率为{v['proc_per_mille']/10:.2f}％；狂暴时该段伤害提高50%。"
+        elif row['skill'] == 339:
+            detail += f"当前连击率为{v['proc_per_mille']/10:.2f}％；连击时整段重放。"
+        result.append(dict(skill_id=row['skill'], cost='法力：' + str(v['mana']), des=detail))
     from native946_innate_effects import combat_skills as innate_combat_skills
     from native946_neidan_legacy import combat_skills as pill_combat_skills
     from native946_guardian_stunts import combat_skills as staged_combat_skills
+    # prepared() 的生效优先级是 内丹 > 境进阶 > 技能书 > 天生；施法列表按同一优先级
+    # 去重合并，同一 skill_id 只出现一次。否则像乘胜追击（天生池和境进阶规则各
+    # 有一条）会在战斗施法栏渲染出两个完全相同的图标。
     existing={row['skill_id'] for row in result}
-    result.extend(row for row in innate_combat_skills(pet) if row['skill_id'] not in existing)
-    result.extend(pill_combat_skills(pet))
-    result.extend(staged_combat_skills(pet))
+    for source in (pill_combat_skills(pet), staged_combat_skills(pet), innate_combat_skills(pet)):
+        for row in source:
+            if row['skill_id'] in existing:continue
+            existing.add(row['skill_id'])
+            result.append(row)
     from native946_mount_combat import cast_list as mount_combat_skills
-    result.extend(mount_combat_skills(pet))
     from native946_canjun_skills import cast_list as advisor_skills
-    result.extend(advisor_skills(pet))
+    for source in (mount_combat_skills(pet), advisor_skills(pet)):
+        for row in source:
+            if row['skill_id'] in existing:continue
+            existing.add(row['skill_id'])
+            result.append(row)
     return result
 
 def skills_packet(pet):return packet(2149,['number',('array','attack_skill_info')],[pet['id'],combat_skills(pet)])

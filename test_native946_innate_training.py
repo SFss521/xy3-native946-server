@@ -44,6 +44,9 @@ class InnateTrainingTests(unittest.TestCase):
     def test_guardian_sanctification(self):
         with self.p.transaction() as db:
             db.execute('UPDATE characters SET level=180 WHERE id=?', (self.p.cid,))
+            db.execute('UPDATE cultivation_state SET rebirth=2,ascension=1,sanctification=1 '
+                       'WHERE character_id=?', (self.p.cid,))
+            db.execute('UPDATE summons SET amity=50000 WHERE id=?', (self.sid,))
         for before_level, experience in ((179, 20000), (180, 19999), (180, 20000)):
             with self.p.transaction() as db:
                 db.execute('UPDATE summons SET level=?,rebirth=2,ascension=1,experience=? WHERE id=?',
@@ -63,7 +66,10 @@ class InnateTrainingTests(unittest.TestCase):
         self.assertIn(packet(713, [('array', 'summon_list')], [[roster]]), reply)
         self.send(757, self.sid)
         self.assertEqual(self.s.get(self.sid), pet)
-        self.assertEqual(self.send(2811, self.sid), text_notice('守护化境暂未开放。'))
+        # 2811 已经接成化境面板（2808），只读展示，不改守护数据。
+        reply = self.send(2811, self.sid)
+        self.assertTrue(reply)
+        self.assertNotEqual(reply, text_notice('守护化境暂未开放。'))
         self.assertEqual(self.s.get(self.sid), pet)
 
     def test_taoxian_learns_stage_passive_and_packet_uses_the_same_saved_skill(self):
@@ -330,6 +336,13 @@ class InnateTrainingTests(unittest.TestCase):
         for mid, required, experience, level, rebirth, ascension in (
                 (769, 100, 10000, 30, 1, 0), (769, 120, 10000, 45, 2, 0), (758, 140, 20000, 60, 2, 1)):
             with self.subTest(mid=mid, required=required):
+                target = rebirth + 1 if mid == 769 else 3
+                hero = {1: (1, 0, 0), 2: (2, 0, 0), 3: (2, 1, 0)}[target]
+                amity = {1: 20000, 2: 25000, 3: 35000}[target]
+                with self.p.transaction() as db:
+                    db.execute('UPDATE cultivation_state SET rebirth=?,ascension=?,sanctification=? '
+                               'WHERE character_id=?', (*hero, self.p.cid))
+                    db.execute('UPDATE summons SET amity=? WHERE id=?', (amity, self.sid))
                 for grade, stored in ((required - 1, experience), (required, experience - 1)):
                     with self.p.transaction() as db:
                         db.execute('UPDATE summons SET level=?,experience=? WHERE id=?', (grade, stored, self.sid))
@@ -353,6 +366,33 @@ class InnateTrainingTests(unittest.TestCase):
                                                 4 * level + 30 * rebirth, pet['hp'], pet['mp']))
                 self.send(mid, self.sid)
                 self.assertEqual(self.s.get(self.sid), pet)
+
+    def test_guardian_rebirth_requires_hero_stage_and_amity(self):
+        with self.p.transaction() as db:
+            db.execute('UPDATE characters SET level=180 WHERE id=?', (self.p.cid,))
+            db.execute('UPDATE summons SET level=100,experience=10000,rebirth=0,ascension=0,'
+                       'sanctification=0,amity=99999 WHERE id=?', (self.sid,))
+            db.execute('UPDATE cultivation_state SET rebirth=0,ascension=0,sanctification=0 '
+                       'WHERE character_id=?', (self.p.cid,))
+        before = self.s.get(self.sid)
+        # 玩家 0 转：0转100级守护也无法转生。
+        self.send(769, self.sid)
+        self.assertIn('主人转生后守护才可转生', (self.g.last_event or {}).get('reason', ''))
+        self.assertEqual(self.s.get(self.sid), before)
+        # 玩家 1 转但亲密不足 20000：仍不能转生。
+        with self.p.transaction() as db:
+            db.execute('UPDATE cultivation_state SET rebirth=1,ascension=0,sanctification=0 '
+                       'WHERE character_id=?', (self.p.cid,))
+            db.execute('UPDATE summons SET amity=19999 WHERE id=?', (self.sid,))
+        before = self.s.get(self.sid)
+        self.send(769, self.sid)
+        self.assertIn('20000', (self.g.last_event or {}).get('reason', ''))
+        self.assertEqual(self.s.get(self.sid), before)
+        # 亲密达到 20000 才可一转。
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET amity=20000 WHERE id=?', (self.sid,))
+        self.send(769, self.sid)
+        self.assertEqual(self.s.get(self.sid)['rebirth'], 1)
 
     def test_unverified_transfer_releases_native_panel_without_spending(self):
         with self.p.transaction() as db:

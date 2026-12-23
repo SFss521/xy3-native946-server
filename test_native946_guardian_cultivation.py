@@ -355,12 +355,16 @@ class GuardianCultivationTests(unittest.TestCase):
         mana=pet['mp']
         with patch.object(runtime,'damage',wraps=runtime.damage) as damage:
             self.assertTrue(cast(runtime,self.g,pet,2,346))
-        self.assertEqual([call.args[2] for call in damage.call_args_list],[1200,1200,720,720])
+        # 水火无情固定三段：火（狂暴时首段 1200→1800）、水、火（首段的 2 倍）。
+        # 之后 4618 回响按 600‰ 复制同样三段。
+        self.assertEqual([call.args[2] for call in damage.call_args_list],[1800,1200,2400,1080,720,1440])
         self.assertEqual(pet['mp'],mana-120)
         for number in range(1,6):
             runtime.round=number
             runtime.begin_round()
         self.assertEqual(pet['role_dragon_rounds'],4)
+        # 三段打完目标已掉到四成血以下，会吃到低血减伤规则；这里回满血只核对龙威加成。
+        target['hp']=target['hpmax']
         self.assertEqual(runtime.damage(pet,target,1000,'fire'),1600)
         runtime.damage(target,pet,100000,'physical')
         self.assertEqual(pet['hp'],pet['hpmax'])
@@ -417,3 +421,265 @@ class GuardianCultivationTests(unittest.TestCase):
         self.assertEqual(pet['guardian_4539_bonus'],770)
         with self.p.transaction(write=False) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM native_guardian_equipment WHERE summon_id=?',(self.sid,)).fetchone()[0],5)
+
+    def test_jing_panel_opens_and_bonus_reaches_stats(self):
+        from native946_guardian_jing import write as jing_write
+
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET sanctification=1, level=185 WHERE id=?', (self.sid,))
+        base = self.s.get(self.sid)
+        with self.p.transaction(write=False) as db:
+            plain = dict(db.execute('SELECT cor,mag,strength,speed FROM summons WHERE id=?',
+                                    (self.sid,)).fetchone())
+        with self.p.transaction() as db:
+            jing_write(db, self.sid, 10, 0)
+            # 这里的断言只看「每天 +0.5%」那部分：把化境自动加的四维点数还原、
+            # 记成已发放，避免加点本身改变气血/法力，混进这组比例。
+            db.execute('UPDATE summons SET cor=?,mag=?,strength=?,speed=? WHERE id=?',
+                       (plain['cor'], plain['mag'], plain['strength'], plain['speed'], self.sid))
+            db.execute('UPDATE native_guardian_jing SET awarded=100 WHERE summon_id=?', (self.sid,))
+        boosted = self.s.get(self.sid)
+        # 10 境 0 天 = 100 天，每 1 天 +0.5%，四项基础属性 +50%。
+        self.assertEqual(boosted['hpmax'], base['hpmax'] * 1500 // 1000)
+        self.assertEqual(boosted['mpmax'], base['mpmax'] * 1500 // 1000)
+        self.assertIn(2808, message_ids(self.send(2811, self.sid)))
+
+    def test_jing_awards_attribute_and_resist_points(self):
+        # 每级按面板底部提示发 4~8 点守护属性、1~2 点抗性，并直接落到四项/十项上。
+        from native946_guardian_jing import advance, record, write as jing_write
+        from native946_level_exp import jing_step_cost
+
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET sanctification=1, experience=?, points=0 WHERE id=?',
+                       (jing_step_cost(0), self.sid))
+            jing_write(db, self.sid, 0, 0)
+        before = self.s.get(self.sid)
+        with self.p.transaction() as db:
+            advance(db, self.sid, self.s.get(self.sid))
+            row = record(db, self.sid)
+            points = db.execute('SELECT points FROM summons WHERE id=?',
+                                (self.sid,)).fetchone()[0]
+        after = self.s.get(self.sid)
+        gained = sum(int(after[key]) - int(before[key])
+                     for key in ('cor', 'mag', 'strength', 'speed'))
+        self.assertGreaterEqual(gained, 4)
+        self.assertLessEqual(gained, 8)
+        self.assertEqual(points, 0, '化境点数应落到属性上，不再留在可分配池')
+        resists = sum(row['resist'].values())
+        self.assertGreaterEqual(resists, 1)
+        self.assertLessEqual(resists, 2)
+        # 抗性点折算到 Re* 上，守护实际抗性随之提高（随机落位，看十项合计）。
+        keys = ('ReFire', 'ReWater', 'ReWind', 'ReThunder', 'RePoison',
+                'ReSeal', 'ReDisorder', 'ReFaint', 'ReGushu', 'ReMpAbsorb')
+        self.assertGreater(sum(int(after.get(key, 0)) for key in keys),
+                           sum(int(before.get(key, 0)) for key in keys))
+        self.assertIn(2808, message_ids(self.send(2811, self.sid)))
+
+    def test_legacy_jing_pool_migrates_into_attributes(self):
+        """旧存档的分只在 summons.points 池里：迁移后要落到四行上，池里剩下的留给加点。"""
+        from native946_guardian_jing import panel_data, record, schema
+
+        with self.p.transaction() as db:
+            schema(db)
+            db.execute('UPDATE summons SET sanctification=1, level=185, cor=185, mag=185, '
+                       'strength=185, speed=185, points=1480 WHERE id=?', (self.sid,))
+            db.execute('INSERT INTO native_guardian_jing(summon_id,level,day,credited,resist,'
+                       'awarded,migrated) VALUES(?,7,6,66,?,0,0)',
+                       (self.sid, '{"Fire":115,"Water":83}'))
+            schema(db)
+            data = panel_data(db, self.sid)
+            points = db.execute('SELECT points FROM summons WHERE id=?',
+                                (self.sid,)).fetchone()[0]
+            row = record(db, self.sid)
+        self.assertEqual(data['attr_total'], 660)
+        self.assertEqual(sum(data['attrs']), 660)
+        self.assertEqual(points, 820, '迁移只挪旧口径的化境部分（66*10），不抢升级加点')
+        self.assertEqual(data['resist_total'], 198)
+        self.assertEqual(row['awarded'], 66)
+
+    def test_jing_panel_uses_client_row_keys_and_sums(self):
+        """2808 的行键名必须是客户端 init 里认的 Cor/FirePoint…，且总点数=各行之和。"""
+        from native946_guardian_jing import write as jing_write
+        from native946_login import MessageReader
+
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET sanctification=1, experience=100000, points=0 WHERE id=?',
+                       (self.sid,))
+            jing_write(db, self.sid, 5, 0)
+        reply = self.send(2811, self.sid)
+        packets = reply if isinstance(reply, (list, tuple)) else (reply,)
+        panel = next(p for p in packets if int.from_bytes(p[1:3], 'little') == 2808)
+        self.assertNotIn('根骨'.encode('gb18030'), panel, '中文行键客户端取不到值')
+        reader = MessageReader(panel[3:])
+        for _ in range(5):
+            reader.integer()
+        attr_total = reader.string().decode('ascii')
+        attrs = [(reader.string().decode('ascii'), reader.integer()) for _ in range(4)]
+        resist_total = reader.string().decode('ascii')
+        resists = [(reader.string().decode('ascii'), reader.integer()) for _ in range(10)]
+        reader.finish()
+        self.assertEqual({key for key, _ in attrs}, {'Cor', 'Mag', 'Str', 'Spe'})
+        self.assertEqual({key for key, _ in resists},
+                         {'FirePoint', 'WaterPoint', 'WindPoint', 'ThunderPoint',
+                          'PoisonAttPoint', 'SealPoint', 'DisorderPoint', 'FaintPoint',
+                          'GushuPoint', 'AbsorbPoint'})
+        # 总点数按实机面板写成「已获得/上限」，前半必须等于各行之和。
+        self.assertEqual(attr_total.split('/')[0], str(sum(value for _, value in attrs)))
+        self.assertEqual(resist_total.split('/')[0], str(sum(value for _, value in resists)))
+        self.assertGreater(sum(value for _, value in attrs), 0)
+        self.assertGreater(sum(value for _, value in resists), 0)
+
+    def test_jing_panel_opens_inside_dispatch_read_transaction(self):
+        """收包路径被包在只读事务里：面板只读，不能再开写事务，否则客户端报「操作未能执行」。"""
+        from native946_codec import packet
+        from native946_guardian_jing import write as jing_write
+        from native946_login import MessageReader
+
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET sanctification=1, experience=100000, points=0 WHERE id=?',
+                       (self.sid,))
+            jing_write(db, self.sid, 12, 3)
+        with self.p.transaction(write=False) as db:
+            reply = self.g.receive(2811, MessageReader(
+                packet(2811, ['number'], [self.sid])[3:]))
+            del db
+        packets = reply if isinstance(reply, (list, tuple)) else (reply,)
+        panel = next(p for p in packets if int.from_bytes(p[1:3], 'little') == 2808)
+        self.assertGreater(len(panel), 10)
+
+    def test_jing_daily_cap_is_two_realms_and_ten_days(self):
+        # 实机要求：每天最多 30 天（贰境拾天）。
+        from native946_guardian_jing import DAILY_STEPS, advance, write as jing_write
+
+        self.assertEqual(DAILY_STEPS, 30)
+        with self.p.transaction() as db:
+            # 一天平均 2.55 亿，30 天合计 76.5 亿，取 80 亿够用到今日上限。
+            db.execute('UPDATE summons SET sanctification=1, experience=8000000000 WHERE id=?',
+                       (self.sid,))
+            jing_write(db, self.sid, 0, 0)
+        for _ in range(30):
+            with self.p.transaction() as db:
+                advance(db, self.sid, self.s.get(self.sid))
+        with self.p.transaction() as db:
+            with self.assertRaisesRegex(ValueError, '今日化境已提升30天'):
+                advance(db, self.sid, self.s.get(self.sid))
+
+    def test_jing_upgrade_spends_experience_and_reports_panel(self):
+        from native946_guardian_jing import record as jing_record, write as jing_write
+        from native946_level_exp import jing_step_cost
+
+        cost = jing_step_cost(0)  # 第 1 天 1.1 亿
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET sanctification=1, experience=? WHERE id=?',
+                       (cost + 5000, self.sid))
+            jing_write(db, self.sid, 0, 0)
+        reply = self.send(2810, self.sid)
+        self.assertIn(2808, message_ids(reply))
+        # 守护属性页的「等级」是客户端用 c_summon(706) 的 Jing 拼的，
+        # 只回 2808 的话那张卡还停在提升前的天数（化到 4 境 6 天仍写「壹境陆天」）。
+        self.assertIn(706, message_ids(reply))
+        # 706 的 Jing 段就是守护属性页「等级」后面的「X境Y天」，必须跟着提升后的
+        # 天数走（stats 里的 jing_steps 就是这一段的来源）。
+        self.assertEqual(self.s.get(self.sid)['jing_steps'], 1)
+        with self.p.transaction(write=False) as db:
+            self.assertEqual(jing_record(db, self.sid)['day'], 1)
+            self.assertEqual(db.execute('SELECT experience FROM summons WHERE id=?', (self.sid,)).fetchone()[0], 5000)
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET experience=0 WHERE id=?', (self.sid,))
+        from native946_guardian_jing import advance
+        with self.p.transaction() as db:
+            with self.assertRaisesRegex(ValueError, '经验不足'):
+                advance(db, self.sid, self.s.get(self.sid))
+
+    def test_skill_targets_follow_official_panels_not_proficiency(self):
+        from native946_innate_effects import ACTIVE, target_count
+        from native946_guardian_skill_details import local_detail
+
+        quota = dict(mpmax=40000, mag=2000, level=185)
+        # 官方面板的目标数只由技能本身和法力档决定，熟练度不再加目标。
+        for level in (99, 100, 160):
+            with self.subTest(level=level):
+                self.assertEqual(target_count(dict(quota, innate_training={346: {'level': level}}),
+                                              346, ACTIVE[346]), 3)
+        # 榜面固定 5 目标的境·水火无情同样不随熟练度变化。
+        self.assertEqual(target_count(dict(quota, innate_training={4539: {'level': 160}}), 4539, ACTIVE[4539]), 5)
+        detail = local_detail(dict(quota, innate_training={346: {'level': 160}}), 346)
+        self.assertNotIn('额外作用', detail or '')
+
+    def test_staged_skill_description_lists_mechanics(self):
+        from native946_guardian_stunts import description
+
+        pet = dict(level=185, hpmax=60000, mpmax=40000, attack=12000, mag=2000, amity=0,
+                   innate_training={330: {'level': 160}})
+        text = description(pet, 330)
+        # 官方固定目标数，不再按熟练度追加。
+        self.assertIn('最多作用3个友方单位', text)
+        self.assertIn('受到的治疗提高20%', text)
+        self.assertIn('持续3回合', text)
+
+    def test_jing_panel_sends_experience_bar_instead_of_days(self):
+        """2808 的 Exp/ExpNext 是经验条两侧的数字：守护经验 / 下一天所需经验。"""
+        from native946_guardian_jing import write as jing_write
+        from native946_level_exp import jing_step_cost
+        from native946_login import MessageReader
+
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET sanctification=1, experience=159793713 WHERE id=?',
+                       (self.sid,))
+            jing_write(db, self.sid, 4, 2)
+        reply = self.send(2811, self.sid)
+        packets = reply if isinstance(reply, (list, tuple)) else (reply,)
+        panel = next(p for p in packets if int.from_bytes(p[1:3], 'little') == 2808)
+        reader = MessageReader(panel[3:])
+        reader.integer()  # summon_id
+        self.assertEqual(reader.integer(), 32)  # 4 境 2 天 = 32 天
+        self.assertEqual(reader.integer(), 33)
+        self.assertEqual(reader.integer(), 159793713)
+        self.assertEqual(reader.integer(), jing_step_cost(32))
+
+    def test_jing_reset_point_rerolls_with_item_and_keeps_totals(self):
+        """s_summon_jing_reset_point(2809)：消耗1个境悟重生，重排化境点数，总数不变。"""
+        from native946_guardian_jing import record as jing_record, write as jing_write
+
+        with self.p.transaction() as db:
+            db.execute('UPDATE summons SET sanctification=1, experience=100000, points=0, '
+                       'cor=level, mag=level, strength=level, speed=level WHERE id=?', (self.sid,))
+            jing_write(db, self.sid, 3, 0)
+        before = self.s.get(self.sid)
+        base = int(before['level']) * 4
+        attr_total = sum(int(before[key]) for key in ('cor', 'mag', 'strength', 'speed')) - base
+        with self.p.transaction(write=False) as db:
+            saved = jing_record(db, self.sid)
+        resist_total = sum(saved['resist'].values())
+        awarded = saved['awarded']
+        self.assertGreater(attr_total, 0)
+        self.assertEqual(sum(saved['attrs']), attr_total, '面板点数应等于化境实际加的四维点数')
+        self.assertGreater(resist_total, 0)
+        # 没有道具时保持原样，并提示要消耗境悟重生。
+        denied = self.send(2809, self.sid, 1)
+        denied = (denied,) if isinstance(denied, bytes) else denied
+        self.assertIn('境悟重生'.encode('gb18030'), b''.join(denied))
+        after = self.s.get(self.sid)
+        self.assertEqual(sum(int(after[key]) for key in ('cor', 'mag', 'strength', 'speed')),
+                         attr_total + base)
+        iid = self.item(46574, 1)
+        reply = self.send(2809, self.sid, 1)
+        self.assertIn(2808, message_ids(reply))
+        after = self.s.get(self.sid)
+        self.assertEqual(sum(int(after[key]) for key in ('cor', 'mag', 'strength', 'speed')),
+                         attr_total + base, '重悟只重排化境点数，总数不变')
+        with self.p.transaction(write=False) as db:
+            self.assertEqual(sum(jing_record(db, self.sid)['attrs']), attr_total)
+            self.assertEqual(sum(jing_record(db, self.sid)['resist'].values()), resist_total)
+            self.assertEqual(jing_record(db, self.sid)['awarded'], awarded)
+            self.assertEqual(db.execute('SELECT coalesce(sum(amount),0) FROM inventory '
+                                        'WHERE character_id=? AND id=?',
+                                        (self.p.cid, iid)).fetchone()[0], 0)
+        iid = self.item(46574, 1)
+        reply = self.send(2809, self.sid, 2)
+        self.assertIn(2808, message_ids(reply))
+        with self.p.transaction(write=False) as db:
+            self.assertEqual(sum(jing_record(db, self.sid)['resist'].values()), resist_total)
+            self.assertEqual(db.execute('SELECT coalesce(sum(amount),0) FROM inventory '
+                                        'WHERE character_id=? AND id=?',
+                                        (self.p.cid, iid)).fetchone()[0], 0)

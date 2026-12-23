@@ -110,3 +110,24 @@ class PartyConcurrencyTests(unittest.TestCase):
             writer=pool.submit(publish);first=self.svc.drain(self.a);writer.result(timeout=2)
         self.assertEqual(first,(b'first',));self.assertEqual(self.a._party_bytes,6)
         self.assertEqual(self.svc.drain(self.a),(b'second',));self.assertEqual(self.a._party_bytes,0)
+
+    def test_leaving_team_pushes_empty_roster_to_the_leaver(self):
+        """离队后要给本人推空队伍（3228 + 2029），否则客户端还当自己在队伍里。
+
+        以前 publish() 只发给「剩下的」队员，离队者自己收不到任何队伍数据，
+        客户端本地状态没清，点「发起组队」连包都不发——表现就是无法创建队伍。
+        """
+        from collections import deque
+        fixtures.WildernessPartyTests.team(self)
+        for g in (self.a, self.b):
+            g._party_connected = True
+            g._party_inbox = deque()
+            g._party_bytes = 0
+        # 离队的响应里必须带空队伍三包（dispatch 会把它直接回给本人）。
+        replies = self.call(self.b, 2051)
+        ids = [fixtures.mid(payload) for payload in replies]
+        self.assertIn(3228, ids, '离队后没有收到空成员列表')
+        self.assertIn(2029, ids, '离队后没有收到空头像条')
+        # 清干净之后能立刻重新建队。
+        self.call(self.b, 2042, self.b.character['id'])
+        self.assertIsNotNone(self.svc.team(self.b.character['id']))

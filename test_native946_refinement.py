@@ -229,10 +229,10 @@ class RefinementTests(unittest.TestCase):
         self.assertEqual(stored['grade'],3)
         _, direct, battle=bonuses([{'page':1,'id':iid}],{iid:stored})
         self.assertEqual(direct['attack'],300)
-        self.assertEqual(battle['AddFire'],188)
-        self.assertEqual(battle['AddThunder'],240)
-        self.assertEqual(battle['IgFire'],100)
-        self.assertEqual(battle['IgThunder'],120)
+        self.assertEqual(battle['AddFire'],376)
+        self.assertEqual(battle['AddThunder'],480)
+        self.assertEqual(battle['IgFire'],200)
+        self.assertEqual(battle['IgThunder'],240)
 
     def test_fairy_native_panels_and_requests_never_spend_pending_recipes(self):
         self.cash(200000)

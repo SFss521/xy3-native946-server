@@ -117,6 +117,11 @@ PERMANENT_BINDING = -1
 def give(db,p,kind,count=1,*,destinations=None,bound=False):
     from native946_mall_bags import pages
     from native946_inventory_locks import records
+    # 时装统一走异宝匣（25-28/5800+）：普通背包 capacity 只有 8-13 等页，
+    # 以前这里直接按普通背包发，时装就掉进背包、客户端异宝匣看不到。
+    from native946_cosmetics import DATA as COSMETIC_DATA, add_fashion
+    if destinations is None and str(kind) in COSMETIC_DATA['wearables']:
+        return add_fashion(db,p,kind,count)
     if str(kind) not in DATA['items'] or type(count) is not int or count<1:raise ValueError('奖励物品定义无效。')
     capacity=destinations if destinations is not None else {page:24 for page in pages(db,p.cid)}
     if not capacity:raise ValueError('请先装备有空间的鱼篓。')

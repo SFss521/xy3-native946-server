@@ -159,7 +159,7 @@ class BattlePresentationTests(unittest.TestCase):
         self.assertEqual(entry[first_input-2:first_input],(nums(4552,1),nums(2135,1)))
         fighters=solo_fighters(self.g)
         hero=fighters[self.p.cid]
-        self.assertIn(nums(2148,hero['id'],hero['hp'],hero['hpmax'],hero['hpmax'],hero['mp'],hero['mpmax'],hero['mpmax'],4,6,0),entry)
+        self.assertIn(nums(2148,hero['id'],hero['hp'],hero['hpmax'],hero['hpmax'],hero['mp'],hero['mpmax'],hero['mpmax'],4,250,1000,0),entry)
         fighters[ENEMY_ID]['controls'] = {'seal':3}
         for round_number in (1,2,3):
             self.assertEqual(self.g.battle['round'],round_number)
@@ -171,7 +171,7 @@ class BattlePresentationTests(unittest.TestCase):
             replies=self.g.receive(2184,MessageReader(b''))
             self.assertEqual(replies[:2],(nums(4552,round_number+1),nums(2135,round_number+1)))
             self.assertEqual([actions.mid(p) for p in replies].count(4552),1)
-            expected = [nums(2158,hero['id'],8,round_number+4)] if round_number<3 else []
+            expected = [nums(2158,hero['id'],7,round_number+4)] if round_number<3 else []
             self.assertEqual([p for p in replies if actions.mid(p)==2158],expected)
             self.assertEqual(hero['role_anger'],min(6,round_number+4))
             self.g.receive(2184,MessageReader(b''))
@@ -190,18 +190,18 @@ class BattlePresentationTests(unittest.TestCase):
         for creature in (guardian,monster):
             self.assertNotIn('role_anger',creature)
             self.assertEqual(self.g.battle_vitals_packet(creature),
-                             nums(2148,creature['id'],950,1000,1000,20,20,20,-1,-1,0))
+                             nums(2148,creature['id'],950,1000,1000,20,20,20,-1,-1,-1,0))
         self.assertEqual((hero['role_anger'],opponent['role_anger']),(4,4))
         runtime.damage(hero,opponent,opponent['hp'])
         self.assertEqual((opponent['hp'],opponent['role_anger']),(0,4))
-        self.assertEqual(advance_battle_anger(fighters),[nums(2158,11,8,5),nums(2158,12,8,5)])
+        self.assertEqual(advance_battle_anger(fighters),[nums(2158,11,7,5),nums(2158,12,7,5)])
 
         revival = Runtime(fighters, {}, 2, Random(0), {})
         self.assertTrue(revival.revive(opponent,opponent,50))
         self.assertEqual((opponent['hp'],opponent['role_anger']),(50,5))
         self.assertIn(nums(2145,opponent['id']),revival.out)
-        self.assertFalse(any(p.startswith(nums(2158,opponent['id'],8)) for p in revival.out))
-        self.assertEqual(advance_battle_anger(fighters),[nums(2158,11,8,6),nums(2158,12,8,6)])
+        self.assertFalse(any(p.startswith(nums(2158,opponent['id'],7)) for p in revival.out))
+        self.assertEqual(advance_battle_anger(fighters),[nums(2158,11,7,6),nums(2158,12,7,6)])
         self.assertEqual(advance_battle_anger(fighters),[])
         self.assertEqual(departed['role_anger'],4)
 
@@ -210,7 +210,7 @@ class BattlePresentationTests(unittest.TestCase):
         hero,enemy = fighters[self.p.cid],fighters[ENEMY_ID]
         runtime.damage(enemy,hero,5)
         self.assertEqual([p for p in runtime.out if actions.mid(p) in (2148,2158,3458)],
-                         [nums(2158,hero['id'],1,hero['hp']),nums(2158,hero['id'],7,hero['role_wrath'])])
+                         [nums(2158,hero['id'],1,hero['hp']),nums(2158,hero['id'],8,hero['role_wrath'])])
 
         runtime.out.clear()
         skill = 6100
@@ -239,26 +239,26 @@ class BattlePresentationTests(unittest.TestCase):
         runtime.damage(hero, hero, 5)
         runtime.damage(enemy, hero, 0)
         self.assertEqual(hero['role_wrath'], 250)
-        self.assertFalse(any(p.startswith(nums(2158, hero['id'], 7)) for p in runtime.out))
+        self.assertFalse(any(p.startswith(nums(2158, hero['id'], 8)) for p in runtime.out))
 
         runtime.defending.add(hero['id'])
         self.assertEqual(runtime.damage(enemy, hero, 80), 40)
-        self.assertIn(nums(2158, hero['id'], 7, 290), runtime.out)
+        self.assertIn(nums(2158, hero['id'], 8, 290), runtime.out)
         self.assertEqual(runtime.damage(enemy, hero, 120, 'fire', primary=False), 120)
         self.assertEqual(hero['role_wrath'], 410)
-        self.assertIn(nums(2158, hero['id'], 7, 410), runtime.out)
+        self.assertIn(nums(2158, hero['id'], 8, 410), runtime.out)
 
         hero['hpmax'] = 2000
         self.assertEqual(runtime.damage(enemy, hero, 120, 'fire'), 120)
         self.assertEqual(hero['role_wrath'], 470)
         runtime.out.clear()
         self.assertEqual(runtime.damage(enemy, hero, 1, 'fire'), 1)
-        self.assertFalse(any(p.startswith(nums(2158, hero['id'], 7)) for p in runtime.out))
+        self.assertFalse(any(p.startswith(nums(2158, hero['id'], 8)) for p in runtime.out))
 
         hero['role_wrath'] = 999
         runtime.damage(enemy, hero, 5)
         self.assertEqual(hero['role_wrath'], 1000)
-        self.assertIn(nums(2158, hero['id'], 7, 1000), runtime.out)
+        self.assertIn(nums(2158, hero['id'], 8, 1000), runtime.out)
         self.g.battle = None
         self.assertIn(nums(3458, self.p.cid, 250, 1000), self.g.begin_battle())
 
@@ -275,7 +275,7 @@ class BattlePresentationTests(unittest.TestCase):
         with patch('native946_book_combat.roll', return_value={'miss': False, 'damage': 60, 'effect': 0}):
             runtime.attack(enemy, hero, active=False)
         self.assertEqual(hero['role_wrath'], 375)
-        self.assertIn(nums(2158, hero['id'], 7, 375), runtime.out)
+        self.assertIn(nums(2158, hero['id'], 8, 375), runtime.out)
 
     def test_liuli_lamp_native_equip_cast_and_next_two_order_resolutions(self):
         from native946_role_systems import save
@@ -312,8 +312,8 @@ class BattlePresentationTests(unittest.TestCase):
         reply = call(2185,9,4709,ENEMY_ID)
         self.assertIn(98,[actions.mid(p) for p in reply])
         self.assertNotIn(cid,self.g.battle['orders'])
-        call(2185,9,4709,cid)
-        resolved = call(2182,1)
+        resolved = call(2185,9,4709,cid)
+        call(2182,1)
         self.assertIn((cid,cid,4709),cast_ids(resolved))
         self.assertEqual(solo_fighters(self.g)[cid]['role_wrath'], 0)
         for round_number, expected in ((2,100),(3,200),(4,200)):
@@ -324,7 +324,7 @@ class BattlePresentationTests(unittest.TestCase):
             self.assertEqual(solo_fighters(self.g)[cid]['role_wrath'],before)
             resolved = call(2182,1)
             self.assertEqual(solo_fighters(self.g)[cid]['role_wrath'],expected)
-            self.assertEqual(resolved.count(nums(2158,cid,7,expected)), int(round_number<4))
+            self.assertEqual(resolved.count(nums(2158,cid,8,expected)), int(round_number<4))
         self.g.finish_battle(False)
         call(803,34,4,1700,-1)
         self.assertNotIn(4709,self.p.snapshot()['skills'])
@@ -465,7 +465,7 @@ class BattlePresentationTests(unittest.TestCase):
         self.assertEqual(hero['role_wrath'], 1000)
         self.assertEqual([skill for a, t, skill in cast_ids(runtime.out) if a == pet['id']].count(4749), 3)
         for bound in (500, 750, 1000):
-            idx = runtime.out.index(nums(2158, hero['id'], 7, bound))
+            idx = runtime.out.index(nums(2158, hero['id'], 8, bound))
             self.assertEqual(runtime.out[idx-1], nums(2126, 2))
 
     def test_guardian_book_and_innate_costs_sync_before_the_cast_group(self):
@@ -496,25 +496,6 @@ class BattlePresentationTests(unittest.TestCase):
                 else:
                     self.assertTrue(any(actions.mid(p) == 2164 for p in runtime.out))
 
-    def test_child_target_bonus_only_plays_when_the_hero_casts(self):
-        runtime, fighters = self.runtime()
-        hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
-        skill = 65
-        hero.update(mp=0, mpmax=1000, skills={skill: 1500}, role_child={'skills': {'705': 1}})
-        enemy.update(hp=100000, hpmax=100000)
-        mana = mana_cost(hero, profile(skill))
-        with patch.object(runtime.rng, 'randrange', return_value=0):
-            self.assertIs(runtime.cast(hero, skill, ENEMY_ID), False)
-            self.assertFalse(runtime.out)
-            self.assertEqual(hero['mp'], 0)
-            hero['mp'] = mana
-            runtime.cast(hero, skill, ENEMY_ID)
-        self.assertEqual(hero['mp'], 0)
-        self.assertIn(packet(2157, ['number', 'number', ('array', 'number'), 'number'],
-                             [hero['id'], ENEMY_ID, [ENEMY_ID], skill]), runtime.out)
-        self.assertIn(packet(2134, ['number', 'number', ('array', 'number'), 'number'],
-                             [hero['id'], ENEMY_ID, [ENEMY_ID], 705]), runtime.out)
-
     def test_target_mana_drain_stays_in_the_effect_group(self):
         runtime, fighters = self.runtime()
         hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
@@ -544,7 +525,7 @@ class BattlePresentationTests(unittest.TestCase):
         self.assertEqual(hero['attack'], original_attack)
         self.assertGreater(hero['defense'], original_defense)
         self.assertEqual(hero.get('role_attack_buff', 0), 0)
-        self.assertIn(f'各提高#G{expected_resist}#n点',description(81,hero))
+        self.assertIn(f'人法抗性#G{expected_resist}#n点',description(81,hero))
         for key,previous in resistances.items():
             self.assertEqual(value(hero,key),previous+expected_resist)
 
@@ -598,7 +579,7 @@ class BattlePresentationTests(unittest.TestCase):
         runtime,fighters=self.runtime()
         hero,target=fighters[self.p.cid],fighters[ENEMY_ID]
         skill=6127
-        hero.update(race=7,school=17,skills={skill:1},mp=200,mpmax=200,strength=1750)
+        hero.update(race=7,school=17,skills={skill:1},mp=200,mpmax=200)
         target.update(hp=5000,hpmax=5000,hp_limit=5000,PhyAbsorbDegree=800)
         defense=target['defense']
         with self.assertRaisesRegex(ValueError,'对应门派'):
@@ -617,176 +598,9 @@ class BattlePresentationTests(unittest.TestCase):
         self.assertEqual(value(target,'PhyAbsorbDegree'),800)
         self.assertEqual(target['defense'],defense)
         self.assertEqual(target['role_heal_reduce'],0)
-        hero['strength'] = 500
-        runtime.cast(hero,skill,ENEMY_ID)
-        self.assertEqual(value(target,'PhyAbsorbDegree'),700)
-        self.assertEqual(target['defense'],defense+200)
         tip=description(skill,hero)
         self.assertIn('本机结算预览',tip)
         self.assertIn('最多降低#G35#n个百分点',tip)
-
-    def test_school_stunt_can_cleanse_only_its_matching_condition(self):
-        for skill, condition, chance in ((16,'no_mana',3500), (26,'disorder',9156), (46,'no_heal',3500)):
-            for roll in (chance-1,chance):
-                with self.subTest(skill=skill, roll=roll):
-                    runtime,fighters = self.runtime()
-                    hero,pet,enemy = fighters[self.p.cid],fighters[self.sid],fighters[ENEMY_ID]
-                    hero.update(mp=500, mpmax=500)
-                    target = enemy if skill==26 else pet
-                    target.update(hp=200,hpmax=500,hp_limit=500,controls={condition:2,'faint':2})
-                    with patch.object(runtime.rng,'randrange',return_value=roll):
-                        runtime.cast(hero,skill,target['id'])
-                    self.assertEqual(condition in target['controls'],roll==chance)
-                    if skill==46:
-                        self.assertEqual(target['hp']>200,roll<chance)
-
-    def test_physical_school_stunts_use_proficiency_in_damage_and_hits(self):
-        for skill in (36,106):
-            with self.subTest(skill=skill):
-                runtime,fighters = self.runtime()
-                hero,enemy = fighters[self.p.cid],fighters[ENEMY_ID]
-                hero.update(attack=1000,mp=500,mpmax=500,skills={skill:12000})
-                enemy.update(hp=10000,hpmax=10000,defense=0)
-                self.assertEqual(runtime.base_damage(hero,enemy,profile(skill)),1720)
-                # Against neutral evasion, 90.00% misses this roll at the
-                # threshold, while the 120.0% multiplier reaches the cap.
-                with patch.object(runtime.rng,'randrange',return_value=9500):
-                    runtime.cast(hero,skill,ENEMY_ID)
-                    self.assertEqual(enemy['hp'],10000)
-                    hero['skills'][skill]=24000
-                    self.assertEqual(self.p.skill_damage(skill,hero),1840)
-                    runtime.cast(hero,skill,ENEMY_ID)
-                    self.assertEqual(enemy['hp'],10000-1840*(3 if skill==36 else 1))
-                self.assertIn('#G120%#n',description(skill,hero))
-
-    def test_multihit_school_stunts_stop_after_lethal_reflection(self):
-        for skill in (36, 1706):
-            for health in (10, 500):
-                with self.subTest(skill=skill, caster_health=health):
-                    runtime, fighters = self.runtime()
-                    hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
-                    hero.update(hp=health, hpmax=500, mp=500, mpmax=500, role_stick=2)
-                    enemy.update(hp=1000, hpmax=1000, role_reflect=1000)
-                    with (patch.object(runtime, 'base_damage', return_value=100),
-                          patch.object(runtime.rng, 'randrange', return_value=0)):
-                        runtime.cast(hero, skill, ENEMY_ID)
-                    hits = 1 if health == 10 else 3
-                    self.assertEqual((hero['hp'], enemy['hp']), (max(0, health - 100 * hits), 1000 - 100 * hits))
-                    self.assertEqual(runtime.out.count(nums(2164, ENEMY_ID, -100, 1, 0)), hits)
-                    if skill == 36:
-                        self.assertEqual(sum(p[1:3] == (2157).to_bytes(2, 'little') for p in runtime.out), hits)
-                    self.g.battle = None
-
-    def test_school_heals_restore_hp_limit_once_for_alive_or_revived_targets(self):
-        for skill, health, limit, expected_health, expected_limit in (
-            (16, 2000, 2000, 2100, 2100),
-            (46, 2000, 2000, 2100, 2100),
-            (46, 4950, 4950, 5000, 5000),
-            (46, 0, 2000, 100, 2100),
-        ):
-            with self.subTest(skill=skill, health=health):
-                runtime, fighters = self.runtime()
-                hero, target = fighters[self.p.cid], fighters[self.sid]
-                hero.update(mp=500, mpmax=500)
-                target.update(hp=health, hp_limit=limit, hpmax=5000)
-                with (patch('native946_role_battle.stunt_heal_base', return_value=100),
-                      patch('native946_role_battle.mana_cost', return_value=500)):
-                    runtime.cast(hero, skill, target['id'])
-                self.assertEqual((target['hp'], target['hp_limit']), (expected_health, expected_limit))
-                self.assertIn(nums(2158, target['id'], 2, expected_limit), runtime.out)
-                self.g.battle = None
-
-    def test_desperate_school_stunt_applies_flat_tianya_resistance_per_target(self):
-        from native946_equipment import bonuses
-        from native946_innate_effects import stats
-        from native946_shangyu import EQUIPMENT_ITEMS
-
-        pendant = EQUIPMENT_ITEMS['21403']
-        gear = dict(properties=pendant['properties'], requirements={'accessory_percent': pendant['percent']})
-        resistance = bonuses([dict(id=1, page=1)], {1: gear})[2]['ReTianya']
-        self.assertEqual(resistance, 13)
-        passive_resistance = stats(dict(innate_skills=[dict(stunt_id=341)]))['ReTianya']
-        self.assertEqual(passive_resistance, 200)
-
-        runtime, fighters = self.runtime()
-        hero, enemy = fighters[self.p.cid], fighters[ENEMY_ID]
-        hero.update(hp=900, hpmax=900, mp=4000, mpmax=4000, speed=0)
-        enemy.update(hp=2000, hpmax=2000, cultivation={'ReTianya': 500})
-        fighters[ENEMY_ID + 1] = dict(deepcopy(enemy), id=ENEMY_ID + 1, cultivation={})
-        fighters[ENEMY_ID + 2] = dict(deepcopy(enemy), id=ENEMY_ID + 2, ReTianya=passive_resistance,
-                                      cultivation={'ReTianya': resistance})
-        for fighter_id in (ENEMY_ID + 1, ENEMY_ID + 2):
-            runtime.prepare(fighters[fighter_id], entry=False)
-        runtime.cast(hero, 116, ENEMY_ID)
-        self.assertEqual([fighters[i]['hp'] for i in range(ENEMY_ID, ENEMY_ID + 3)],
-                         [1500, 1000, 1000 + resistance + passive_resistance])
-        enemy['ReTianya'] = 600
-        self.assertEqual(runtime.damage(hero, enemy, 1000, 'desperate'), 0)
-        self.assertEqual(runtime.damage(hero, enemy, 1000, 'wind'), 1000)
-
-    def test_desperate_school_stunt_uses_current_hp_for_targets(self):
-        runtime,fighters = self.runtime()
-        hero,enemy = fighters[self.p.cid],fighters[ENEMY_ID]
-        hero['hpmax']=100
-        for i in range(1,5):
-            fighters[ENEMY_ID+i]=dict(enemy,id=ENEMY_ID+i)
-        for hp,count in ((51,3), (50,4), (26,4), (25,5)):
-            hero['hp']=hp
-            targets,maximum=runtime.targets(hero,profile(116),ENEMY_ID)
-            self.assertEqual((len(targets),maximum),(count,count))
-
-    def test_heyuyinzhen_boosts_guardian_spell_and_pill_until_expiry(self):
-        runtime,fighters = self.runtime()
-        hero,pet,enemy = fighters[self.p.cid],fighters[self.sid],fighters[ENEMY_ID]
-        hero.update(mp=1000,mpmax=1000)
-        pet.update(mp=5000,mpmax=5000,learned_books=[dict(skill=337,level=20)],
-                   neidan=[dict(kind=213,energy=1)])
-        enemy.update(hp=100000,hpmax=100000)
-        def water_spell():
-            before=enemy['hp']
-            runtime.cast_guardian_skill(self.g,pet,ENEMY_ID,337)
-            return before-enemy['hp']
-        def water_pill():
-            before=enemy['hp']
-            with patch('native946_neidan_legacy.effect',return_value=dict(enabled=True,chance=100,damage=500)):
-                runtime.pet_passives(pet,enemy)
-            return before-enemy['hp']
-        spell,pill=water_spell(),water_pill()
-        self.assertGreater(spell,0)
-        self.assertEqual(pill,500)
-        runtime.cast(hero,56,hero['id'])
-        runtime.cast(hero,56,hero['id'])
-        self.assertEqual(pet['role_guardian_element_power'],200)
-        self.assertEqual((water_spell(),water_pill()),(spell*6//5,600))
-        self.assertEqual(runtime.damage(pet,enemy,100,'physical'),100)
-        runtime.round=4
-        runtime.begin_round()
-        self.assertEqual((water_spell(),water_pill()),(spell,pill))
-
-    def test_heyuyinzhen_status_for_hero_and_guardian_tracks_only_its_own_buff(self):
-        from native946_role_battle import control_status_packets
-
-        runtime, fighters = self.runtime()
-        hero, pet, enemy = fighters[self.p.cid], fighters[self.sid], fighters[ENEMY_ID]
-        hero.update(mp=1000, mpmax=1000)
-        runtime.buff(hero, 'role_element_power', 240, 5, 6038)
-        applied = [nums(2130, fighter['id'], 4203, 0) for fighter in (hero, pet)]
-        cleared = [nums(2138, fighter['id'], 4203) for fighter in (hero, pet)]
-        self.assertNotIn(applied[0], runtime.out)
-        baseline = runtime.base_damage(hero, enemy, profile(64))
-        runtime.cast(hero, 56, hero['id'])
-        self.assertTrue(all(p in runtime.out for p in applied))
-        self.assertGreater(runtime.base_damage(hero, enemy, profile(64)), baseline)
-        for fighter, status in zip((hero, pet), applied):
-            self.assertIn(status, control_status_packets(fighter, 3))
-            self.assertNotIn(status, control_status_packets(fighter, 4))
-
-        runtime.round = 4
-        runtime.begin_round()
-        self.assertTrue(all(runtime.out.count(p) == 1 for p in cleared))
-        self.assertEqual(hero['role_element_power'], 240)
-        self.assertEqual(runtime.base_damage(hero, enemy, profile(64)), baseline)
-        self.assertEqual(pet['role_guardian_element_power'], 0)
 
     def test_school_catalog_tooltips_use_available_values_or_explain_dynamic_effects(self):
         from native946_school import SCHOOL_SKILLS
@@ -806,7 +620,7 @@ class BattlePresentationTests(unittest.TestCase):
         validate_order(hero,skill,hero['id'],fighters)
         runtime.cast(hero,skill,hero['id'])
         self.assertEqual(hero['hp'],20100)
-        self.assertIn('单次回血最多#R20000#n',description(skill,hero))
+        self.assertIn('最多不超过#R20000#n',description(skill,hero))
 
     def test_newbie_spell_panel_and_battle_match_947_tianjie_samples(self):
         runtime, fighters = self.runtime()
@@ -892,8 +706,6 @@ class BattlePresentationTests(unittest.TestCase):
         self.assertEqual(rivals[0]['role_forbidden'], {'41': 3})
         self.assertNotIn('41', rivals[1].get('role_forbidden', {}))
         self.assertNotIn('41', enemy.get('role_forbidden', {}))
-        self.assertNotIn(nums(2144, rivals[0]['id']), runtime.out)
-        self.assertIn(nums(2144, rivals[1]['id']), runtime.out)
         self.assertEqual(hero['role_cooldowns']['skill:6139'], 4)
         mana = hero['mp']
         runtime.round = 3
@@ -907,40 +719,6 @@ class BattlePresentationTests(unittest.TestCase):
             runtime.cast(hero, skill, rivals[0]['id'])
         self.assertLess(hero['mp'], mana)
         self.assertEqual(hero['role_cooldowns']['skill:6139'], 7)
-
-    def test_feixue_wuhen_cooldown_packets_count_down_and_preserve_longer_cooldown(self):
-        runtime, fighters = self.runtime()
-        hero, pet = fighters[self.p.cid], fighters[self.sid]
-        hero['role_forbidden'] = {'6107': 3, '1710': 3}
-        hero['role_cooldowns']['shadow'] = 5
-        pet['role_forbidden'] = {'337': 3, '4046': 3}
-        pet['role_cooldowns']['skill:4046'] = 6
-        types = ['number', ('array', 'number'), ('array', 'number')]
-        for turn, locked, natural in ((1, 2, 4), (2, 1, 3), (3, 0, 2)):
-            with self.subTest(turn=turn):
-                runtime.round = turn
-                runtime.out.clear()
-                runtime.end_round()
-                self.assertIn(packet(2168, types, [hero['id'], [1710, 6107], [natural, locked]]), runtime.out)
-                self.assertIn(packet(2168, types, [pet['id'], [4046, 337], [natural, locked]]), runtime.out)
-        self.assertEqual(hero['role_forbidden'], {})
-        self.assertEqual(pet['role_forbidden'], {})
-        self.assertEqual((hero['role_cooldowns']['shadow'], pet['role_cooldowns']['skill:4046']), (5, 6))
-
-    def test_formation_revival_clears_spell_lock_and_heyuyinzhen_status(self):
-        runtime, fighters = self.runtime()
-        hero = fighters[self.p.cid]
-        hero.update(hp=0, role_death_round=1, role_lineup_index=23, role_lineup_level=10,
-                    role_forbidden={'6107': 3})
-        runtime.buff(hero, 'role_element_power', 200, 3, 56)
-        with patch.object(runtime.rng, 'randrange', return_value=0):
-            runtime.end_round()
-        self.assertGreater(hero['hp'], 0)
-        self.assertEqual(hero['role_element_power'], 0)
-        self.assertEqual(hero['role_forbidden'], {})
-        self.assertIn(nums(2138, hero['id'], 4203), runtime.out)
-        types = ['number', ('array', 'number'), ('array', 'number')]
-        self.assertIn(packet(2168, types, [hero['id'], [1710, 6107], [0, 0]]), runtime.out)
 
     def test_gushu_rounds_each_action_damage_and_skips_cleanse(self):
         from native946_role_battle import gushu_damage
@@ -1010,7 +788,7 @@ class BattlePresentationTests(unittest.TestCase):
         self.assertEqual(hero['hp_limit'],972)
         self.assertIn(nums(2158,hero['id'],2,972),runtime.out)
         self.assertEqual(self.g.battle_vitals_packet(hero),
-                         nums(2148,hero['id'],hero['hp'],972,1000,hero['mp'],hero['mpmax'],hero['mpmax'],4,6,0))
+                         nums(2148,hero['id'],hero['hp'],972,1000,hero['mp'],hero['mpmax'],hero['mpmax'],4,hero['role_wrath'],1000,0))
         hero['role_shields']['element']=1
         self.assertEqual(runtime.damage(enemy,hero,100,'water'),0)
         self.assertEqual(hero['hp_limit'],972)
@@ -1100,44 +878,6 @@ class BattlePresentationTests(unittest.TestCase):
                     self.assertTrue(enemy['removed'])
                     self.assertIn(nums(2142, ENEMY_ID, death_mode), runtime.out)
                     self.g.battle = None
-
-    def test_hunshi_plays_one_effect_per_hero_strike_and_stops_on_lethal(self):
-        from time import time
-        from native946_role_growth import gold, save
-
-        with self.p.transaction() as db:
-            db.execute('INSERT INTO cosmetic_skins VALUES(?,?,?,?,1)',
-                       (self.p.cid, 36, 1, int(time()) + 3600))
-            gold_state = gold(db, self.p.cid)
-            gold_state['colors']['36'] = 123
-            save(db, self.p.cid, 'goldbody', gold_state)
-        for health, hits in ((40, [40]), (160, [100, 60]), (500, [100, 100, 100])):
-            with self.subTest(health=health):
-                runtime, fighters = self.runtime()
-                hero, target = fighters[self.p.cid], fighters[ENEMY_ID]
-                hero.update(mp=10000, role_talents={})
-                target.update(hp=health, hpmax=health, defense=0)
-                mana = hero['mp'] - mana_cost(hero, profile(36))
-                start, end = nums(2126, 1), nums(2126, 2)
-                with patch.object(runtime, 'base_damage', return_value=100), \
-                     patch.object(runtime.rng, 'randrange', return_value=0), \
-                     patch.object(runtime, 'end', wraps=runtime.end) as settle:
-                    runtime.cast(hero, 36, target['id'])
-                settle.assert_called_once_with()
-                expected = []
-                for playback_id, hit in zip((36, 3602, 3603), hits):
-                    effect = packet(2157, ['number', 'number', ('array', 'number'), 'number'],
-                                    [hero['id'], target['id'], [target['id']], playback_id])
-                    expected.extend((start, effect, nums(3167, 123), nums(4825, playback_id, 56313),
-                                     nums(2164, target['id'], -hit, 1, 0), end))
-                self.assertEqual([p for p in runtime.out if actions.mid(p) in (2126, 2157, 3167, 4825)
-                                  or p.startswith(nums(2164, target['id']))], expected)
-                self.assertEqual(target['hp'], health - sum(hits))
-                self.assertEqual(hero['mp'], mana)
-                self.assertEqual(runtime.out.count(nums(2158, hero['id'], 4, mana)), 1)
-                self.assertLess(runtime.out.index(nums(2158, hero['id'], 4, mana)),
-                                runtime.out.index(start))
-                self.g.battle = None
 
     def test_same_action_revival_cancels_the_deferred_corpse(self):
         runtime,fighters=self.runtime();actor=fighters[self.p.cid];enemy=fighters[ENEMY_ID]

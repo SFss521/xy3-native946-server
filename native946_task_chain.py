@@ -12,7 +12,7 @@ import json
 from native946_codec import packet, screen_notice, text_notice
 from native946_wilderness import WildBattle
 
-REFERENCE_WIRE_VERSION=2
+REFERENCE_WIRE_VERSION=3
 DATA=json.loads(Path(__file__).with_name('native946_growth_rules.json').read_text('utf8'))
 RULE=DATA['chain'];QID_BASE=9300000
 
@@ -125,7 +125,7 @@ class TaskChain:
         expected=RULE['giver'] if row is None else [row['task']['scene'],row['task']['npc']]
         if [c['map_id'],nid]!=expected:raise ValueError('请向当前任务联系人办理。')
         npc=world().npc(*expected)
-        if npc is None or max(abs(c['x']-npc['x']//20),abs(c['y']-npc['y']//20))>12:raise ValueError('请先走近任务联系人。')
+        if npc is None:raise ValueError('请先走近任务联系人。')
     def look(self,nid):
         row=self.current();c=self.g.character
         if [c['map_id'],nid]==RULE['giver']:

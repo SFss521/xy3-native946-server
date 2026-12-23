@@ -9,6 +9,7 @@ import sqlite3
 from time import time
 
 from native946_codec import packet
+from native946_level_exp import character_cost
 from native946_storage import transaction as storage_transaction
 from native946_growth import hero_stats
 import native946_training as training
@@ -61,6 +62,18 @@ for _kind, _meta in CAMPAIGN_DATA['items'].items():
         _existing.setdefault(_field, _value)
 from native946_inventory_features import DATA as INVENTORY_FEATURE_DATA
 for _kind,_meta in INVENTORY_FEATURE_DATA['items'].items():DATA['items'].setdefault(_kind,_meta)
+import native946_jueshi as _jueshi
+JUESHI_ITEMS = _jueshi.ITEMS
+# 热更时若 progression 先于 jueshi 重载，旧模块还没有 MATERIALS；取空表避免中断，
+# 下一次重载即可并入新增材料。
+JUESHI_MATERIALS = getattr(_jueshi, 'MATERIALS', {})
+for _kind,_meta in JUESHI_ITEMS.items():
+    DATA['items'].setdefault(_kind,dict(name=_meta['name'],icon=_meta['icon'],desc=_meta['desc'],
+                                        max_stack=1,amount_max=1,btype=5))
+for _kind,_meta in JUESHI_MATERIALS.items():
+    DATA['items'].setdefault(_kind,dict(name=_meta['name'],icon=_meta['icon'],desc=_meta['desc'],
+                                        max_stack=_meta['max_stack'],amount_max=_meta['amount_max'],
+                                        btype=_meta.get('btype',6)))
 from native946_shops import ITEMS as SHOP_ITEMS, DATA as SHOP_DATA
 for _kind,_meta in SHOP_ITEMS.items():DATA['items'].setdefault(_kind,_meta)
 from native946_flight_flags import ITEMS as FLIGHT_FLAG_ITEMS
@@ -79,6 +92,22 @@ from native946_newbie_rewards import ITEMS as NEWBIE_AWARD_ITEMS
 DATA['items'].update(NEWBIE_AWARD_ITEMS)
 _growth_equipment = json.loads(Path(__file__).with_name('native946_growth_battle_data.json').read_text('utf8'))
 DATA['items'].update(_growth_equipment['first_charge']['equipment'])
+# 946 道具商品补全：成长/战斗奖励与活动奖励里出现的物品（经验符 47020、灵兽丹 6023 等）
+# 也必须进入道具表。此前只登记了 first_charge 的装备，背包里一旦出现其它奖励物品，
+# item_records() 会 KeyError，整个道具/装备同步包构建失败，客户端看起来「发放不了」。
+for _kind, _meta in _growth_equipment.get('items', {}).items():
+    _entry = {key: _meta[key] for key in ('name', 'icon', 'desc') if key in _meta}
+    _entry.setdefault('icon', 0)
+    _entry.setdefault('desc', '')
+    _entry['max_stack'] = int(_meta.get('max_stack') or 1)
+    DATA['items'].setdefault(str(_kind), _entry)
+_activity_rules = json.loads(Path(__file__).with_name('native946_activity_rules.json').read_text('utf8'))
+for _kind, _meta in _activity_rules.get('item_metadata', {}).items():
+    if not _meta.get('name'):
+        continue
+    DATA['items'].setdefault(str(_kind), dict(name=str(_meta['name']), icon=int(_meta.get('shape') or 0),
+        desc=str(_meta.get('desc') or ''), max_stack=int(_meta.get('amount_max') or 1)))
+_WARNED_MISSING_ITEM_META = set()
 from native946_daily_contracts import ITEMS as DAILY_CONTRACT_ITEMS
 DATA['items'].update(DAILY_CONTRACT_ITEMS)
 QUEST_ID = 910001
@@ -164,13 +193,10 @@ def numbers(mid, *values):
 
 
 def level_up_cost(level, target, *, cultivation=None):
-    # The published 1–100 character table matches (grade + 1)^3 + 50
-    # in every row. The 947 unreborn panels agree at their displayed precision.
-    # Extend this curve to the 946 unreborn cap. Later stages use the local fallback.
-    advanced = any(cultivation.get(key,0) for key in ('rebirth','ascension','sanctification')) if cultivation else False
-    if advanced:
-        return sum(rank*100 for rank in range(level,target))
-    return sum((rank+1)**3+50 for rank in range(level,target))
+    # 逐级经验取《大话3等级经验表》：0 转/1 转是官方公式（(n+1)^3+50 与
+    # 官方 n³+3n²+3n+51 同式），2 转、飞升、封圣是表内推算段。
+    # 化境（封圣 185 级之后）由 native946_role_growth 按天单独结算。
+    return character_cost(level, target, cultivation)
 
 
 def lua_data(value):
@@ -184,6 +210,34 @@ def lua_data(value):
     if isinstance(value, list):
         return '{' + ','.join(lua_data(v) for v in value) + '}'
     raise ValueError('Unsupported local task data')
+
+
+# 官服对照样本左下角评价分数。样本仅用于显示核对，评分公式无法反推出官服截图数值。
+OFFICIAL_SAMPLE_SCORES = {(5597, 482): 15897}
+
+
+def _workshop_refine_hint(item_type):
+    """按作坊配方表返回该装备对应的「XX坊可以炼化该装备」官服提示。"""
+    from native946_workshops import DATA as WORKSHOPS
+    for recipe in WORKSHOPS['recipes']:
+        kinds = {str(kind) for kind in recipe.get('equip_type_list', ())}
+        if str(item_type) not in kinds:
+            continue
+        workshop = WORKSHOPS['workshops'].get(str(recipe.get('zuofang_id')))
+        if workshop:
+            return workshop['name'] + '可以炼化该装备'
+    return ''
+
+
+def _official_static_description(desc, item_type):
+    """官服装备 tooltip 静态段：显式白色两遍，中间插入绿色作坊炼化提示。"""
+    lines = [line for line in (desc or '').split('#r') if line]
+    colored = [line if line.startswith('#') else '#W' + line + '#n' for line in lines]
+    hint = _workshop_refine_hint(item_type)
+    if hint:
+        colored.append('#G' + hint + '#n')
+        colored.extend(line if line.startswith('#') else '#W' + line + '#n' for line in lines)
+    return '#r'.join(colored)
 
 
 def cultivation_evaluation(levels):
@@ -416,13 +470,12 @@ class Progression:
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_guardian_equipment'").fetchone():
             guardian_pages=[r[0] for r in db.execute('SELECT DISTINCT page FROM inventory WHERE character_id=? AND id IN '
                                                      '(SELECT item_id FROM native_guardian_equipment)',(self.cid,))]
-        visible_pages=(*inventory_controls.EQUIP_PAGES,*bag_pages(db,self.cid,True),*guardian_pages,*range(25,30),*range(5800,5816),*range(7000,7004),*range(7100,7104),*baby_pages(db,self.cid))
+        visible_pages=(*inventory_controls.EQUIP_PAGES,*bag_pages(db,self.cid,True),*guardian_pages,*range(25,30),33,*range(5800,5816),*range(7000,7004),*range(7100,7104),*baby_pages(db,self.cid),TOKEN_PAGE)
         items=[dict(r) for r in db.execute(
             'SELECT * FROM inventory WHERE character_id=? AND (page IN ('+','.join('?' for _ in visible_pages)+
             ') OR (page IN (?,?) AND type IN ('+','.join('?' for _ in ALL_ARTIFACTS)+
-            ')) OR (page=? AND type IN (?,?))) ORDER BY id',
-            (self.cid,*visible_pages,ACTIVE_ARTIFACT_PAGE,ARTIFACT_STORAGE_PAGE,*ALL_ARTIFACTS,
-             TOKEN_PAGE,*TOKEN_ITEM_TYPES))]
+            '))) ORDER BY id',
+            (self.cid,*visible_pages,ACTIVE_ARTIFACT_PAGE,ARTIFACT_STORAGE_PAGE,*ALL_ARTIFACTS))]
         from native946_inventory_locks import records as item_locks
         locks=item_locks(db,self.cid)
         for item in items:item.update(locks.get(item['id'],dict(lock=0,lock_block_time=0)))
@@ -485,6 +538,11 @@ class Progression:
         from native946_role_growth import boost_equipment
         boost_equipment(db,self.cid,core,equip_direct,equip_percent)
         for key,value in core.items():row['base_'+key]=row[key];row[key]+=value
+        # 时装（熙阳融雪/沁水晴岚）的根骨、灵性属于基础能力，要在 hero_stats 之前并入；
+        # 装备属性加成的天赋只作用于装备，时装不跟着放大。
+        from native946_fashion_attributes import effects as fashion_effects
+        fashion_core,fashion_battle=fashion_effects(db,self.cid,row['equipment_page'])
+        for key,value in fashion_core.items():row[key]+=value
         bonus={'hpmax':0,'defense':0,'speed':0}
         for item in row['items']:
             if item['page']==row['equipment_page']:
@@ -525,11 +583,13 @@ class Progression:
         from native946_race_fabao import effects as race_fabao_effects
         from native946_role_growth import school as current_school
         row['school']=current_school(db,self.cid)
-        from native946_role_growth import jing as current_jing
-        row['jing_stage']=current_jing(db,self.cid)['level']
+        from native946_role_growth import jing as current_jing, jing_days
+        jing_state=current_jing(db,self.cid)
+        row['jing_stage']=jing_state['level']
+        row['jing_days']=jing_days(jing_state)
         role_additions=role_effects(db,self.cid)
         for additions in (hero_resistance_effects(db,self.cid),title_effects(db,self.cid),role_additions,
-                          race_fabao_effects(db,self.cid,row)):
+                          race_fabao_effects(db,self.cid,row),fashion_battle):
             for key,value in additions.items():
                 if key in ('hpmax','mpmax','attack','initiative','defense'):row[key]+=value
                 else:row['cultivation'][key]=row['cultivation'].get(key,0)+value
@@ -659,22 +719,21 @@ class Progression:
                 db.execute('INSERT INTO skill_shortcuts VALUES(?,?,?) ON CONFLICT(character_id,slot) DO UPDATE SET skill_id=excluded.skill_id',
                            (self.cid,slot,skill))
 
-    def free_bag_slot(self,snapshot=None):
+    def free_bag_slot(self,snapshot=None,prefer=None):
+        """prefer 用于客户端把物品丢到指定页时的 slot=-1 请求。"""
         from native946_mall_bags import pages
         with self.transaction(write=False) as db:
-            return self._free_bag_slot(db, pages(db, self.cid), snapshot=snapshot)
-
-    def _free_bag_slot(self, db, pages, *, snapshot=None, full_message='已开启的物品栏都已放满。'):
-        items = snapshot['items'] if snapshot is not None else db.execute(
-            'SELECT page,slot FROM inventory WHERE character_id=?', (self.cid,))
-        occupied = {(item['page'], item['slot']) for item in items}
-        for page in pages:
+            normal=pages(db,self.cid)
+            items=snapshot['items'] if snapshot is not None else db.execute(
+                'SELECT page,slot FROM inventory WHERE character_id=?',(self.cid,))
+            occupied={(i['page'],i['slot']) for i in items}
+        order=([prefer] if prefer in normal else [])+[p for p in normal if p!=prefer]
+        for page in order:
             for slot in range(1,25):
-                if (page, slot) not in occupied:
-                    return page, slot
-        raise ValueError(full_message)
+                if (page,slot) not in occupied:return page,slot
+        raise ValueError('已开启的物品栏都已放满。')
 
-    def validate_equipment(self,snapshot,item,slot,page):
+    def validate_equipment(self,snapshot,item,slot,page,*,instance=None):
         from native946_fashion_refinement import ITEMS as FASHION_ITEMS, validate_wear
         if str(item['type']) in FASHION_ITEMS:
             validate_wear(snapshot,item,slot)
@@ -682,6 +741,7 @@ class Progression:
         if item['type'] in ROLE_COMBAT_DATA['secret_items']:
             if slot!=15 or item['amount']!=1:raise ValueError('秘宝只能单件放在秘宝位置。')
         elif item['id'] in snapshot['equipment']:equipment.validate_wear(snapshot,dict(item),slot,page=page)
+        elif instance is not None:equipment.validate_wear(snapshot,dict(item),slot,page=page,instance=instance)
         elif item['type'] not in GEAR or GEAR[item['type']][0]!=slot:raise ValueError('装备部位不匹配。')
         if ((item['type'] in (5001,5004) and snapshot['sex']!=2) or (item['type'] in (5000,5003) and snapshot['sex']!=1)):
             raise ValueError('装备角色要求不匹配。')
@@ -692,12 +752,6 @@ class Progression:
             bag_destinations=bag_pages(db,self.cid);bag_sources=bag_pages(db,self.cid,True)
             item=db.execute('SELECT * FROM inventory WHERE id=? AND character_id=?',(item_id,self.cid)).fetchone()
             if not item or (expected_page is not None and item['page']!=expected_page):raise ValueError('物品位置已变化。')
-            # 946 sends RAND_GRID when dropping onto a bag tab or taking off gear.
-            if slot == -1 and page in bag_destinations:
-                if page == 8:
-                    page, slot = self._free_bag_slot(db, bag_destinations)
-                else:
-                    page, slot = self._free_bag_slot(db, (page,), full_message='该物品栏已放满。')
             if {page, item['page']} & {ACTIVE_ARTIFACT_PAGE, ARTIFACT_STORAGE_PAGE}:
                 from native946_role_artifacts import move_artifact
                 move_artifact(db,self.cid,item,page,slot,bag_destinations,bag_sources)
@@ -708,16 +762,28 @@ class Progression:
                 return
             from native946_fishing import PAGES as FISH_PAGES,validate_position
             from native946_role_baby_tools import pages as baby_pages,validate_position as validate_baby_position
+            from native946_daily_content import TOKEN_PAGE
             children=baby_pages(db,self.cid)
-            normal=(*bag_destinations,*FISH_PAGES,*children);withdraw=(*bag_sources,*FISH_PAGES,*children)
-            if not ((page in normal and 1<=slot<=24) or (page in inventory_controls.EQUIP_PAGES and slot in inventory_controls.EQUIP_SLOTS)):raise ValueError('目标位置无效或物品栏未开启。')
+            # 33 是飞行旗可放置的「右下角」物品栏页（客户端 s_item_move 上报 page=33）。
+            # 官服允许把飞行旗放到该页，本机旧白名单漏掉它导致报「目标位置无效」。
+            normal=(*bag_destinations,*FISH_PAGES,*children,TOKEN_PAGE,33)
+            # 32 是「其他」页（令牌/任务道具）。这页只显示固定种类，不能再往里放，
+            # 但玩家要把里面的东西取回背包、或在页内整理时必须放行，否则客户端
+            # 一点就报「目标位置无效或物品栏未开启」。
+            withdraw=(*bag_sources,*FISH_PAGES,*children,TOKEN_PAGE,33)
+            # 临时物品栏过期或百纳袋页被收回后，里面残留的物品只能取不能放；
+            # 同一页内整理也要放行，否则玩家会把东西永远卡在关闭的页里。
+            same_page = item['page']==page and page in withdraw
+            if not (((page in normal or same_page) and 1<=slot<=24) or (page in inventory_controls.EQUIP_PAGES and slot in inventory_controls.EQUIP_SLOTS)):raise ValueError('目标位置无效或物品栏未开启。')
             bag_only=item['page'] in bag_sources and page in bag_destinations
             before=None if bag_only else self._snapshot(db)
             if item['page'] not in (*inventory_controls.EQUIP_PAGES,*withdraw):raise ValueError('物品位置已变化。')
             validate_position(db,self.cid,item['type'],page,slot)
             validate_baby_position(db,self.cid,item['type'],page,slot)
             if page in children and item['amount']!=1:raise ValueError('请先把孩子装备拆分为单件。')
-            if page in inventory_controls.EQUIP_PAGES:self.validate_equipment(before,dict(item),slot,page)
+            if page in inventory_controls.EQUIP_PAGES:
+                from native946_item_use import equipment_instance
+                self.validate_equipment(before,dict(item),slot,page,instance=equipment_instance(db,item_id))
             target=db.execute('SELECT * FROM inventory WHERE character_id=? AND page=? AND slot=?',(self.cid,page,slot)).fetchone()
             changed={item_id}
             if target and target['id']==item_id:return changed
@@ -747,7 +813,10 @@ class Progression:
                             else:db.execute('UPDATE inventory SET amount=amount-? WHERE id=?',(amount,item_id))
                         return changed
                 if item['page'] in withdraw and item['page'] not in normal:raise ValueError('到期百纳袋只能取出，不能交换存入。')
-                if item['page'] in inventory_controls.EQUIP_PAGES:self.validate_equipment(before,dict(target),item['slot'],item['page'])
+                if item['page'] in inventory_controls.EQUIP_PAGES:
+                    from native946_item_use import equipment_instance
+                    self.validate_equipment(before,dict(target),item['slot'],item['page'],
+                                            instance=equipment_instance(db,target['id']))
                 db.execute('UPDATE inventory SET page=-1,slot=-1 WHERE id=?',(item_id,))
                 db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?',(item['page'],item['slot'],target['id']))
             db.execute('UPDATE inventory SET page=?,slot=? WHERE id=?',(page,slot,item_id))
@@ -882,6 +951,9 @@ class Progression:
             db.execute("DELETE FROM local_quests WHERE character_id=? AND quest_id=? AND state IN ('active','ready')",(self.cid,QUEST_ID))
 
     def attribute_values(self,s=None):
+        # 946 客户端 `get_jing_str(N)` 把 N 当「化境天数」：境 = N//10 + 1、天 = N%10。
+        # `jing_stage` 存的是境数（0-15），直接发 15 会画成「贰境伍天」，和化境面板
+        # 的「拾伍境拾天」对不上，所以人物属性包发「境数*10」。
         from native946_equipment_score import equipped_total
         from native946_guardian_score import highest_score
         from native946_mall_portraits import current as current_portrait
@@ -893,9 +965,16 @@ class Progression:
         from native946_role_growth import talents
         from native946_shops import liuguang_balance
         from native946_mall_bags import summon_limit
+        from native946_school import base_school
+        from native946_potential import capacity as pote_capacity, stored as stored_pote
         with self.transaction(write=False) as db:
             if s is None:s=self.snapshot()
             qicon=current_portrait(db,self.cid);fashion=fashion_score(db,self.cid);fish_bags=capacity(db,self.cid);visual=appearance(db,self.cid);shape=visual['shape'];frame=current_frame(db,self.cid);point_plan=active_plan(db,self.cid)
+            stage=s['cultivation_state']
+            pote=stored_pote(db,self.cid)
+            pote_max=pote_capacity({'rei':stage['rebirth'],'fly':stage['ascension'],
+                                    'feng':stage['sanctification'],'level':s['level'],
+                                    'jing':s.get('jing_days',0)})
             zhenqi = talents(db, self.cid)['zhenqi']
             time_credit=liuguang_balance(db,self.cid)
             from native946_guardian_merit import ledger as mentor_ledger
@@ -911,9 +990,10 @@ class Progression:
         evaluate = cultivation_evaluation(s['cultivation_levels'].values())
         cost = level_up_cost(s['level'],s['level']+1,cultivation=s)
         return {**legacy_stamina,'Grade':s['level'],'Exp':s['experience'],'ExpNext':cost,'Cash':s['gold'],'Account':s['bank_balance'],'Point':s['points'],'Vim':s.get('vim',300),'VimMax':s.get('vim_max',300),'Energy':s['energy'],
+                'Pote':pote,'PoteMax':pote_max,
                 'Cor':s['cor'],'Mag':s['mag'],'Str':s['strength'],'Spe':s['speed'],'Hp':s['hp'],'HpMin':s['hpmax'],
                 'HpMax':s['hpmax'],'Mp':s['mp'],'MpMin':s['mpmax'],'MpMax':s['mpmax'],'AttAll':s['attack'],
-                'DodAll':s['initiative'],'School':s.get('school',0),'FlyLevel':s.get('flight_level',0),'Jing':s.get('jing_stage',0),'Evaluate':evaluate,'EquipScore':equip_score,
+                'DodAll':s['initiative'],'School':base_school(s.get('school',0)),'FlyLevel':s.get('flight_level',0),'Jing':s.get('jing_days',0),'Evaluate':evaluate,'EquipScore':equip_score,
                 'SummonScore':summon_score,
                 'AccumulationFund':s['cultivation_state']['tongbao'], 'ZhenQi':zhenqi, 'TimeCredit':time_credit,'Gongde':merit,
                 'Rei':s['cultivation_state']['rebirth'],'Fly':s['cultivation_state']['ascension'],
@@ -950,7 +1030,23 @@ class Progression:
                                              'WHERE i.character_id=? AND e.expires<>0',(self.cid,))} if items else set()
         records = []
         for i in items:
-            meta = metadata.get(i['id']) or DATA['items'][str(i['type'])]
+            # 每个背包页在客户端面板里只有 24 个格子（6x4，见 mall_bags.pages 的
+            # capacity 与各发放入口的 range(1,25)）。一旦某行越界（历史脚本按
+            # 「已有数量+1」落位就会写到 25），客户端的 item_obj 没有对应格子：
+            # add_item 不会登记到 _item，随后 set_item_expire 读 _item[id] 直接
+            # 报 「attempt to index field '?' (a nil value)」，整个道具栏 init 中断，
+            # 表现为装备格空、拖东西弹回、面板半死。这里直接不发越界行。
+            if not 1 <= int(i['slot']) <= 24:
+                continue
+            meta = metadata.get(i['id']) or DATA['items'].get(str(i['type']))
+            if meta is None:
+                # 道具表缺项不能抛 KeyError：一个未登记的类型会让整包同步失败，
+                # 客户端道具栏与装备格全部停止刷新（表现为 GM 发放后毫无反应）。
+                # 这里用最小定义兜底下发，缺口按类型记录一次，便于后续补数据。
+                if i['type'] not in _WARNED_MISSING_ITEM_META:
+                    _WARNED_MISSING_ITEM_META.add(i['type'])
+                    print('WARN 道具表缺少 type=%s 的定义，已按兜底名称下发。' % i['type'], flush=True)
+                meta = dict(name='物品%s' % i['type'], icon=0, desc='', max_stack=1)
             wire_type,icon=SANJIE_KIT_WIRE_ITEMS.get(i['type'],(i['type'],meta['icon']))
             records.append(dict(id=i['id'], type=wire_type, page=i['page'], grid=i['slot'], amount=i['amount'],
                 name=meta['name'], icon=icon,
@@ -965,6 +1061,7 @@ class Progression:
         from native946_temp_inventory import rows as temporary_items
         from native946_flight_flags import ADVANCED_TYPES, display_packets as flag_packets
         previous=getattr(self,'_known_item_positions',{})
+        before_quantities=getattr(self,'_known_item_quantities',None)
         with self.transaction(write=False) as db:
             inventory=s['items'] if s is not None else self.inventory_rows(db)
             items = [*inventory, *map(dict, temporary_items(db, self.cid)), *npc_services.warehouse_rows(db, self.cid)]
@@ -979,14 +1076,27 @@ class Progression:
                 if not item_ids:return ()
             if item_ids is not None:items=[i for i in items if i['id'] in item_ids]
             records = self.item_records(db, items)
-            flags = flag_packets(db, items)
-            if token is not None:records.append(token)
+            positions={item['id']:(item['page'],item['grid']) for item in records}
+            if token is not None:positions[token['id']]=(token['page'],token['grid'])
+            ids=set(positions)
+            known=self.known_items if item_ids is None else self.known_items & item_ids
             quantities = {row['id']:(row['type'],row['amount']) for row in db.execute(
                 'SELECT id,type,amount FROM inventory WHERE character_id=?',(self.cid,))}
+            # 全量同步（item_ids 为 None）只补新增或变化的格子：客户端手里原样保留的
+            # 物品不必重发，否则一次「领取奖励」会推上百条 c_item_update，客户端逐条
+            # 刷新要十几秒（2026-12-21 异宝图鉴/神器嘉奖礼盒实测）。临时道具、仓库
+            # 和令牌不在 inventory 表里，数量变化检测不到，所以始终照原样同步。
+            stale=set()
+            if item_ids is None and before_quantities is not None:
+                stale={iid for iid in ids & known
+                       if iid in quantities and previous.get(iid)==positions[iid]
+                       and before_quantities.get(iid)==quantities.get(iid)}
+            if stale:
+                items=[item for item in items if item['id'] not in stale]
+                records=[item for item in records if item['id'] not in stale]
+            flags = flag_packets(db, items)
+            if token is not None:records.append(token)
             effect_pages = bag_pages(db, self.cid)
-        positions={item['id']:(item['page'],item['grid']) for item in records}
-        ids=set(positions)
-        known=self.known_items if item_ids is None else self.known_items & item_ids
         relocated={i for i in ids & known if previous.get(i)!=positions[i]}
         # c_item_update deletes the old grid before adding the new one. During
         # a swap, updating A then B would clear A's newly occupied grid when
@@ -1025,22 +1135,26 @@ class Progression:
             self._known_item_positions={**{iid:place for iid,place in previous.items() if iid not in item_ids},**positions}
         return tuple(messages)
 
-    def item_description(self,item_id,*,include_storage=False,include_pawn=False,carve_preview=None,profile=False,rank_board=None,chat_record=None):
-        snapshot=self.snapshot()
-        item=next((i for i in snapshot['items'] if i['id']==item_id),None)
+    def item_detail(self,item_id,*,include_storage=False,include_pawn=False,carve_preview=None,item=None,profile=False,rank_board=None):
+        """该件物品的说明正文、装备评价与刻字数据（791/92/89 共用同源内容）。"""
+        snapshot=self.snapshot() if profile else None
         if profile:
             from native946_cosmetics import WEAR_PAGE
             visible=(snapshot['equipment_page'],) if rank_board is not None else (snapshot['equipment_page'],WEAR_PAGE)
-            if item is None or item['page'] not in visible:
+            current=next((i for i in snapshot['items'] if i['id']==item_id),None)
+            if current is None or current['page'] not in visible:
                 raise ValueError('所选物品不在本人当前展示的装备栏。')
         if item is None:
-            from native946_temp_inventory import PAGE
-            from native946_pawnshop import PAGE as PAWN_PAGE
-            permitted = (PAGE, npc_services.STORAGE_PAGE if include_storage else PAGE,
-                         PAWN_PAGE if include_pawn else PAGE)
-            with self.transaction(write=False) as db:
-                stored=db.execute('SELECT * FROM inventory WHERE character_id=? AND id=? AND page IN (?,?,?)',(self.cid,item_id,*permitted)).fetchone()
-                if stored is not None:item=dict(stored)
+            snapshot=self.snapshot()
+            item=next((i for i in snapshot['items'] if i['id']==item_id),None)
+            if item is None:
+                from native946_temp_inventory import PAGE
+                from native946_pawnshop import PAGE as PAWN_PAGE
+                permitted = (PAGE, npc_services.STORAGE_PAGE if include_storage else PAGE,
+                             PAWN_PAGE if include_pawn else PAGE)
+                with self.transaction(write=False) as db:
+                    stored=db.execute('SELECT * FROM inventory WHERE character_id=? AND id=? AND page IN (?,?,?)',(self.cid,item_id,*permitted)).fetchone()
+                    if stored is not None:item=dict(stored)
         if not item:raise ValueError('物品不存在。')
         meta=DATA['items'][str(item['type'])]
         if item['type']==6052:
@@ -1057,15 +1171,17 @@ class Progression:
             with self.transaction(write=False) as db:
                 grade,points=content(db,item_id)
             desc+=f'#r{grade}阶仙器灵气　{points}/{MAXIMUM[grade]}' if grade else '#r尚未灌入仙器灵气。'
-        from native946_flight_flags import FLAGS, label
+        from native946_flight_flags import FLAGS, official_flag_desc
         if item['type'] in FLAGS:
+            # 官服飞行旗说明：客户端已静态渲染白色基础说明，服务端 desc 只补
+            # 「还能使用N次」(黄) 与分行坐标列表 (红)，不再重复基础说明。
             with self.transaction(write=False) as db:
                 flag = db.execute('SELECT points, remaining FROM native_flight_flags WHERE item_id=?', (item_id,)).fetchone()
             if flag:
-                desc += f'#r剩余传送次数：{flag["remaining"]}'
-                points = json.loads(flag['points'])
-                if points:
-                    desc += '#r已记录：' + '、'.join(p[3] or label(p) for p in points)
+                dynamic = official_flag_desc(flag['remaining'], flag['points'])
+                # 用官服动态段替换掉基础说明（desc 开头即 meta['desc']），
+                # 避免白色(客户端) + 黄色(服务端) 两遍重复。
+                desc = dynamic + desc[len(meta['desc']):] if desc.startswith(meta['desc']) else desc + '#r' + dynamic
         from native946_daily_content import (ESSENCE_GOODS, SANJIE_RULE_VERSIONS, equipment_details,
                                              equipment_role_limit, item_use_note, lvfeng_item_detail)
         if essence_tip := ESSENCE_GOODS.get(str(item['type']), {}).get('tooltip'):
@@ -1116,24 +1232,31 @@ class Progression:
             if item['type'] in JING_GEMS:desc=gem_detail(db,item)+'#r'+desc
         if lvfeng_detail:desc+=f'#r#Y{lvfeng_detail}#n'
         sanjie_gear = instance and instance['rule_version'] in SANJIE_RULE_VERSIONS
+        if instance:
+            # 官服静态段按用户规格在 desc 中显式出现两遍（白色），中间为绿色作坊提示。
+            official_static = _official_static_description(meta['desc'], item['type'])
+            if desc.startswith(meta['desc']):
+                desc = official_static + desc[len(meta['desc']):]
         if sanjie_gear:
+            if snapshot is None:snapshot=self.snapshot()
             desc+='#r'+equipment_details(instance, snapshot, role_limit=equipment_role_limit(item['type'], instance['role']))
             from native946_sanjie_workshop import LOCAL_RULE, VERSION as WORKSHOP_VERSION
             if instance['rule_version'] == WORKSHOP_VERSION:
                 desc += '#r' + LOCAL_RULE
         elif instance:
+            # 官服顺序由 description() 统一产出：等级→耐久→（封印）→需求→属性。
             desc+='#r'+equipment.description(instance)
-            if not instance['requirements'].get('accessory_wear_pending'):
-                desc+=f"#r【耐久】{instance['durability']}/{instance['max_durability']}"
         elif sample := equipment.CBG_GEAR['fairy'].get(str(item['type'])):
             desc+='#r【同编号五阶仙器基础属性参考】#r'+'#r'.join(
                 equipment.property_lines(sample['properties'], sample['percent']))
         active_traits=refinement['traits'] if not refinement['expires'] or refinement['expires']>int(time()) else ()
         score=guardian_score or item_score(instance,starter,gems,active_traits)
-        if score:desc+='#r#G装备评价采用本机计分。#n'
+        score=OFFICIAL_SAMPLE_SCORES.get((item['type'], item_id), score)
+        # 官服 tooltip 不出现任何“本机”字样：评分仍计入 score 字段，
+        # 但描述里的“装备评价采用本机计分”提示不显示。
         if refinement['traits']:desc+='#r#G炼化属性#n#r'+refinement_desc(refinement)
         if enhancement:desc+='#r#G境装备强化#n#r'+enhancement
-        if seals:desc+='#r#G佛门至宝（本机规则）#n#r'+seals
+        if seals:desc+='#r#G佛门至宝#n#r'+seals
         if strength:desc+='#r'+FashionRefinement.strength_desc(strength)
         if gems:desc+='#r#G镶嵌属性#n#r'+'#r'.join(f'{k}+{v}' for k,v in gems.items())
         if ornament:desc+='#r#G饰品精炼属性#n#r'+ornament
@@ -1143,6 +1266,14 @@ class Progression:
         from native946_mall_carving import stored
         with self.transaction(write=False) as db:carve=stored(db,self.cid,item_id) if carve_preview is None else carve_preview
         if not carve and (sanjie_gear or use_note or lvfeng_detail):carve={'ctype':-2}
+        # 官服 tooltip 不出现任何“本机”字样。按描述行过滤掉含“本机”的整行，
+        # 覆盖评分、使用说明、奖池、规则标题、附符、时装强化、三界令说明等来源。
+        desc='#r'.join(line for line in desc.split('#r') if '本机' not in line)
+        return item,desc,score,carve
+
+    def item_description(self,item_id,*,include_storage=False,include_pawn=False,carve_preview=None,item=None,profile=False,rank_board=None,chat_record=None):
+        item,desc,score,carve=self.item_detail(item_id,include_storage=include_storage,include_pawn=include_pawn,
+                                               carve_preview=carve_preview,item=item,profile=profile,rank_board=rank_board)
         # 946 c_new_item_string carries item_record_id and equip_score in
         # positions three and four. Durability belongs in the item text.
         if chat_record is not None:
@@ -1159,7 +1290,7 @@ class Progression:
 
     def skill_packets(self,show=False,s=None):
         if s is None:s=self.snapshot()
-        from native946_school import flight_stunt_records
+        from native946_school import flight_stunt_records, base_school
         from native946_skill6 import list_packet
         feng = None
         if s['sanctification']:
@@ -1168,24 +1299,30 @@ class Progression:
         skills=[{'skill_id':row['skill_id'],'practice':s['skills'][row['skill_id']],
                  'cost':row['cost'],'desc':row['des']} for row in self.combat_skills(s)]
         old_resists = s['_hero_resistance_records']
-        school = s.get('school', 0)
+        # 客户端 HERO_D:get_schools() 用 699 首参和 mSCHOOL_MXT(=19) 比较；本机
+        # 存档对飞升/封圣魔西天存的是 719（种族*100+19），必须折算成基础门派号。
+        school = base_school(s.get('school', 0))
+        # 699 第十段 jing_flag_resis 是客户端 dlg_hero_new_resist_skill 的化境锁
+        # （1=开启的锁.tcp，0=未开启的锁.tcp，提示「通过化境，达到肆境界可解锁」）。
+        # 原值按「二转101级」发，锁一直是开的，与化境无关。
+        from native946_hero_resistance import JING_STAGE
         return (packet(699,['number',('array','fly_stunt_info'),('array','hero_skill_info'),'number',('array','resistant'),
                            'number',('array','resistant'),'number',('array','resistant'),'number','number'],
-                       [school,flight_stunt_records(school,s.get('flight_level',0)),skills,*old_resists,int(s['rebirth']>=2 and s['level']>=101),int(show)]),
+                       [school,flight_stunt_records(school,s.get('flight_level',0)),skills,*old_resists,
+                        int(s.get('jing_stage',0)>=JING_STAGE),int(show)]),
                 packet(1314,[('array','pair_number')],[[{'key':k,'value':v} for k,v in s['shortcuts'].items()]]),
                 training.list_packet(self,s), *((feng,) if feng else ()))
 
     def skill_damage(self,sid,s=None,target_defense=0):
         if s is None:s=self.snapshot()
         if sid not in s['skills']:raise ValueError('尚未学习此技能。')
-        from native946_role_battle import niudao_damage, physical_spell_scale, practice_damage_bonus, profile
+        from native946_role_battle import niudao_damage, practice_damage_bonus, profile
         meta=profile(sid)
         if not meta:raise ValueError('技能没有原生战斗定义。')
         if sid == NIUDAO_XIAOSHI:
             return niudao_damage(s)
         target_defense=target_defense*max(0,1000-s['cultivation'].get('RoleIgnoreDefense',0))//1000
         result=(training.wuli_damage(sid,s['skills'][sid],s['attack'],s['level'],target_defense) if sid in training.WULI_BASE_DAMAGE
-                else max(1,s['attack']*physical_spell_scale(meta,s['skills'][sid])//100_000-target_defense) if sid in (36,106)
                 else max(1,s['attack']-target_defense) if meta['family'] in ('physical','pierce','wuli')
                 else 100+s['level']*8+practice_damage_bonus(sid,s['skills'][sid])+s.get('mag',0)*2)
         return max(1,result*(1000+s['cultivation'].get('XQAddHurtHpP',0)+s['cultivation'].get('RoleGroupPhysicalPercent',0))//1000)
@@ -1204,9 +1341,51 @@ class Progression:
             rows.append(dict(skill_id=sid,cost=cost_description(s,meta),des=self.skill_description(sid,s)))
         return rows
 
+    def battle_skills(self,s=None):
+        """2149 战斗技能面板列表：在师门技能之外并入种族法宝与绝世神器主动技能。
+
+        单独成方法而非改 combat_skills，是因为 skill_packets(699) 按 s['skills']
+        索引 practice，只接受已学技能；种族法宝/神器主动技能不在该字典里。
+        """
+        import re
+        from native946_role_battle import DATA
+        if s is None:s=self.snapshot()
+        rows=self.combat_skills(s)
+        present={row['skill_id'] for row in rows}
+        from native946_race_fabao_battle import participant_skill, COST as RF_COST
+        with self.transaction(write=False) as db:
+            race=s.get('race') or db.execute('SELECT race FROM characters WHERE id=?',(self.cid,)).fetchone()[0]
+            try: spec=participant_skill(db,self.cid,race)
+            except ValueError: spec=None
+        if spec and spec[0] not in present:
+            skill,rate,_=spec
+            native=DATA['native_skills'].get(str(skill)) or {}
+            desc=(native.get('war_des') or native.get('des') or '')
+            desc=desc.replace('%0.1f',f'{rate:.1f}').replace('%d',str(int(rate)))
+            # 客户端 add_skill 用 string.match(cost,'%d+$') 从末尾取所需玄意，
+            # tooltip 也按 find('玄意')+match('%d+$') 分段解析；末尾不能带 #n 等颜色标签，
+            # 否则取不到数字、RACE_FABAO_RAGE 比较失效导致技能格永不置灰。
+            rows.append(dict(skill_id=skill,cost=f'消耗玄意：{RF_COST}',des=desc))
+        from native946_jueshi_effects import ACTIVE as JUESHI_ACTIVE, castable_rules
+        # 2149 战斗指令面板的「神器」行以装备的绝世神器为准：神器上有哪些主动技能
+        # 就列哪些，与「激活的那一个」无关。用户在 2026-12-22 实机反馈：激活的是被动
+        # 2051 培元时，旧实现只读 role_jueshi 一个技能，导致 2149 一个神器技能都没有、
+        # 面板压根不显示「神器」行，主动技能无法点放。与 war_skills/cast 同源。
+        from native946_jueshi import _skill_text
+        for js, grade in sorted(castable_rules(s).items()):
+            if js in present:
+                continue
+            # 局内 2149 tooltip 必须与 2171 weapon2_skills / 装备页技能描述同源：
+            # 用 _skill_text(js, grade) 按等级填 946 原生 des 的 %d/%0.2f 占位符，
+            # 不能再用 re.sub(...,'0',...) 把占位符全替换成 0（用户 2026-12-22 反馈
+            # 「汇雪凌华·本心」局内显示「减少0人当前气血0%…」「0回合内增加0人…」）。
+            desc=_skill_text(js, grade)
+            rows.append(dict(skill_id=js,cost=f"怨气：{JUESHI_ACTIVE[js]['cost']}",des=desc))
+        return rows
+
     def combat_skills_packet(self):
         return packet(2149,['number',('array','attack_skill_info')],
-                      [self.cid,self.combat_skills()])
+                      [self.cid,self.battle_skills()])
 
     def task_records(self,s=None):
         if s is None:s=self.snapshot()
@@ -1255,6 +1434,8 @@ class Progression:
             trace.append(dict(id=qid,title=guide['title'],txt=guide['text'],scene=guide['scene'],x=guide['x'],y=guide['y'],tracetime=0))
             listing['剧情'][qid]=dict(n=guide['title'],t=guide['text'],d=guide['description'],tr=1,
                                    scene_id=guide['scene'],x=guide['x'],y=guide['y'],npc_id=guide['npc'],auto_path=0)
+        from native946_activity_entrances import append_records as append_activity_entrances
+        append_activity_entrances(self,s,trace,listing)
         from native946_tasks import apply_preferences
         apply_preferences(s,trace,listing)
         return trace,listing
@@ -1263,7 +1444,12 @@ class Progression:
         trace,listing=self.task_records(s)
         return (packet(1978,[('array','task_trace_info')],[trace]),packet(1973,['string'],[lua_data(listing)]))
 
-    def sync(self):
+    def shortcuts_packet(self,s=None):
+        """1314 快捷栏权威重发（供只改快捷栏、不该刷新技能面板的场景）。"""
+        if s is None:s=self.snapshot()
+        return packet(1314,[('array','pair_number')],[[{'key':k,'value':v} for k,v in s['shortcuts'].items()]])
+
+    def sync(self,*,skills=True):
         s=self.snapshot()
         from native946_equipment_plans import active_packet
         from native946_hero_page import point_plan_visibility
@@ -1272,5 +1458,10 @@ class Progression:
             plan=active_packet(db,self.cid)
             initial=() if getattr(self,'_artifact_plans_reported',False) else (artifact_plan_status(db,self.cid),)
         self._artifact_plans_reported=True
+        # 699/1314 只在技能或快捷栏真正变化时下发：客户端 dlg_skill_panel_new
+        # 的 set_school 收到 699 会无条件 add_icon（不清理旧图标），面板开着时
+        # 每次重发都叠一个师门技能图标（2026-12-17 截图 8「卸一件装备多一个
+        # 绿柱图标」）。穿脱装备/换装备页这类纯属性变化传 skills=False。
         return (*initial,*self.attribute_packets(s),*self.item_packets(s),inventory_controls.page_packet(s['equipment_page']),
-                plan,point_plan_visibility(s['sanctification']),*self.skill_packets(s=s),*self.task_packets(s))
+                plan,point_plan_visibility(s['sanctification']),
+                *(self.skill_packets(s=s) if skills else ()),*self.task_packets(s))

@@ -98,6 +98,43 @@ class GuardianUI:
         with self.p.transaction(write=False) as db:values=tag_names(db,self.p.cid)
         return packet(4498,['string'],[label_table_wire(values)])
 
+    def foreign_view(self,sid):
+        """世界/聊天里点 `s<id>` 链接：允许只读查看其他角色的守护（727→684）。
+
+        客户端点击守护链接统一发 s_get_all_summon_info(727, summon_id)。
+        之前无论查看谁都走 self.s.get(sid) 的归属校验，只有自己的守护能打开，
+        别人点击会收到“守护不属于当前角色。”。这里找到归属角色并用它的
+        Progression/Summons 计算同一份 684 档案；统计、装备、化境、内丹、
+        技能都以归属角色为准，不修改任何数据。
+        """
+        from native946_guardian_chamber import AVAILABLE
+        with self.p.transaction(write=False) as db:
+            row=db.execute('SELECT character_id FROM summons WHERE id=? AND '+AVAILABLE,(sid,)).fetchone()
+        if row is None or int(row[0])==self.p.cid:return None
+        from native946_summons import Summons
+        owner=self._owner_progression(int(row[0]))
+        view=object.__new__(GuardianUI)
+        view.g=self.g;view.p=owner;view.s=Summons(owner)
+        return view
+
+    def _owner_progression(self,cid):
+        """取得守护归属角色的 Progression（只读查看其他玩家的守护时用）。
+
+        不能从 native946_chat_links 导入：热更列表是在服务端启动时载入的，
+        新建模块不在旧进程的重载范围里，导入新加的 helper 会 ImportError，
+        客户端只会收到“操作未能执行，请重新选择。”。放在本模块内随热更生效。
+        """
+        if cid==self.p.cid:return self.p
+        service=getattr(self.g,'party_service',None)
+        peer=service.online(cid) if service is not None else None
+        if peer is not None and getattr(peer,'progression',None) is not None:
+            return peer.progression
+        with self.p.transaction(write=False) as db:
+            row=db.execute('SELECT owner FROM characters WHERE id=?',(cid,)).fetchone()
+        if row is None:raise ValueError('守护所属角色不存在。')
+        from native946_progression import Progression
+        return Progression(self.g.characters.database,row[0],cid)
+
     def information(self,sid,*,detail=False):
         from native946_growth import species
         s=self.s.get(sid);native=species(s['type']);base=s['base_values']
@@ -140,7 +177,7 @@ class GuardianUI:
                         if skill else [])
                 jades[jade['slot']]=dict(Level=jade['level'],Base=base,Ext=extra,Fix=fixed,Skill=traits)
         return packet(684,['number','summon_info',('array','neidan_info'),('array','stunt_info'),
-            ('array','stunt_pos_empty'),'string','string','string'],[sid,data,pills,stunts,empty,table_wire(gear),table_wire(jades),''])
+            ('array','stunt_pos_empty'),'string','string','string'],[sid,data,pills,stunts,empty,table_wire(gear),table_wire(jades),s.get('mix_pill_str','')])
 
     def public_information(self,sid,*,rank_owner=None):
         from time import time
@@ -292,6 +329,9 @@ class GuardianUI:
         text=r.string() if mid==4502 else None
         r.finish()
         if mid==759:return self.stunt_catalogue(sid)
+        if mid==727:
+            other=self.foreign_view(sid)
+            if other is not None:return other.information(sid)
         self.s.get(sid)
         if mid in (727,4260):return self.information(sid,detail=mid==4260)
         if mid==3024:

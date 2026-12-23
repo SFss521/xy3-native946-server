@@ -1,6 +1,8 @@
 """百年后的来客与神器试炼的对话、传送、战斗和角色进度。"""
+import json
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
+from pathlib import Path
 from random import Random
 from secrets import token_hex
 from time import monotonic, time
@@ -210,12 +212,46 @@ NAME_COLOR_CALIBRATION = (1, 2, 3, 4, 5)
 VISITOR_DAILY_HIGH = 10          # 每日高额奖励次数（百年后的来客）
 RELIC_DAILY_HIGH = 20            # 视频任务日志/官网：每日 20 次高额奖励
 RELIC_BOX_STARS = (10, 20, 30)   # 每周★门槛：各可领一次嘉奖礼盒
-# 嘉奖礼盒三档的数量与视频逐格对照；编号用本机物品表里的真实 type。
-RELIC_BOX_REWARDS = {
-    10: {45161: 5, 6110: 5, 6128: 10, 6108: 5, 6109: 3},
-    20: {45161: 8, 6110: 8, 6128: 15, 6108: 8, 6109: 5},
-    30: {45161: 10, 6110: 10, 46546: 5, 6109: 10, 6035: 3},
+# 用户 2026-12-21 定稿：点「领取奖励」直接给对应礼盒本体，礼盒右键开启后再出内容。
+# 三档礼盒与内容都取自 946 原生：礼盒 46196/46197/46198 见 configs.wdf 0x0084D85F
+# 物品表（初级/中级/高级嘉奖礼盒，amount_max=1，不可交易，desc 写明【内含奖励】）；
+# 内容与 bin_script.wdf chunk 0x00F11371（source @@95P4g80C）窗口里写死的六格一致：
+#   初级 46199×5 46200×5 46202×10 46203×5 46204×3
+#   中级 46199×8 46200×8 46202×15 46203×8 46204×5
+#   高级 46199×10 46200×10 46201×5 46204×10 46205×3
+# 46199-46205 依次是铸灵神石、神器图鉴·普通/高级、斩日、夜月鬼刀、魑魅劫、焚天影。
+RELIC_BOX_BY_TIER = {10: 46196, 20: 46197, 30: 46198}
+RELIC_BOX_REWARDS = {tier: {kind: 1} for tier, kind in RELIC_BOX_BY_TIER.items()}
+RELIC_BOX_CONTENTS = {
+    46196: {46199: 5, 46200: 5, 46202: 10, 46203: 5, 46204: 3},
+    46197: {46199: 8, 46200: 8, 46202: 15, 46203: 8, 46204: 5},
+    46198: {46199: 10, 46200: 10, 46201: 5, 46204: 10, 46205: 3},
 }
+# 三个礼盒本体不在 progression 的默认物品库里，领取前补登记（名称取 946 物品表）。
+# desc 必须留空：946 客户端物品表 configs.wdf 0x0084D85F 自带这三条完整说明，
+# 客户端先渲染静态正文，再把服务端 791 的 desc 追加在后面；服务端再下发同一段
+# 文案会让背包悬浮整段显示两遍（2026-12-21 实机复现）。与飞行旗的处理一致，
+# 服务端只补动态内容，这里没有动态段，所以 desc 为空。
+RELIC_BOX_ITEMS = {
+    46196: dict(name='初级嘉奖礼盒', max_stack=1, trade_flag=0, icon=2071, desc=''),
+    46197: dict(name='中级嘉奖礼盒', max_stack=1, trade_flag=0, icon=6859, desc=''),
+    46198: dict(name='高级嘉奖礼盒', max_stack=1, trade_flag=0, icon=2066, desc=''),
+}
+from native946_progression import DATA as _ITEM_DATA
+# progression 的物品库以字符串编号为键。
+_ITEM_DATA['items'].update({str(kind): meta for kind, meta in RELIC_BOX_ITEMS.items()})
+# 原生「嘉奖礼包」窗口走 c_shenqi_reward(2577)，按钮回 s_shenqi_reward_get(2578)。
+# 2577 的 pto（bin_source.wdf @@Sg4S8P13，desc「绝世神器嘉奖礼包」）arg_list 是
+# cur_progress / max_progress / reward_status 三个变长 number 数组（`number 0`，
+# 常量池去重后只剩一个 0），窗口按 10★/20★/30★ 三行取同一下标。状态语义按
+# 客户端脚本（bin_script.wdf @@95P4g80C）的按钮分支实测：0 未达成（按钮置灰）、
+# 1 可领取（按钮亮起可点）、2 已领取（文案「奖励已领取」并置灰）。实机
+# 2026-12-21 20:55 用平铺 9 个数下发时客户端报 `unpack protocol error!
+# func=c_shenqi_reward ... unpack array error`，改成三个带计数的数组后正常。
+SHENQI_REWARD_MID = 2577
+SHENQI_REWARD_GET_MID = 2578
+REQUESTS = {SHENQI_REWARD_GET_MID}
+WRITES = {SHENQI_REWARD_GET_MID}
 # 掉落必须用「真实物品编号」（progression.DATA['items'] 里的 type），
 # 不能直接抄任务池 2001~2014 —— 那是参考物编号，只有经过 reward_map
 # 才能换成真实物品；直接当 type 用会在 stack_limit 里 KeyError 掉线。
@@ -587,6 +623,16 @@ def _progress(game):
         return _fresh(state(db, game.progression.cid, SYSTEM, DEFAULTS))
 
 
+def abandon(game, qid):
+    """任务面板放弃：只清掉仍在进行中的试炼，不动每日次数和奖励记录。"""
+    key = 'visitor' if qid == VISITOR_TASK_ID else 'relic'
+    with game.progression.transaction() as db:
+        value = _fresh(state(db, game.progression.cid, SYSTEM, DEFAULTS))
+        if (value.get('runs') or {}).pop(key, None) is not None:
+            save(db, game.progression.cid, SYSTEM, value)
+    game.progression._cached_snapshot = None
+
+
 def _team_counts(game, trial):
     cid=game.progression.cid
     key=trial['key']
@@ -627,6 +673,87 @@ def _fresh(value):
         value['relic_week_kills'] = {}
     return value
 
+
+def relic_box_rows(stars, claimed):
+    """原生窗口三行：进度封顶到该档门槛，状态 0 未达成 / 1 可领取 / 2 已领取。
+
+    客户端 dlg_shenqi_reward.set_rewards 的按钮判定是
+    `reward_btn:disable(status ~= 1)`：只有 status=1 的按钮可点并亮起，
+    0（未达成）与 2（已领取）都置灰，2 的文案变成「奖励已领取」。
+    """
+    claimed = {int(n) for n in claimed}
+    rows = []
+    for tier in RELIC_BOX_STARS:
+        status = 2 if tier in claimed else (1 if stars >= tier else 0)
+        rows.append((min(int(stars), tier), tier, status))
+    return rows
+
+
+def relic_box_packet(stars, claimed):
+    """c_shenqi_reward：三个变长 number 数组（进度 / 门槛 / 状态），每档一项。
+
+    pto（bin_source.wdf @@Sg4S8P13）把三个字段都声明成 `number 0`（变长数组，
+    常量池去重后只剩一个 0），所以每个字段先写一个计数字节再跟各档数值。
+    只发平铺的 9 个数会让客户端把第一个字节当数组长度，报
+    `unpack array error ... data_t->len < 6`。
+    """
+    rows = relic_box_rows(stars, claimed)
+    columns = [[row[index] for row in rows] for index in range(3)]
+    return packet(SHENQI_REWARD_MID, [('array', 'number')] * 3, columns)
+
+
+def receive(game, mid, reader):
+    """s_shenqi_reward_get(2578)：原生窗口的「领取奖励」按钮。"""
+    if mid != SHENQI_REWARD_GET_MID:
+        raise ValueError('这个选项暂时不可用。')
+    index = reader.integer()
+    reader.finish()
+    if not 1 <= index <= len(RELIC_BOX_STARS):
+        raise ValueError('嘉奖礼盒不存在。')
+    return _relic_box_claim(game, RELIC_BOX_STARS[index - 1])
+
+
+def _relic_box_claim(game, tier):
+    """按★档领取一次嘉奖礼盒：先校验再扣标记与发奖，失败不改档。"""
+    from native946_temp_inventory import award
+    from native946_progression import DATA as PROGRESSION_DATA
+
+    snapshot = game.progression.snapshot()
+    if snapshot['level'] < 140 or not (snapshot['ascension'] or snapshot['sanctification']):
+        raise ValueError('达到飞升140级才可领取嘉奖礼盒。')
+    cid = game.progression.cid
+    with game.progression.transaction() as db:
+        value = _fresh(state(db, cid, SYSTEM, DEFAULTS))
+        stars = int(value.get('relic_stars', 0) or 0)
+        claimed = [int(n) for n in (value.get('relic_claimed') or [])]
+        if tier in claimed:
+            raise ValueError('这一档嘉奖礼盒本周已经领取过了。')
+        if stars < tier:
+            raise ValueError('本周击杀标记还差#G' + str(tier - stars) + '#n★。')
+        claimed.append(tier)
+        value['relic_claimed'] = claimed
+        save(db, cid, SYSTEM, value)
+        loot = RELIC_BOX_REWARDS[tier]
+        # 只同步礼盒这一格：整包 item_packets 会在领取时才发上百条 c_item_update，
+        # 客户端逐条刷新大约十几秒（2026-12-21 异宝图鉴同类问题实测）。
+        before = {kind: {r['id']: r['amount'] for r in db.execute(
+            'SELECT id,amount FROM inventory WHERE character_id=? AND type=?', (cid, kind))}
+            for kind in loot}
+        award(db, game.progression, f'relic-box:{cid}:{value["relic_week"]}:{tier}', loot)
+        touched = set()
+        for kind in loot:
+            for r in db.execute('SELECT id,amount FROM inventory WHERE character_id=? AND type=?', (cid, kind)):
+                if before[kind].get(r['id']) != r['amount']:
+                    touched.add(int(r['id']))
+        goods = '、'.join(
+            PROGRESSION_DATA['items'].get(str(kind), {}).get('name', str(kind))
+            + ' ×#G' + str(amount) + '#n' for kind, amount in loot.items())
+        text = '你领取了#G' + str(tier) + '★#n嘉奖礼盒，获得' + goods + '。'
+        game.progression._cached_snapshot = None
+        rows = (stars, claimed)
+    # 先刷新背包，再重发窗口（客户端会先释放旧窗口重建），按钮变成「奖励已领取」。
+    return game.defer_packets(lambda: (*game.progression.item_packets(item_ids=touched),
+                                       relic_box_packet(*rows), text_notice(text)))
 
 def _games(game,trial,difficulty):
     pairs=VISITOR_DIFFICULTIES if trial is VISITOR else RELIC_DIFFICULTIES
@@ -723,9 +850,14 @@ def menu(game, npc):
         actions = [dict(kind='field_trial', op='relic_accept'),
                    dict(kind='field_trial', op='relic_box'),
                    dict(kind='field_trial', op='relic_count'),
-                   dict(kind='field_trial', op='relic_help')]
+                   dict(kind='field_trial', op='relic_help'),
+                   # 绝世神器面板的 s_weapon2_* 回包布局未证，先给罗炎加明确标注「本机」的
+                   # 合成/进阶入口（见 analysis/jueshi-craft-20261218/查证记录.md）。
+                   dict(kind='jueshi', op='compose1'),
+                   dict(kind='jueshi', op='advance')]
         game.dialog_actions = actions
-        return game.menu(RELIC_TEXT, RELIC_LABELS, nid)
+        labels = [*RELIC_LABELS, '本机绝世神器合成', '本机绝世神器进阶']
+        return game.menu(RELIC_TEXT, labels, nid)
     if key in VISITOR_AVATARS:
         run = _visitor_run(game) or {}
         stage = int(run.get('stage', 0))
@@ -833,7 +965,14 @@ def execute(game, nid, action):
         return _difficulty_menu(game, trial, nid)
     if op == 'relic_accept':
         if trial is not RELIC: raise ValueError('请与活动发布使对话。')
-        return _difficulty_menu(game, trial, nid)
+        # 用户 2026-12-21 定稿：点「前往狮驼岭试炼」不再弹难度选择，直接传送进场景。
+        # 难度沿用当前这轮试炼已有的选择（没有就按简单），避免中途进城再进时降档。
+        run = _relic_run(game) or {}
+        difficulty = run.get('difficulty') or '简单'
+        if difficulty not in {pair[1] for pair in RELIC_DIFFICULTIES}:
+            difficulty = '简单'
+        _save_run(game, trial, difficulty)
+        return _transfer(game, trial, difficulty)
     if op == 'pick':
         target = TRIALS.get(action.get('trial') or '')
         if target is None or target is not trial: raise ValueError('活动不存在。')
@@ -898,42 +1037,17 @@ def execute(game, nid, action):
         return _menu(game, nid, RELIC_HELP, [('返回', dict(kind='field_trial', op='relic_accept')),
                                              ('离开', dict(kind='field_trial', op='close'))])
     if op == 'relic_box':
-        from native946_temp_inventory import award
+        # 真服点「领取嘉奖礼盒」直接开原生「嘉奖礼包」窗口（c_shenqi_reward），
+        # 窗口里的「领取奖励」按钮再回 s_shenqi_reward_get 完成结算。
         cid = game.progression.cid
-        snapshot=game.progression.snapshot()
-        if snapshot['level']<140 or not (snapshot['ascension'] or snapshot['sanctification']):
+        snapshot = game.progression.snapshot()
+        if snapshot['level'] < 140 or not (snapshot['ascension'] or snapshot['sanctification']):
             raise ValueError('达到飞升140级才可领取嘉奖礼盒。')
         with game.progression.transaction() as db:
             value = _fresh(state(db, cid, SYSTEM, DEFAULTS))
             stars = int(value.get('relic_stars', 0) or 0)
             claimed = [int(n) for n in (value.get('relic_claimed') or [])]
-            ready = [n for n in RELIC_BOX_STARS if stars >= n and n not in claimed]
-            if ready:
-                tier = ready[0]
-                claimed.append(tier)
-                value['relic_claimed'] = claimed
-                save(db, cid, SYSTEM, value)
-                loot = RELIC_BOX_REWARDS[tier]
-                award(db, game.progression, f'relic-box:{cid}:{value["relic_week"]}:{tier}', loot)
-                from native946_progression import DATA as PROGRESSION_DATA
-                goods = '、'.join(
-                    PROGRESSION_DATA['items'].get(str(kind), {}).get('name', str(kind))
-                    + ' ×#G' + str(amount) + '#n' for kind, amount in loot.items())
-                text = ('你领取了#G' + str(tier) + '★#n嘉奖礼盒，获得' + goods
-                        + '。#r本周击杀标记：#G' + str(stars) + '#n★。')
-                game.progression._cached_snapshot=None
-                return game.defer_packets(lambda:(*game.progression.item_packets(),
-                    _menu(game, nid, text, [('返回', dict(kind='field_trial', op='relic_accept')),
-                                            ('离开', dict(kind='field_trial', op='close'))])))
-            text = ('嘉奖礼盒需飞升#G140#n级，并在每周击杀标记累积到#G10★、20★、30★#n时领取。'
-                    '#r本周击杀标记：#G' + str(stars) + '#n★。')
-            if all(n in claimed for n in RELIC_BOX_STARS):
-                text += '#r本周三档嘉奖礼盒都已领取，下周一#G0#n点重置。'
-            else:
-                need = next(n for n in RELIC_BOX_STARS if n not in claimed)
-                text += '#r还差#G' + str(max(0, need - stars)) + '#n★可领取下一档嘉奖礼盒。'
-        return _menu(game, nid, text, [('返回', dict(kind='field_trial', op='relic_accept')),
-                                       ('离开', dict(kind='field_trial', op='close'))])
+        return relic_box_packet(stars, claimed)
     if op == 'relic_count':
         if trial is not RELIC: raise ValueError('请在罗炎处查询。')
         text = _team_counts(game,RELIC)
@@ -1225,6 +1339,26 @@ def visitor_random_lineup():
     rng = Random()
     ids = [int(key) for key in DATA['new_lineup']['LineupConfig'] if int(key) > 0]
     return rng.choice(ids), rng.randint(1, 10)
+
+
+# ---------------------------------------------------------------- 内容工作台覆盖
+# 神器试炼的阵容写在源码常量里，这里允许内容工作台用覆盖文件改「名称 + 造型」，
+# 数值仍按难度与等级派生（改数值会打破 2/4 倍口径，所以不放出来）。
+_TRIAL_OVERRIDES = Path(__file__).with_name('native946_field_trial_overrides.json')
+if _TRIAL_OVERRIDES.exists():
+    try:
+        _trial_over = json.loads(_TRIAL_OVERRIDES.read_text('utf8'))
+    except ValueError:
+        _trial_over = {}
+    for _trial_key, _stages in (('relic', RELIC_STAGES), ('visitor', VISITOR_STAGES)):
+        for _index, _rows in (_trial_over.get(_trial_key) or {}).items():
+            try:
+                _stage = _stages[int(_index)]
+            except (TypeError, ValueError, IndexError):
+                continue
+            if isinstance(_rows, list) and _rows:
+                _stage['enemies'] = [(str(row[0]), int(row[1])) for row in _rows
+                                     if isinstance(row, (list, tuple)) and len(row) >= 2]
 
 
 class FieldTrialBattle(WildBattle):
@@ -1531,7 +1665,8 @@ class FieldTrialBattle(WildBattle):
 
 
 def _dialog(game, npc, text):
+    # 真服结算对话只有右下关闭按钮，没有绿色「离开」选项。
+    reply = game.menu(text, [], npc_id=npc)
     game.dialog_open = True
-    game.dialog_npc = npc
-    game.dialog_actions = [dict(kind='field_trial', op='close')]
-    return game.menu(text, ['离开'], npc_id=npc)
+    game.dialog_actions = [dict(kind='close_dialogue')]
+    return reply

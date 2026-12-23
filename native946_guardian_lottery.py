@@ -190,11 +190,14 @@ class GuardianLottery:
         message=f'获得{SCORE_VOUCHER_POINTS}点天缘积分，当前余额{balance}点。'
         return self.g.defer_packets(lambda:(*self.p.item_packets(),notice(message)))
 
-    def use_experience(self,sid,iid):
+    def use_experience(self,sid,iid,count=1):
         from native946_neidan import MAX_SUMMON_EXPERIENCE
         self._ready()
         from native946_guardian_acquisition import GuardianAcquisition
         from native946_mall_uses import consume
+        if type(count) is not int or count < 1:
+            raise ValueError('物品数量不足。')
+        unit = 500000000
         with self.p.transaction() as db:
             pet=self.s.get(sid)
             # _owned_item only accepts acquisition consumables, so inspect
@@ -202,11 +205,21 @@ class GuardianLottery:
             from native946_inventory_locks import require_unlocked
             item=self._owned_reward_item(db,iid,EXPERIENCE_ITEM)
             require_unlocked(db,self.p.cid,iid)
-            if pet['experience']+500000000>MAX_SUMMON_EXPERIENCE:raise ValueError('请先消化当前守护经验，再使用百年元婴丹；道具未消耗。')
-            consume(db,item)
-            self.s.add_experience(db,sid,500000000)
-            GuardianAcquisition(self.g)._receipt(db,item,dict(op='guardian_lottery_xp',summon_id=sid,experience=500000000))
-        return self.g.defer_packets(lambda:(*self.p.item_packets(),*self.s.info_packets(sid),*self.s.sync(),notice('百年元婴丹已使用，守护获得500000000经验。')))
+            if item['amount'] < count:
+                raise ValueError('物品数量不足。')
+            if pet['experience'] + unit * count > MAX_SUMMON_EXPERIENCE:
+                if count > 1:
+                    remaining = max(0, (MAX_SUMMON_EXPERIENCE - pet['experience']) // unit)
+                    raise ValueError('守护当前最多还能使用%d个百年元婴丹，请减少数量；道具未消耗。' % remaining)
+                raise ValueError('请先消化当前守护经验，再使用百年元婴丹；道具未消耗。')
+            consume(db,item,count)
+            self.s.add_experience(db,sid,unit * count)
+            GuardianAcquisition(self.g)._receipt(db,item,dict(op='guardian_lottery_xp',summon_id=sid,
+                                                             experience=unit * count,count=count))
+        message = ('百年元婴丹已使用，守护获得500000000经验。' if count == 1
+                   else '百年元婴丹已使用%d个，守护获得%d经验。' % (count, unit * count))
+        # 只发本物品与这只守护，旧版全量 item_packets + 全量 summon sync 会让客户端卡顿。
+        return (*self.p.item_packets(item_ids={iid}), *self.s.info_packets(sid), notice(message))
 
     def grant_draw_items(self,db,amount):
         from native946_guardian_acquisition import GuardianAcquisition
